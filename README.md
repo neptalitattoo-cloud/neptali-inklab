@@ -33,6 +33,12 @@ La limpieza de motas está disponible en ambos modos y se activa en proyectos nu
 
 En **Más opciones** también puedes ampliar, reducir o restablecer el zoom. Arrastra el dibujo cuando esté ampliado para cambiar el encuadre. El encuadre se guarda por separado de la imagen y del mapa y se recupera al recargar.
 
+## Probar en el iPad (web publicada)
+
+Abre **https://neptalitattoo-cloud.github.io/neptali-inklab/** en Safari. Puedes añadirla a la pantalla de inicio desde el botón de compartir. Las imágenes se quedan en el iPad.
+
+Si prefieres no usar internet, sigue la prueba local de abajo.
+
 ## Probar en Safari en el iPad
 
 1. Conecta el iPad y el ordenador a la misma Wi‑Fi.
