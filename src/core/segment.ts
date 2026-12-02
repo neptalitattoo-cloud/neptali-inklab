@@ -1,3 +1,4 @@
+import { cleanSpecks } from './cleanup'
 import { hexToRgb } from './color-space'
 import { visitNeighbors } from './grid'
 import { pixelArea } from './model'
@@ -67,10 +68,11 @@ export function segment({ indices, palette }: Quantized, width: number, height: 
 
 export function buildMap(raster: Raster, mode: Mode, settings: Settings, widthCm: number): FragmentMap {
   const { width, height } = raster
-  const quantized = mode === 'grises'
+  const { indices, palette } = mode === 'grises'
     ? quantizeGray(raster, settings.grayLimit, settings.smoothing)
     : quantizeColor(raster, settings.colorLimit, settings.ignoreWhite)
-  return segment(quantized, width, height, widthCm)
+  const cleaned = cleanSpecks(indices, width, pixelArea(widthCm, width), settings.minAreaMm2)
+  return segment({ indices: cleaned, palette }, width, height, widthCm)
 }
 
 export function mapPixels(map: FragmentMap, original: Uint8ClampedArray): Uint8ClampedArray<ArrayBuffer> {

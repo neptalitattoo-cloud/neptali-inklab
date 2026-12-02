@@ -1,10 +1,14 @@
 import { openDB } from 'idb'
 import type { DBSchema } from 'idb'
-import { PROJECT_VERSION } from './core/model'
-import type { Project } from './core/model'
+import { DEFAULT_SETTINGS, PROJECT_VERSION } from './core/model'
+import type { Project, Settings } from './core/model'
+
+type StoredProject = Omit<Project, 'settings'> & {
+  settings: Omit<Settings, 'minAreaMm2'> & Partial<Pick<Settings, 'minAreaMm2'>>
+}
 
 interface InkLabDB extends DBSchema {
-  projects: { key: 'active'; value: Project }
+  projects: { key: 'active'; value: StoredProject }
 }
 
 export class ProjectStore {
@@ -25,8 +29,12 @@ export class ProjectStore {
   async load(): Promise<Project | undefined> {
     await this.lastWrite.catch(() => {})
     const project = await (await this.db).get('projects', 'active')
-    if (project && project.version !== PROJECT_VERSION) throw new Error('El formato del proyecto guardado es incompatible.')
-    return project
+    if (!project) return
+    if (project.version !== PROJECT_VERSION) throw new Error('El formato del proyecto guardado es incompatible.')
+    return {
+      ...project,
+      settings: { ...project.settings, minAreaMm2: project.settings.minAreaMm2 ?? DEFAULT_SETTINGS.minAreaMm2 },
+    }
   }
 
   save(project: Project | null): Promise<unknown> {

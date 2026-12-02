@@ -3,9 +3,10 @@ import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import { calculateCap } from '../src/core/caps'
 import { CATALOG } from '../src/core/catalog'
+import { cleanSpecks } from '../src/core/cleanup'
 import { labDistanceSquared, lightness, rgbToLab } from '../src/core/color-space'
 import {
-  DEFAULT_CAMERA, DEFAULT_SETTINGS, getProgress, GRAY_LIMITS, PROJECT_VERSION, replaceMap, resizeProject, setProgress,
+  DEFAULT_CAMERA, DEFAULT_SETTINGS, getProgress, GRAY_LIMITS, pixelArea, PROJECT_VERSION, replaceMap, resizeProject, setProgress,
 } from '../src/core/model'
 import type { Formula, Project } from '../src/core/model'
 import { grayAnchors, grayIndex, quantizeColor, quantizeGray } from '../src/core/quantize'
@@ -44,6 +45,8 @@ describe('Grises', () => {
       const result = quantizeGray(source, limit, smoothing)
       expect(new Set(result.indices).size).toBe(limit)
       expect(result.palette).toHaveLength(limit)
+      const map = buildMap(source, 'grises', { ...DEFAULT_SETTINGS, grayLimit: limit, smoothing }, 2)
+      expect(new Set(map.fragments.map(({ paletteIndex }) => paletteIndex)).size).toBeLessThanOrEqual(limit)
     }
   })
 
@@ -64,6 +67,57 @@ describe('Grises', () => {
   it('un motivo monocromo ocupa un valor', () => {
     const source = raster(16, 16, () => gray(119))
     expect(new Set(quantizeGray(source, 11, true).indices)).toEqual(new Set([5]))
+  })
+})
+
+describe('Limpieza de motas', () => {
+  const source = raster(3, 3, (x, y) => gray(x === 1 && y === 1 ? 0 : 255))
+
+  it('une una mota por debajo de 0,25 mm² y transfiere su área al vecino', () => {
+    const widthCm = 0.1
+    const mm2 = pixelArea(widthCm, source.width)
+    const result = buildMap(source, 'grises', DEFAULT_SETTINGS, widthCm)
+    expect(result.fragments).toHaveLength(1)
+    expect(result.fragments[0]).toMatchObject({ paletteIndex: 0, pixelCount: 9, areaMm2: 9 * mm2 })
+  })
+
+  it('conserva la mota cuando el ancho real la deja por encima del mínimo', () => {
+    const result = buildMap(source, 'grises', DEFAULT_SETTINGS, 0.2)
+    expect(result.fragments).toHaveLength(2)
+    expect(result.fragments[1].areaMm2).toBeGreaterThan(DEFAULT_SETTINGS.minAreaMm2)
+  })
+
+  it('conserva todos los índices cuando el mínimo es cero', () => {
+    const { indices } = quantizeGray(source, 5, false)
+    expect(cleanSpecks(indices, 3, 0.1, 0)).toEqual(Int8Array.of(0, 0, 0, 0, 4, 0, 0, 0, 0))
+  })
+
+  it('conserva regiones aisladas que se tocan únicamente en diagonal', () => {
+    const isolated = Int8Array.of(0, -1, -1, 2)
+    expect(cleanSpecks(isolated, 2, 0.1, 0.25)).toEqual(isolated)
+    const rasterWithAlpha = raster(2, 2, (x, y) => gray(x === 0 ? 255 : 0, x === y ? 255 : 0))
+    expect([...buildMap(rasterWithAlpha, 'grises', DEFAULT_SETTINGS, 0.05).labels]).toEqual([1, 0, 0, 2])
+  })
+
+  it('elige al vecino con más borde compartido y desempata por el índice más bajo', () => {
+    const longest = Int8Array.of(
+      2, 2, 0,
+      2, 4, 0,
+      2, 2, 0,
+    )
+    expect(cleanSpecks(longest, 3, 1, 2)[4]).toBe(2)
+    expect(longest[4]).toBe(4)
+
+    const tied = Int8Array.of(
+      2, 2, 0,
+      2, 4, 0,
+      2, 0, 0,
+    )
+    expect(cleanSpecks(tied, 3, 1, 2)[4]).toBe(0)
+  })
+
+  it('une motas vecinas que se eligen mutuamente sin intercambiar colores', () => {
+    expect(cleanSpecks(Int8Array.of(3, 1, -1), 3, 1, 2)).toEqual(Int8Array.of(1, 1, -1))
   })
 })
 
@@ -174,6 +228,9 @@ describe('Color', () => {
     expect(charcoal[0].id).not.toBe(charcoal[1].id)
     expect(Math.max(...charcoal.map(({ pixelCount }) => pixelCount))).toBeGreaterThan(50_000)
     expect(Math.min(...charcoal.map(({ pixelCount }) => pixelCount))).toBeLessThan(500)
+    const dot = charcoal.find(({ pixelCount }) => pixelCount < 500)!
+    expect(dot.areaMm2).toBeGreaterThan(DEFAULT_SETTINGS.minAreaMm2)
+    expect(dot.areaMm2).toBeCloseTo(2.64, 2)
   })
 
   it('reduce una paleta amplia en Lab de forma determinista', () => {
@@ -187,6 +244,9 @@ describe('Color', () => {
       expect(entry.kind).toBe('color')
       if (entry.kind === 'color') expect(labDistanceSquared(entry.lab, rgbToLab(0, 0, 0))).toBeGreaterThan(0)
     }
+    const result = buildMap(source, 'color', DEFAULT_SETTINGS, 2)
+    expect(result.palette).toHaveLength(8)
+    expect(new Set(result.fragments.map(({ paletteIndex }) => paletteIndex)).size).toBeLessThanOrEqual(8)
   })
 
   it('conserva el blanco encerrado y excluye el papel exterior y alfa cero', () => {

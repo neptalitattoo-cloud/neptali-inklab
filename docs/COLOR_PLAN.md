@@ -6,7 +6,7 @@
 - El worker conserva exactamente la paleta de dibujos que ya caben en el límite. Para imágenes con más colores usa *median cut* ponderado en CIELAB y asigna por distancia euclídea en Lab. El histograma de 5 bits por canal limita el trabajo con fotografías. El resultado tiene como máximo la cantidad elegida (de 3 a 16). Los desempates siguen el orden fijo de canales, cajas y centros.
 - El alfa cero queda fuera. La máscara opcional excluye blanco puro conectado al borde por cuatro vecinos, con paso por píxeles transparentes. Los blancos encerrados siguen disponibles para asignación manual.
 - La segmentación, el área, la ficha, los caps, los estados y la restauración funcionan igual que en grises. Se pueden registrar tintas de color por nombre y hex, con fabricante y línea opcionales. El modelo admite muestras con Lab, soporte, acabado y fecha.
-- El control de 640 × 640 reproduce `#24272A`, `#D84C41` y `#3D8C82` exactamente. Se prueba que el círculo y el punto carbón son dos fragmentos distintos de una sola entrada de paleta.
+- El control de 640 × 640 reproduce `#24272A`, `#D84C41` y `#3D8C82` exactamente. El círculo y el punto carbón son dos zonas de una misma entrada de paleta. A 7 cm, el punto mide 2,64 mm² y se conserva con la limpieza predeterminada de 0,25 mm².
 
 ## Planificado
 

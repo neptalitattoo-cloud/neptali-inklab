@@ -75,6 +75,7 @@ export interface Settings {
   colorLimit: number
   smoothing: boolean
   ignoreWhite: boolean
+  minAreaMm2: number
 }
 
 export interface FragmentMap {
@@ -110,6 +111,7 @@ export const DEFAULT_SETTINGS: Settings = {
   colorLimit: 8,
   smoothing: false,
   ignoreWhite: false,
+  minAreaMm2: 0.25,
 }
 
 export const getProgress = (project: Project, id: string): Progress =>

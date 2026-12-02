@@ -1,4 +1,5 @@
 import './styles.css'
+import sampleUrl from './assets/payasa_chicana.jpg?url'
 import { MotifCanvas } from './canvas'
 import { connectCapForm } from './cap-form'
 import { CATALOG } from './core/catalog'
@@ -7,7 +8,6 @@ import {
   DEFAULT_CAMERA, DEFAULT_SETTINGS, GRAY_LIMITS, getProgress, PROJECT_VERSION, replaceMap, resizeProject, setProgress,
 } from './core/model'
 import type { Cap, Mode, Project, Settings, Status } from './core/model'
-import { makeExample } from './example'
 import { decodeImage, processImage } from './image'
 import { ProjectStore } from './persistence'
 import { areaLabel, element, errorText, formats, setText } from './ui'
@@ -19,8 +19,11 @@ const grayLimit = element<HTMLSelectElement>('gray-limit')
 const colorLimit = element<HTMLSelectElement>('color-limit')
 const smoothing = element<HTMLInputElement>('smoothing')
 const ignoreWhite = element<HTMLInputElement>('ignore-white')
+const minArea = element<HTMLSelectElement>('min-area')
+const advanced = element<HTMLDetailsElement>('advanced')
 const fragmentCap = element<HTMLSelectElement>('fragment-cap')
 const statusButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-status]')]
+const stepButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-step]')]
 const imageInput = element<HTMLInputElement>('image-input')
 const canvasElement = element<HTMLCanvasElement>('motif')
 let project: Project | undefined
@@ -29,13 +32,19 @@ let mapCanvas: HTMLCanvasElement | undefined
 let draft = { mode: 'grises' as Mode, settings: DEFAULT_SETTINGS, widthCm: 7 }
 let busy = true
 let saveRevision = 0
+let guideStep = 1
+let mapReviewed = false
+
+const statusLabels: Record<Status, string> = {
+  pendiente: 'Pendiente',
+  'en curso': 'Trabajando',
+  hecho: 'Terminado',
+}
 
 grayLimit.replaceChildren(...GRAY_LIMITS.map((n) => new Option(String(n), String(n))))
 colorLimit.replaceChildren(...Array.from({ length: 14 }, (_, i) => new Option(String(i + 3), String(i + 3))))
 
-const canvas = new MotifCanvas(canvasElement, (selectedId) => {
-  if (project && !busy && selectedId !== project.selectedId) commit({ ...project, selectedId })
-}, (camera) => {
+const canvas = new MotifCanvas(canvasElement, selectZone, (camera) => {
   if (project && !busy) commit({ ...project, camera })
 })
 
@@ -66,6 +75,21 @@ function commit(snapshot: Project) {
   save(snapshot)
 }
 
+function stepForZone(snapshot: Project) {
+  if (!snapshot.selectedId) return 3
+  const { capId, reserve, status } = getProgress(snapshot, snapshot.selectedId)
+  return capId || reserve || status !== 'pendiente' ? 5 : 4
+}
+
+function selectZone(selectedId: string | null) {
+  if (!project || busy) return
+  const next = { ...project, selectedId }
+  mapReviewed = true
+  guideStep = stepForZone(next)
+  if (selectedId === project.selectedId) render()
+  else commit(next)
+}
+
 function capDescription(cap: Cap) {
   if ('inkId' in cap) {
     const ink = [...CATALOG, ...project!.customInks].find(({ id }) => id === cap.inkId)
@@ -74,21 +98,26 @@ function capDescription(cap: Cap) {
   const components = calculateCap(cap.fillMl, cap.capacityMl, cap.formula.ingredients)
     .filter(({ ml }) => ml > 0)
     .map(({ name, ml }) => name + ' ' + formats.volume.format(ml) + ' ml')
-  return 'Fórmula · ' + components.join(' / ')
+  return 'Mezcla · ' + components.join(' / ')
 }
 
 function renderSettings() {
   const { mode, settings, widthCm } = project ?? draft
   fieldset.disabled = busy
+  widthInput.disabled = minArea.disabled = busy
   widthInput.value = String(widthCm)
   grayLimit.value = String(settings.grayLimit)
   colorLimit.value = String(settings.colorLimit)
   smoothing.checked = settings.smoothing
   ignoreWhite.checked = settings.ignoreWhite
+  minArea.value = String(settings.minAreaMm2)
+  smoothing.disabled = busy || mode !== 'grises'
+  ignoreWhite.disabled = busy || mode !== 'color'
   element('mode-gray').setAttribute('aria-pressed', String(mode === 'grises'))
   element('mode-color').setAttribute('aria-pressed', String(mode === 'color'))
-  for (const id of ['gray-setting', 'smooth-setting']) element(id).hidden = mode !== 'grises'
-  for (const id of ['color-setting', 'paper-setting']) element(id).hidden = mode !== 'color'
+  element('gray-setting').hidden = mode !== 'grises'
+  element('color-setting').hidden = mode !== 'color'
+  element('continue-to-motif').hidden = !project
   if (project) setText('scale', formats.scale.format((widthCm * 10) / project.map.width) + ' mm por píxel')
 }
 
@@ -100,8 +129,9 @@ function renderPalette(snapshot: Project) {
   const { palette, fragments } = snapshot.map
   const occupied = new Set(fragments.map(({ paletteIndex }) => paletteIndex))
   const options = palette.filter((_, index) => occupied.has(index))
-  const singular = snapshot.mode === 'grises' ? 'valor' : 'color'
-  setText('palette-count', options.length + ' ' + (options.length === 1 ? singular : singular + 'es') + ' en uso')
+  const gray = snapshot.mode === 'grises'
+  const label = options.length === 1 ? (gray ? 'tono' : 'color') : (gray ? 'tonos' : 'colores')
+  setText('palette-count', options.length + ' ' + label + ' en uso')
   element('palette').replaceChildren(...options.map((entry) => {
     const item = document.createElement('li')
     const swatch = document.createElement('span')
@@ -122,30 +152,28 @@ function renderSession(snapshot: Project) {
       doneArea += areaMm2
     }
   }
-  setText('completion-text', 'Hechos ' + done + ' de ' + map.fragments.length + ' · ' + areaLabel(doneArea) + ' completados')
+  const total = map.fragments.length
+  setText('completion-text', 'Terminadas ' + done + ' de ' + total + (total === 1 ? ' zona' : ' zonas'))
+  setText('completion-area', areaLabel(doneArea) + ' completados')
   element<HTMLProgressElement>('progress-bar').value = totalArea ? Math.min(1, doneArea / totalArea) : 0
-  setText('cap-count', caps.length + (caps.length === 1 ? ' cap en la sesión' : ' caps en la sesión'))
   element<HTMLButtonElement>('next-fragment').disabled = busy || !map.fragments.some(({ id }) => getProgress(snapshot, id).status === 'pendiente')
 
   const fragment = selectedId && map.fragments.find(({ id }) => id === selectedId)
   element('fragment-card').hidden = !fragment
-  element('no-selection').hidden = !!fragment
-  if (!fragment) {
-    const instruction = map.fragments.length
-      ? 'Toca un fragmento del mapa para ver su superficie, asignar un cap y registrar su estado.'
-      : 'La imagen no tiene fragmentos con estos ajustes. Revisa la transparencia o el fondo del papel.'
-    element('no-selection').querySelector('p')!.textContent = instruction
-    return
-  }
+  fragmentCap.hidden = element('cap-choice-label').hidden = !fragment
+  element('fragment-ink').hidden = !fragment
+  setText('selection-help', map.fragments.length
+    ? 'Toca una zona del dibujo para verla'
+    : 'No hay zonas para tocar. Revisa el fondo en Más opciones.')
+  if (!fragment) return
   const entry = map.palette[fragment.paletteIndex]
   const progress = getProgress(snapshot, fragment.id)
   const cap = caps.find(({ id }) => id === progress.capId)
   setText('fragment-id', fragment.id)
   const chip = element('status-chip')
-  chip.textContent = progress.status
+  chip.textContent = statusLabels[progress.status]
   chip.dataset.status = progress.status
-  setText('tone-label', entry.kind === 'gris' ? 'Valor tonal' : 'Color del mapa')
-  setText('fragment-tone', entry.kind === 'gris' ? formats.value.format(entry.value) + ' / 10' : entry.hex)
+  setText('fragment-tone', entry.kind === 'gris' ? 'gris ' + formats.value.format(entry.value) + ' de 10' : entry.hex)
   setText('fragment-area', areaLabel(fragment.areaMm2))
   element('fragment-swatch').style.backgroundColor = entry.hex
   fragmentCap.replaceChildren(
@@ -155,17 +183,34 @@ function renderSession(snapshot: Project) {
   )
   fragmentCap.value = progress.reserve ? 'reserva' : cap?.id ?? ''
   fragmentCap.disabled = busy
-  setText('fragment-ink', progress.reserve ? 'Tinta · Reserva de piel (0 ml)' : cap ? capDescription(cap) : 'Tinta o fórmula pendiente de asignar')
+  const ink = progress.reserve ? 'Tinta · Reserva de piel (0 ml)' : cap ? capDescription(cap) : 'Cap sin asignar'
+  setText('fragment-ink', ink)
+  setText('assigned-ink', cap ? cap.name + ' · ' + ink : ink)
   for (const button of statusButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.status === progress.status))
     button.disabled = busy
   }
 }
 
+function renderGuide() {
+  const selected = project?.selectedId
+  const progress = project && selected ? getProgress(project, selected) : undefined
+  const completed = [!!project, !!project && mapReviewed, !!selected, !!(progress?.capId || progress?.reserve), progress?.status === 'hecho']
+  for (const [index, button] of stepButtons.entries()) {
+    const step = index + 1
+    const active = step === guideStep
+    if (active) button.setAttribute('aria-current', 'step')
+    else button.removeAttribute('aria-current')
+    button.querySelector<HTMLElement>('.step-check')!.hidden = !completed[index]
+    button.disabled = busy || (step >= 3 && !project) || (step === 5 && !selected)
+    element('step-panel-' + step).hidden = !active
+  }
+}
+
 function render() {
   const loaded = !!project
   element('welcome').hidden = loaded
-  for (const id of ['view-tools', 'motif', 'zoom-tools', 'palette-bar', 'completion', 'cap-actions', 'scale', 'next-fragment']) {
+  for (const id of ['view-tools', 'motif', 'zoom-tools', 'palette-bar', 'completion', 'scale']) {
     element(id).hidden = !loaded
   }
   element('processing').hidden = !busy
@@ -185,11 +230,10 @@ function render() {
     renderSession(project)
   } else {
     lastPaletteMap = undefined
-    setText('file-detail', 'Importa un diseño para empezar')
+    setText('file-detail', '')
     element('fragment-card').hidden = true
-    element('no-selection').hidden = false
-    element('no-selection').querySelector('p')!.textContent = 'Toca un fragmento del mapa para ver su superficie, asignar un cap y registrar su estado.'
   }
+  renderGuide()
   canvas.update(project, original, mapCanvas)
 }
 
@@ -216,6 +260,8 @@ async function loadImage(name: string, getBlob: () => Promise<Blob>) {
     const result = await processImage(decoded, mode, settings, widthCm)
     original = decoded
     mapCanvas = result.canvas
+    guideStep = 2
+    mapReviewed = false
     commit({
       version: PROJECT_VERSION, mode, settings, widthCm,
       original: { name, blob }, map: result.map, customInks: [], caps: [], progress: {},
@@ -224,20 +270,21 @@ async function loadImage(name: string, getBlob: () => Promise<Blob>) {
   })
 }
 
-async function changeMap(mode: Mode, settings: Settings) {
+async function changeMap(mode: Mode, settings: Settings, widthCm = (project ?? draft).widthCm) {
   if (!project || !original) {
-    draft = { ...draft, mode, settings }
+    draft = { mode, settings, widthCm }
     render()
     return
   }
   const snapshot = project
   const raster = original
   await runProcessing(async () => {
-    const result = await processImage(raster, mode, settings, snapshot.widthCm)
-    const next = replaceMap(snapshot, mode, settings, result.map)
+    const result = await processImage(raster, mode, settings, widthCm)
+    const next = { ...replaceMap(snapshot, mode, settings, result.map), widthCm }
     if (Object.keys(next.progress).length < Object.keys(snapshot.progress).length &&
-        !confirm('Algunos fragmentos cambiarán. Se perderán sus asignaciones y estados. ¿Aplicar el cambio?')) return
+        !confirm('Algunas zonas cambiarán. Se perderán sus asignaciones y estados. ¿Aplicar el cambio?')) return
     mapCanvas = result.canvas
+    if (snapshot.selectedId && !next.selectedId && guideStep >= 3) guideStep = 3
     commit(next)
   })
 }
@@ -246,12 +293,18 @@ element('new-project').addEventListener('click', () => {
   if (project && !confirm('¿Crear un proyecto nuevo? Se eliminará el proyecto local actual.')) return
   project = original = mapCanvas = undefined
   draft = { mode: 'grises', settings: DEFAULT_SETTINGS, widthCm: 7 }
+  guideStep = 1
+  mapReviewed = advanced.open = false
   showError()
   render()
   save(null)
 })
 element('import-button').addEventListener('click', () => imageInput.click())
-element('example-button').addEventListener('click', () => void loadImage('Polilla de ejemplo.png', makeExample))
+element('example-button').addEventListener('click', () => void loadImage('payasa_chicana.jpg', async () => {
+  const response = await fetch(sampleUrl)
+  if (!response.ok) throw new Error('No se pudo cargar el ejemplo.')
+  return response.blob()
+}))
 imageInput.addEventListener('change', () => {
   const file = imageInput.files?.[0]
   imageInput.value = ''
@@ -269,8 +322,10 @@ widthInput.addEventListener('change', () => {
     return
   }
   const widthCm = widthInput.valueAsNumber
-  if (project) commit(resizeProject(project, widthCm))
-  else draft = { ...draft, widthCm }
+  const current = project ?? draft
+  if (widthCm === current.widthCm) return
+  if (project && !project.settings.minAreaMm2) commit(resizeProject(project, widthCm))
+  else void changeMap(current.mode, current.settings, widthCm)
 })
 element('mode-gray').addEventListener('click', () => {
   if ((project ?? draft).mode !== 'grises') void changeMap('grises', (project ?? draft).settings)
@@ -290,6 +345,19 @@ smoothing.addEventListener('change', () =>
   void changeMap('grises', { ...(project ?? draft).settings, smoothing: smoothing.checked }))
 ignoreWhite.addEventListener('change', () =>
   void changeMap('color', { ...(project ?? draft).settings, ignoreWhite: ignoreWhite.checked }))
+minArea.addEventListener('change', () =>
+  void changeMap((project ?? draft).mode, { ...(project ?? draft).settings, minAreaMm2: Number(minArea.value) }))
+
+function showStep(step: number) {
+  guideStep = step
+  if (step === 3) mapReviewed = true
+  renderGuide()
+}
+
+for (const button of stepButtons) {
+  button.addEventListener('click', () => showStep(Number(button.dataset.step)))
+}
+element('continue-to-motif').addEventListener('click', () => showStep(3))
 
 element('show-map').addEventListener('click', () => { if (project) commit({ ...project, view: 'mapa' }) })
 element('show-original').addEventListener('click', () => { if (project) commit({ ...project, view: 'original' }) })
@@ -300,6 +368,7 @@ element('zoom-reset').addEventListener('click', () => { if (project) commit({ ..
 fragmentCap.addEventListener('change', () => {
   if (!project?.selectedId) return
   const reserve = fragmentCap.value === 'reserva'
+  if (fragmentCap.value) guideStep = 5
   commit(setProgress(project, project.selectedId, {
     reserve: reserve ? true : undefined,
     capId: !reserve && fragmentCap.value ? fragmentCap.value : undefined,
@@ -307,7 +376,8 @@ fragmentCap.addEventListener('change', () => {
 })
 for (const button of statusButtons) {
   button.addEventListener('click', () => {
-    if (project?.selectedId) commit(setProgress(project, project.selectedId, { status: button.dataset.status as Status }))
+    if (!project?.selectedId) return
+    commit(setProgress(project, project.selectedId, { status: button.dataset.status as Status }))
   })
 }
 element('next-fragment').addEventListener('click', () => {
@@ -317,7 +387,7 @@ element('next-fragment').addEventListener('click', () => {
   for (let step = 1; step <= fragments.length; step++) {
     const { id } = fragments[(from + step) % fragments.length]
     if (getProgress(project, id).status === 'pendiente') {
-      commit({ ...project, selectedId: id })
+      selectZone(id)
       break
     }
   }
@@ -327,7 +397,10 @@ const openCap = connectCapForm((data, ink) => {
   if (!project) return
   const cap: Cap = { ...data, id: 'cap-' + (project.caps.length + 1) }
   let next = { ...project, caps: [...project.caps, cap], customInks: ink ? [...project.customInks, ink] : project.customInks }
-  if (next.selectedId) next = setProgress(next, next.selectedId, { capId: cap.id, reserve: undefined })
+  if (next.selectedId) {
+    next = setProgress(next, next.selectedId, { capId: cap.id, reserve: undefined })
+    guideStep = 5
+  }
   commit(next)
 })
 element('open-cap').addEventListener('click', () => { if (project) openCap(project.customInks) })
@@ -341,6 +414,8 @@ async function restore() {
       original = decoded
       mapCanvas = result.canvas
       project = { ...snapshot, map: result.map }
+      mapReviewed = !!project.selectedId
+      guideStep = project.selectedId ? stepForZone(project) : 2
     }
     setText('save-state', snapshot ? 'Guardado en este dispositivo' : 'Guardado local')
     element('save-state').dataset.state = 'ready'

@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'
+import { openDB } from 'idb'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, PROJECT_VERSION } from '../src/core/model'
 import type { Project } from '../src/core/model'
@@ -40,5 +41,19 @@ describe('IndexedDB', () => {
     expect((await store.load())?.selectedId).toBe('F-0001')
     await store.save(null)
     expect(await new ProjectStore('write-order').load()).toBeUndefined()
+  })
+
+  it('restaura mapas anteriores con el mínimo por defecto y conserva el valor 0 guardado', async () => {
+    const store = new ProjectStore('legacy-settings')
+    const project = fixture()
+    await store.save(project)
+    const { grayLimit, colorLimit, smoothing, ignoreWhite } = project.settings
+    const db = await openDB('legacy-settings')
+    await db.put('projects', { ...project, settings: { grayLimit, colorLimit, smoothing, ignoreWhite } }, 'active')
+    db.close()
+    expect(await store.load()).toEqual(project)
+
+    await store.save({ ...project, settings: { ...project.settings, minAreaMm2: 0 } })
+    expect((await store.load())?.settings.minAreaMm2).toBe(0)
   })
 })

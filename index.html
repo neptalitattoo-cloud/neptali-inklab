@@ -3,117 +3,153 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f5f3ee" />
+    <meta name="theme-color" content="#f5f2eb" />
     <title>Neptali InkLab</title>
   </head>
   <body>
     <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">✦</span>
-        <span><strong>Neptali <b>InkLab</b></strong><small>neptali.tattoo</small></span>
-      </div>
-      <div class="top-actions">
-        <span id="save-state" class="save-state" role="status">Abriendo espacio local…</span>
-        <button id="new-project" class="quiet" type="button" disabled><span aria-hidden="true">＋</span> Nuevo proyecto</button>
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <div><strong>Neptali InkLab</strong><small>neptali.tattoo</small></div>
+        </div>
+        <div class="top-actions">
+          <span id="save-state" class="save-state" role="status">Abriendo proyecto…</span>
+          <button id="new-project" type="button" disabled>Nuevo proyecto</button>
+        </div>
       </div>
     </header>
 
     <main>
       <div id="app-error" class="notice" role="alert" hidden></div>
+
+      <section id="completion" class="completion" aria-label="Progreso de la sesión" hidden>
+        <div class="progress-readout">
+          <div class="progress-text" role="status">
+            <strong id="completion-text"></strong>
+            <span id="completion-area"></span>
+          </div>
+          <progress id="progress-bar" max="1" value="0" aria-label="Superficie terminada"></progress>
+        </div>
+        <button id="next-fragment" type="button">Siguiente zona pendiente <span aria-hidden="true">→</span></button>
+      </section>
+
       <div class="workbench">
         <section class="workspace" aria-labelledby="workspace-title">
           <div class="workspace-head">
             <div class="workspace-title">
-              <h1 id="workspace-title">Mapa del motivo</h1>
-              <p id="file-detail">Importa un diseño para empezar</p>
+              <h1 id="workspace-title">Mesa de dibujo</h1>
+              <p id="file-detail"></p>
             </div>
-            <div class="tools" id="view-tools" hidden>
-              <div class="segmented" role="group" aria-label="Vista del motivo">
-                <button id="show-map" type="button" aria-pressed="true">Mapa</button>
-                <button id="show-original" type="button" aria-pressed="false">Original</button>
-              </div>
+            <div id="view-tools" class="segmented" role="group" aria-label="Vista del dibujo" hidden>
+              <button id="show-original" type="button" aria-pressed="false">Dibujo original</button>
+              <button id="show-map" type="button" aria-pressed="true">Mapa</button>
             </div>
           </div>
           <div class="stage">
-            <canvas id="motif" aria-label="Lienzo del motivo. Toca una zona del mapa para seleccionar su fragmento." hidden></canvas>
-            <div id="welcome" class="welcome">
-              <div class="upload-mark" aria-hidden="true"><span>↑</span></div>
-              <h2>Carga tu diseño</h2>
-              <p>Convierte un PNG o JPEG en un mapa por fragmentos para preparar y seguir tu sesión.</p>
-              <button id="import-button" class="primary" type="button" disabled>Importar imagen <span aria-hidden="true">↗</span></button>
-              <button id="example-button" class="text-button" type="button" disabled>Probar con un motivo de ejemplo</button>
+            <canvas id="motif" aria-label="Dibujo. Toca una zona para seleccionarla." hidden></canvas>
+            <div id="welcome" class="welcome-image">
+              <div class="empty-drawing" aria-hidden="true"><span>✦</span></div>
+              <p>Aquí verás tu dibujo y su mapa.</p>
             </div>
             <span id="processing" class="processing" role="status" hidden>Preparando el mapa…</span>
-            <div id="zoom-tools" class="zoom-tools" role="group" aria-label="Zoom" hidden>
-              <button id="zoom-out" type="button" aria-label="Reducir zoom">−</button>
-              <button id="zoom-reset" type="button" aria-label="Restablecer zoom">100 %</button>
-              <button id="zoom-in" type="button" aria-label="Aumentar zoom">+</button>
-            </div>
           </div>
           <div id="palette-bar" class="palette-bar" hidden>
-            <div><strong>Paleta del mapa</strong><small id="palette-count"></small></div>
-            <ul id="palette" aria-label="Paleta"></ul>
+            <strong id="palette-count"></strong>
+            <ul id="palette" aria-label="Tonos o colores del mapa"></ul>
           </div>
         </section>
 
-        <aside class="sidebar" aria-label="Ajustes y sesión">
-          <section class="panel setup" aria-labelledby="setup-title">
-            <h2 id="setup-title">Ajustes del mapa</h2>
+        <aside class="guide" aria-label="Pasos de la sesión">
+          <nav class="stepper" aria-label="Guía de cinco pasos">
+            <ol>
+              <li><button type="button" data-step="1" aria-controls="step-panel-1" aria-current="step"><span class="step-number">1</span><span class="step-name">Cargar dibujo</span><span class="step-check" hidden><span aria-hidden="true">✓</span><span class="sr-only">Completado</span></span></button></li>
+              <li><button type="button" data-step="2" aria-controls="step-panel-2"><span class="step-number">2</span><span class="step-name">Elegir grises o color</span><span class="step-check" hidden><span aria-hidden="true">✓</span><span class="sr-only">Completado</span></span></button></li>
+              <li><button type="button" data-step="3" aria-controls="step-panel-3"><span class="step-number">3</span><span class="step-name">Tocar una zona</span><span class="step-check" hidden><span aria-hidden="true">✓</span><span class="sr-only">Completado</span></span></button></li>
+              <li><button type="button" data-step="4" aria-controls="step-panel-4"><span class="step-number">4</span><span class="step-name">Asignar cap/tinta</span><span class="step-check" hidden><span aria-hidden="true">✓</span><span class="sr-only">Completado</span></span></button></li>
+              <li><button type="button" data-step="5" aria-controls="step-panel-5"><span class="step-number">5</span><span class="step-name">Marcar terminado</span><span class="step-check" hidden><span aria-hidden="true">✓</span><span class="sr-only">Completado</span></span></button></li>
+            </ol>
+          </nav>
+
+          <div id="fragment-card" class="zone-card" role="status" hidden>
+            <p><span id="fragment-swatch" class="swatch" aria-hidden="true"></span><strong>Zona <span id="fragment-id"></span></strong><span>·</span><span id="fragment-tone"></span><span>·</span><span id="fragment-area"></span></p>
+            <span id="status-chip" class="status-chip"></span>
+          </div>
+
+          <section id="step-panel-1" class="step-panel" aria-label="Cargar dibujo">
+            <p class="instruction">Elige una foto o dibujo (PNG o JPEG)</p>
+            <div class="button-row">
+              <button id="import-button" class="primary" type="button" disabled>Elegir imagen</button>
+              <button id="example-button" type="button" disabled>Cargar ejemplo</button>
+            </div>
+            <p class="helper">Puedes usar un dibujo propio o probar con el ejemplo.</p>
+            <label for="width-cm">Ancho del tatuaje (cm)</label>
+            <div class="width-setting">
+              <input id="width-cm" type="number" value="7" min="0.01" step="any" inputmode="decimal" aria-describedby="width-help" required>
+              <p id="width-help" class="helper">Mide el ancho real del diseño sobre la piel</p>
+            </div>
+          </section>
+
+          <section id="step-panel-2" class="step-panel" aria-label="Elegir grises o color" hidden>
             <fieldset id="settings" disabled>
-              <div class="segmented mode-buttons" role="group" aria-label="Modo">
+              <div class="segmented mode-buttons" role="group" aria-label="Grises o color">
                 <button id="mode-gray" type="button" aria-pressed="true">Grises</button>
                 <button id="mode-color" type="button" aria-pressed="false">Color</button>
               </div>
-              <div class="settings-grid">
-                <label>Ancho real
-                  <span class="unit-input"><input id="width-cm" type="number" value="7" min="0.01" step="any" inputmode="decimal" required><span>cm</span></span>
-                </label>
-                <label id="gray-setting">Máximo de valores <select id="gray-limit"></select></label>
-                <label id="color-setting" hidden>Máximo de colores <select id="color-limit"></select></label>
+              <div class="tone-setting">
+                <label id="gray-setting">Cuántos tonos <select id="gray-limit"></select></label>
+                <label id="color-setting" hidden>Cuántos colores <select id="color-limit"></select></label>
+                <p class="helper">Menos tonos = zonas más grandes y simples</p>
               </div>
-              <p id="scale" class="scale" hidden></p>
-              <label id="smooth-setting" class="check"><input id="smoothing" type="checkbox"> Suavizar bordes leves</label>
-              <label id="paper-setting" class="check" hidden><input id="ignore-white" type="checkbox"> Ignorar blanco del papel</label>
+              <button id="continue-to-motif" class="primary" type="button">Elegir una zona <span aria-hidden="true">→</span></button>
             </fieldset>
           </section>
 
-          <section class="panel session" aria-labelledby="session-title">
-            <div class="panel-heading">
-              <h2 id="session-title">Sesión</h2>
-              <button id="next-fragment" type="button" class="quiet" hidden>Siguiente pendiente <span aria-hidden="true">→</span></button>
+          <section id="step-panel-3" class="step-panel" aria-label="Tocar una zona" hidden>
+            <p id="selection-help" class="instruction">Toca una zona del dibujo para verla</p>
+          </section>
+
+          <section id="step-panel-4" class="step-panel" aria-label="Asignar cap/tinta" hidden>
+            <p class="instruction">Elige el cap (recipiente) donde preparas esta tinta</p>
+            <div class="cap-actions">
+              <label id="cap-choice-label" class="sr-only" for="fragment-cap">Cap de la zona</label>
+              <select id="fragment-cap" aria-describedby="fragment-ink"></select>
+              <button id="open-cap" class="primary" type="button">Nuevo cap</button>
             </div>
-            <div id="completion" class="completion" hidden>
-              <p id="completion-text" role="status"></p>
-              <progress id="progress-bar" max="1" value="0" aria-label="Superficie completada"></progress>
-            </div>
-            <div id="no-selection" class="no-selection">
-              <span class="locator" aria-hidden="true">⌖</span>
-              <p>Toca un fragmento del mapa para ver su superficie, asignar un cap y registrar su estado.</p>
-            </div>
-            <div id="fragment-card" hidden>
-              <div class="fragment-title">
-                <div><small>Fragmento</small><h3 id="fragment-id"></h3></div>
-                <span id="status-chip" class="status-chip"></span>
-              </div>
-              <dl class="fragment-facts">
-                <div><dt id="tone-label">Valor tonal</dt><dd><span id="fragment-swatch" class="swatch"></span><span id="fragment-tone"></span></dd></div>
-                <div><dt>Superficie</dt><dd id="fragment-area"></dd></div>
-              </dl>
-              <label class="standalone">Cap
-                <select id="fragment-cap" aria-describedby="fragment-ink"></select>
-              </label>
-              <p id="fragment-ink" class="fragment-ink"></p>
-              <div class="status-buttons" role="group" aria-label="Estado del fragmento">
-                <button type="button" data-status="pendiente" aria-pressed="true">Pendiente</button>
-                <button type="button" data-status="en curso" aria-pressed="false">En curso</button>
-                <button type="button" data-status="hecho" aria-pressed="false"><span aria-hidden="true">✓</span> Hecho</button>
-              </div>
-            </div>
-            <div id="cap-actions" class="cap-actions" hidden>
-              <button id="open-cap" type="button" class="secondary"><span aria-hidden="true">＋</span> Crear cap</button>
-              <small id="cap-count"></small>
+            <p id="fragment-ink" class="helper"></p>
+          </section>
+
+          <section id="step-panel-5" class="step-panel" aria-label="Marcar terminado" hidden>
+            <p id="assigned-ink" class="helper"></p>
+            <div class="status-buttons" role="group" aria-label="Estado de la zona">
+              <button type="button" data-status="pendiente" aria-pressed="true">Pendiente</button>
+              <button type="button" data-status="en curso" aria-pressed="false">Trabajando</button>
+              <button type="button" data-status="hecho" aria-pressed="false">Terminado</button>
             </div>
           </section>
+
+          <details id="advanced" class="advanced">
+            <summary>Más opciones</summary>
+            <div class="advanced-body">
+              <label class="standalone">Quitar motas menores de
+                <select id="min-area">
+                  <option value="0">Desactivado</option>
+                  <option value="0.1">0,10 mm²</option>
+                  <option value="0.25" selected>0,25 mm²</option>
+                  <option value="0.5">0,50 mm²</option>
+                  <option value="1">1 mm²</option>
+                </select>
+              </label>
+              <label id="smooth-setting" class="check"><input id="smoothing" type="checkbox"><span>Suavizar bordes leves <span class="helper">(Grises)</span></span></label>
+              <label id="paper-setting" class="check"><input id="ignore-white" type="checkbox"><span>Ignorar blanco del papel <span class="helper">(Color)</span></span></label>
+              <p id="scale" class="helper" hidden></p>
+              <div id="zoom-tools" class="zoom-tools" role="group" aria-label="Zoom" hidden>
+                <button id="zoom-out" type="button" aria-label="Reducir zoom">−</button>
+                <button id="zoom-reset" type="button" aria-label="Restablecer zoom">100 %</button>
+                <button id="zoom-in" type="button" aria-label="Aumentar zoom">+</button>
+              </div>
+            </div>
+          </details>
         </aside>
       </div>
       <input id="image-input" type="file" accept="image/png,image/jpeg" hidden>
@@ -122,19 +158,25 @@
     <dialog id="cap-dialog" aria-labelledby="cap-title">
       <form id="cap-form">
         <div class="panel-heading dialog-heading">
-          <h2 id="cap-title">Crear cap</h2>
+          <h2 id="cap-title">Nuevo cap</h2>
           <button id="close-cap" class="quiet" type="button" aria-label="Cerrar formulario">✕</button>
         </div>
         <label class="standalone">Nombre del cap <input id="cap-name" maxlength="60" placeholder="p. ej. Cap de sombra" required></label>
         <div class="settings-grid">
-          <label>Capacidad útil (ml) <input id="cap-capacity" type="number" min="0" step="any" inputmode="decimal" required></label>
-          <label>Llenado (ml) <input id="cap-fill" type="number" min="0" step="any" inputmode="decimal" required></label>
+          <div>
+            <label>Capacidad útil (ml) <input id="cap-capacity" type="number" min="0" step="any" inputmode="decimal" aria-describedby="capacity-help" required></label>
+            <p class="helper" id="capacity-help">Cuánto cabe en el cap.</p>
+          </div>
+          <div>
+            <label>Llenado (ml) <input id="cap-fill" type="number" min="0" step="any" inputmode="decimal" aria-describedby="fill-help" required></label>
+            <p class="helper" id="fill-help">Cuánto quieres preparar.</p>
+          </div>
         </div>
-        <label class="standalone">Tinta o fórmula
+        <label class="standalone">¿Qué tinta lleva?
           <select id="cap-source">
-            <option value="catalogo">Tinta de catálogo</option>
-            <option value="formula">Fórmula propia</option>
-            <option value="color">Nueva tinta de color</option>
+            <option value="catalogo">Tinta del catálogo</option>
+            <option value="formula">Mezcla propia (partes)</option>
+            <option value="color">Color nuevo</option>
           </select>
         </label>
         <div id="catalog-fields">
@@ -150,7 +192,7 @@
           </div>
         </div>
         <div id="formula-fields" hidden>
-          <p class="muted">Identifica cada producto y expresa la proporción en partes por volumen.</p>
+          <p class="muted">Escribe el nombre de cada producto y cuántas partes lleva.</p>
           <div id="ingredients"></div>
           <output id="cap-output" class="cap-output" aria-live="polite"></output>
         </div>
