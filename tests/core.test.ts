@@ -170,7 +170,7 @@ describe('Fragmentación y progreso', () => {
       original: { name: 'sombras.png', blob: new Blob() }, map, customInks: [],
       caps: [{ id: 'cap-1', name: 'Sombra', capacityMl: 1, fillMl: 0.8, inkId: 'sumi-1' }],
       progress: { 'F-0001': { status: 'pendiente', capId: 'cap-1' }, 'F-0002': { status: 'pendiente', capId: 'cap-1' } },
-      selectedId: 'F-0001', view: 'mapa', camera: DEFAULT_CAMERA,
+      log: [], selectedId: 'F-0001', view: 'mapa', camera: DEFAULT_CAMERA,
     }
     const updated = setProgress(project, 'F-0001', { status: 'hecho' })
     expect(getProgress(updated, 'F-0001')).toEqual({ status: 'hecho', capId: 'cap-1' })
@@ -281,9 +281,10 @@ describe('Color', () => {
     expect(quantizeColor(raster(2, 2, () => gray(255)), 3, true).palette).toEqual([])
   })
 
-  it('distingue referencias comerciales y reserva sin valores medidos', () => {
-    expect(CATALOG).toHaveLength(15)
-    expect(CATALOG.every((ink) => ink.fecha === '2026-12-02' && ink.evidencia === 'catálogo' && ink.muestras === undefined)).toBe(true)
+  it('usa el inventario propio de Killer Ink y reserva, sin muestras medidas', () => {
+    expect(CATALOG.some(({ nombre }) => /Union Black/i.test(nombre))).toBe(true)
+    expect(CATALOG.some(({ nombre }) => /SUMI/i.test(nombre))).toBe(false)
     expect(CATALOG.find(({ id }) => id === 'reserva')?.tipo).toBe('reserva')
+    expect(CATALOG.filter(({ tipo }) => tipo !== 'reserva').every((ink) => ink.evidencia === 'catálogo' && ink.muestras === undefined)).toBe(true)
   })
 })

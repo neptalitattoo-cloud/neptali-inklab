@@ -1,18 +1,25 @@
 import './styles.css'
-import sampleUrl from './assets/payasa_chicana.jpg?url'
+import payasaUrl from './assets/payasa_chicana.jpg?url'
+import ositoUrl from './assets/osito_color.jpg?url'
 import { MotifCanvas } from './canvas'
 import { connectCapForm } from './cap-form'
-import { CATALOG } from './core/catalog'
+import { CATALOG, inkFromItem } from './core/catalog'
 import { calculateCap } from './core/caps'
+import { mergeInventory, parseCatalogFile } from './core/import-catalog'
+import type { InventoryItem } from './core/inventory'
 import {
   DEFAULT_CAMERA, DEFAULT_SETTINGS, GRAY_LIMITS, getProgress, PROJECT_VERSION, replaceMap, resizeProject, setProgress,
 } from './core/model'
-import type { Camera, Cap, Mode, Project, Settings, Status } from './core/model'
+import type { Camera, Cap, Ink, Mode, Project, Settings, Status } from './core/model'
 import { openImage, processImage, releaseCanvas } from './image'
+import {
+  assignmentValue, fillInkSelect, fromForm, parseAssignment, recordAssignment, renderRecommendations, renderSessionLog,
+} from './ink-panel'
 import { ProjectStore } from './persistence'
 import { areaLabel, element, errorText, formats, setText } from './ui'
 
 const store = new ProjectStore()
+let extras: InventoryItem[] = []
 const fieldset = element<HTMLFieldSetElement>('settings')
 const widthInput = element<HTMLInputElement>('width-cm')
 const grayLimit = element<HTMLSelectElement>('gray-limit')
@@ -83,8 +90,8 @@ function changeCamera(camera: Camera) {
 
 function stepForZone(snapshot: Project) {
   if (!snapshot.selectedId) return 3
-  const { capId, reserve, status } = getProgress(snapshot, snapshot.selectedId)
-  return capId || reserve || status !== 'pendiente' ? 5 : 4
+  const { capId, reserve, status, assignment } = getProgress(snapshot, snapshot.selectedId)
+  return capId || reserve || assignment || status !== 'pendiente' ? 5 : 4
 }
 
 function selectZone(selectedId: string | null) {
@@ -105,6 +112,16 @@ function capDescription(cap: Cap) {
     .filter(({ ml }) => ml > 0)
     .map(({ name, ml }) => name + ' ' + formats.volume.format(ml) + ' ml')
   return 'Mezcla · ' + components.join(' / ')
+}
+
+function inkText(snapshot: Project, progress = snapshot.selectedId ? getProgress(snapshot, snapshot.selectedId) : undefined) {
+  if (progress?.assignment) {
+    const prefix = progress.assignment.kind === 'mezcla' ? 'Mezcla · ' : 'Tinta · '
+    return prefix + progress.assignment.label
+  }
+  if (progress?.reserve) return 'Tinta · Reserva de piel (0 ml)'
+  const cap = snapshot.caps.find(({ id }) => id === progress?.capId)
+  return cap ? capDescription(cap) : 'Tinta sin asignar'
 }
 
 function renderSettings() {
@@ -168,10 +185,16 @@ function renderSession(snapshot: Project) {
   element('fragment-card').hidden = !fragment
   fragmentCap.hidden = element('cap-choice-label').hidden = !fragment
   element('fragment-ink').hidden = !fragment
+  const inkPick = element<HTMLSelectElement>('ink-pick')
+  inkPick.hidden = element('ink-pick-label').hidden = !fragment
   setText('selection-help', map.fragments.length
     ? 'Toca una zona del dibujo para verla'
     : 'No hay zonas para tocar. Revisa el fondo en Más opciones.')
-  if (!fragment) return
+  renderSessionLog(snapshot.log ?? [])
+  if (!fragment) {
+    renderRecommendations(undefined, extras)
+    return
+  }
   const entry = map.palette[fragment.paletteIndex]
   const progress = getProgress(snapshot, fragment.id)
   const cap = caps.find(({ id }) => id === progress.capId)
@@ -182,6 +205,8 @@ function renderSession(snapshot: Project) {
   setText('fragment-tone', entry.kind === 'gris' ? 'gris ' + formats.value.format(entry.value) + ' de 10' : entry.hex)
   setText('fragment-area', areaLabel(fragment.areaMm2))
   element('fragment-swatch').style.backgroundColor = entry.hex
+  fillInkSelect(inkPick, extras, assignmentValue(progress.assignment))
+  inkPick.disabled = busy
   fragmentCap.replaceChildren(
     new Option('Sin asignar', ''),
     new Option('Reserva de piel · 0 ml', 'reserva'),
@@ -189,9 +214,10 @@ function renderSession(snapshot: Project) {
   )
   fragmentCap.value = progress.reserve ? 'reserva' : cap?.id ?? ''
   fragmentCap.disabled = busy
-  const ink = progress.reserve ? 'Tinta · Reserva de piel (0 ml)' : cap ? capDescription(cap) : 'Cap sin asignar'
-  setText('fragment-ink', ink)
+  const ink = inkText(snapshot, progress)
+  setText('fragment-ink', ink === 'Tinta sin asignar' ? (cap ? capDescription(cap) : 'Tinta sin asignar') : ink)
   setText('assigned-ink', cap ? cap.name + ' · ' + ink : ink)
+  renderRecommendations(entry, extras)
   for (const button of statusButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.status === progress.status))
     button.disabled = busy
@@ -201,7 +227,7 @@ function renderSession(snapshot: Project) {
 function renderGuide() {
   const selected = project?.selectedId
   const progress = project && selected ? getProgress(project, selected) : undefined
-  const completed = [!!project, !!project && mapReviewed, !!selected, !!(progress?.capId || progress?.reserve), progress?.status === 'hecho']
+  const completed = [!!project, !!project && mapReviewed, !!selected, !!(progress?.capId || progress?.reserve || progress?.assignment), progress?.status === 'hecho']
   for (const [index, button] of stepButtons.entries()) {
     const step = index + 1
     const active = step === guideStep
@@ -234,7 +260,7 @@ function render() {
     element(id).hidden = !loaded
   }
   element('processing').hidden = !busy
-  for (const id of ['import-button', 'example-button', 'new-project', 'open-cap', 'show-map', 'show-original', 'zoom-reset']) {
+  for (const id of ['import-button', 'example-button', 'new-project', 'open-cap', 'open-ink', 'import-ink', 'show-map', 'show-original', 'zoom-reset']) {
     element<HTMLButtonElement>(id).disabled = busy
   }
   renderSettings()
@@ -288,7 +314,7 @@ async function loadImage(name: string, getBlob: () => Promise<Blob>) {
     mapReviewed = false
     commit({
       version: PROJECT_VERSION, mode, settings, widthCm,
-      original: { name, blob }, map: result.map, customInks: [], caps: [], progress: {},
+      original: { name, blob }, map: result.map, customInks: [], caps: [], progress: {}, log: [],
       selectedId: null, view: 'mapa', camera: DEFAULT_CAMERA,
     })
   })
@@ -331,11 +357,16 @@ element('new-project').addEventListener('click', () => {
   render()
 })
 element('import-button').addEventListener('click', () => imageInput.click())
-element('example-button').addEventListener('click', () => void loadImage('payasa_chicana.jpg', async () => {
-  const response = await fetch(sampleUrl)
-  if (!response.ok) throw new Error('No se pudo cargar el ejemplo.')
-  return response.blob()
-}))
+element('example-button').addEventListener('click', () => {
+  const color = (project ?? draft).mode === 'color'
+  const name = color ? 'osito_color.jpg' : 'payasa_chicana.jpg'
+  const url = color ? ositoUrl : payasaUrl
+  return void loadImage(name, async () => {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error('No se pudo cargar el ejemplo.')
+    return response.blob()
+  })
+})
 imageInput.addEventListener('change', () => {
   const file = imageInput.files?.[0]
   imageInput.value = ''
@@ -396,14 +427,41 @@ element('zoom-out').addEventListener('click', () => canvas.zoom(2 / 3))
 element('zoom-in').addEventListener('click', () => canvas.zoom(1.5))
 element('zoom-reset').addEventListener('click', () => changeCamera(DEFAULT_CAMERA))
 
+function applyAssignment(value: string) {
+  if (!project?.selectedId) return
+  const assignment = parseAssignment(value, extras)
+  if (assignment || value === '') guideStep = assignment ? 5 : guideStep
+  const reserve = assignment?.kind === 'reserva'
+  let next = setProgress(project, project.selectedId, {
+    assignment,
+    reserve: reserve ? true : undefined,
+    capId: reserve ? undefined : getProgress(project, project.selectedId).capId,
+  })
+  next = recordAssignment(next, project.selectedId, assignment)
+  commit(next)
+}
+
+element('ink-pick').addEventListener('change', () => {
+  applyAssignment(element<HTMLSelectElement>('ink-pick').value)
+})
+element('ink-suggestions').addEventListener('click', (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-pick]')
+  if (!button?.dataset.pick) return
+  applyAssignment(button.dataset.pick)
+})
+
 fragmentCap.addEventListener('change', () => {
   if (!project?.selectedId) return
   const reserve = fragmentCap.value === 'reserva'
   if (fragmentCap.value) guideStep = 5
-  commit(setProgress(project, project.selectedId, {
+  const assignment = reserve ? parseAssignment('reserva', extras) : getProgress(project, project.selectedId).assignment
+  let next = setProgress(project, project.selectedId, {
     reserve: reserve ? true : undefined,
     capId: !reserve && fragmentCap.value ? fragmentCap.value : undefined,
-  }))
+    assignment,
+  })
+  if (reserve && assignment) next = recordAssignment(next, project.selectedId, assignment)
+  commit(next)
 })
 for (const button of statusButtons) {
   button.addEventListener('click', () => {
@@ -424,20 +482,69 @@ element('next-fragment').addEventListener('click', () => {
   }
 })
 
+function catalogInks(): Ink[] {
+  return [...project?.customInks ?? [], ...extras.map(inkFromItem)]
+}
+
 const openCap = connectCapForm((data, ink) => {
   if (!project) return
   const cap: Cap = { ...data, id: 'cap-' + (project.caps.length + 1) }
   let next = { ...project, caps: [...project.caps, cap], customInks: ink ? [...project.customInks, ink] : project.customInks }
   if (next.selectedId) {
-    next = setProgress(next, next.selectedId, { capId: cap.id, reserve: undefined })
+    const selectedId = next.selectedId
+    const inkId = 'inkId' in cap ? cap.inkId : undefined
+    const assignment = inkId ? parseAssignment('item:' + inkId, extras) : undefined
+    next = setProgress(next, selectedId, { capId: cap.id, reserve: undefined, assignment: assignment ?? getProgress(next, selectedId).assignment })
+    if (assignment) next = recordAssignment(next, selectedId, assignment)
     guideStep = 5
   }
   commit(next)
 })
-element('open-cap').addEventListener('click', () => { if (project) openCap(project.customInks) })
+element('open-cap').addEventListener('click', () => { if (project) openCap(catalogInks()) })
+
+function persistExtras(items: InventoryItem[]) {
+  extras = items
+  trackSave(store.saveInventory(items), 'Catálogo actualizado en este dispositivo')
+  render()
+}
+
+const inkDialog = element<HTMLDialogElement>('ink-dialog')
+element('open-ink').addEventListener('click', () => {
+  element<HTMLFormElement>('ink-form').reset()
+  element('ink-form-error').hidden = true
+  inkDialog.showModal()
+})
+element('close-ink').addEventListener('click', () => inkDialog.close())
+element('cancel-ink').addEventListener('click', () => inkDialog.close())
+element('ink-form').addEventListener('submit', (event) => {
+  event.preventDefault()
+  try {
+    persistExtras(mergeInventory(extras, [fromForm()]))
+    inkDialog.close()
+  } catch (error) {
+    const message = element('ink-form-error')
+    message.textContent = errorText(error)
+    message.hidden = false
+  }
+})
+element('import-ink').addEventListener('click', () => element('catalog-file').click())
+element<HTMLInputElement>('catalog-file').addEventListener('change', async (event) => {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  ;(event.target as HTMLInputElement).value = ''
+  if (!file) return
+  const result = parseCatalogFile(file.name, await file.text())
+  const added = result.items.filter((item) => item.origin !== 'wishlist')
+  if (added.length) persistExtras(mergeInventory(extras, added))
+  const feedback = element('import-feedback')
+  feedback.hidden = false
+  feedback.textContent = added.length
+    ? 'Importadas ' + added.length + (added.length === 1 ? ' tinta' : ' tintas') + (result.errors.length ? '. ' + result.errors[0] : '.')
+    : (result.errors[0] || 'No se encontraron tintas en el archivo.')
+})
 
 async function restore() {
   try {
+    extras = await store.loadInventory()
     const snapshot = await store.load()
     if (snapshot) {
       const result = await openImage(snapshot.original.blob, snapshot.mode, snapshot.settings, snapshot.widthCm, snapshot.map)

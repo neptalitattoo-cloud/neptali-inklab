@@ -82,7 +82,7 @@
               <button id="import-button" class="primary" type="button" disabled>Elegir imagen</button>
               <button id="example-button" type="button" disabled>Cargar ejemplo</button>
             </div>
-            <p class="helper">Puedes usar un dibujo propio o probar con el ejemplo.</p>
+            <p class="helper">Puedes usar un dibujo propio o probar con el ejemplo. En Grises se carga la payasa; en Color, el osito de gominola.</p>
             <label for="width-cm">Ancho del tatuaje (cm)</label>
             <div class="width-setting">
               <input id="width-cm" type="number" value="7" min="0.01" step="any" inputmode="decimal" aria-describedby="width-help" required>
@@ -110,13 +110,34 @@
           </section>
 
           <section id="step-panel-4" class="step-panel" aria-label="Asignar cap/tinta" hidden>
-            <p class="instruction">Elige el cap (recipiente) donde preparas esta tinta</p>
+            <p class="instruction">Elige la tinta de esta zona</p>
+            <label class="standalone" id="ink-pick-label" for="ink-pick">Mis tintas
+              <select id="ink-pick"></select>
+            </label>
+            <p id="approx-note" class="helper">Colores aproximados por el nombre, no medidos en laboratorio. El cap es opcional.</p>
             <div class="cap-actions">
               <label id="cap-choice-label" class="sr-only" for="fragment-cap">Cap de la zona</label>
               <select id="fragment-cap" aria-describedby="fragment-ink"></select>
               <button id="open-cap" class="primary" type="button">Nuevo cap</button>
             </div>
             <p id="fragment-ink" class="helper"></p>
+            <div id="ink-suggestions" class="suggestion-list" hidden></div>
+            <aside id="wishlist-box" class="wishlist-box" hidden>
+              <h3>Por comprar en Killer Ink</h3>
+              <p class="helper">Estas recomendaciones no forman parte de tus botes.</p>
+              <ul id="wishlist-list"></ul>
+            </aside>
+            <div class="button-row">
+              <button id="open-ink" type="button">Añadir tinta</button>
+              <button id="import-ink" type="button">Importar ficha</button>
+            </div>
+            <input id="catalog-file" type="file" accept=".json,.csv,application/json,text/csv" hidden>
+            <p id="import-feedback" class="helper" role="status" hidden></p>
+            <details id="session-log-box" class="session-log-box" aria-label="Registro de esta sesión">
+              <summary>Registro de esta sesión</summary>
+              <ol id="session-log"></ol>
+              <p id="session-log-empty" class="helper">Todavía no has asignado tintas en este proyecto.</p>
+            </details>
           </section>
 
           <section id="step-panel-5" class="step-panel" aria-label="Marcar terminado" hidden>
@@ -180,8 +201,8 @@
           </select>
         </label>
         <div id="catalog-fields">
-          <label class="standalone">Catálogo de referencia <select id="ink-choice"></select></label>
-          <p class="muted catalog-note">Referencias de catálogo sin muestras medidas. Selección manual. <a id="ink-source" target="_blank" rel="noopener noreferrer">Ficha de referencia ↗</a></p>
+          <label class="standalone">Tinta del inventario <select id="ink-choice"></select></label>
+          <p class="muted catalog-note">Botes de tu inventario Killer Ink y tintas añadidas en este dispositivo. Los colores son aproximados por el nombre. <a id="ink-source" target="_blank" rel="noopener noreferrer">Buscar en Killer Ink ↗</a></p>
         </div>
         <div id="color-fields" hidden>
           <div class="settings-grid">
@@ -200,6 +221,29 @@
         <div class="dialog-actions">
           <button id="cancel-cap" type="button" class="secondary">Cancelar</button>
           <button id="save-cap" type="submit" class="primary">Guardar cap</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="ink-dialog" aria-labelledby="ink-title">
+      <form id="ink-form">
+        <div class="panel-heading dialog-heading">
+          <h2 id="ink-title">Añadir tinta</h2>
+          <button id="close-ink" class="quiet" type="button" aria-label="Cerrar formulario">✕</button>
+        </div>
+        <div class="settings-grid">
+          <label>Marca <input id="new-ink-brand" maxlength="60" required placeholder="p. ej. World Famous"></label>
+          <label>Nombre <input id="new-ink-name" maxlength="80" required placeholder="p. ej. Salem"></label>
+          <label>Tamaño <input id="new-ink-size" maxlength="20" placeholder="30ml"></label>
+          <label>SKU <input id="new-ink-sku" maxlength="40" placeholder="Opcional"></label>
+          <label>Color aproximado <input id="new-ink-hex" type="color" value="#888888"></label>
+          <label>Notas <input id="new-ink-notes" maxlength="160" placeholder="Opcional"></label>
+        </div>
+        <p class="helper">El color es una referencia visual aproximada, no una muestra medida.</p>
+        <p id="ink-form-error" class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button id="cancel-ink" type="button" class="secondary">Cancelar</button>
+          <button id="save-ink" type="submit" class="primary">Guardar tinta</button>
         </div>
       </form>
     </dialog>

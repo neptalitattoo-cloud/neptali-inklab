@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "updated": "2026-12-02",
+  "provider": "Killer Ink",
+  "homepage": "https://www.killerinktattoo.de/",
+  "refresh": {
+    "current": "Sustituye este archivo en el repositorio o impórtalo desde la app (JSON o CSV). No hay descarga automática.",
+    "futureFetcher": "Un actualizador podrá rellenar esta lista desde fichas técnicas oficiales del proveedor, con versionado. No se implementa raspado de la web."
+  },
+  "wishlist": [
+    {
+      "id": "wish-gray-wash",
+      "brand": "Killer Ink",
+      "name": "Juego o botes de gray wash (claro, medio y oscuro)",
+      "role": "negro",
+      "approxHex": "#6E6E6E",
+      "notes": "Para sombras de gris con un bote ya graduado, además de los lavados que puedes mezclar con tu negro y la Shading Solution.",
+      "search": "gray wash"
+    },
+    {
+      "id": "wish-skin",
+      "brand": "Killer Ink",
+      "name": "Tonos piel y carne",
+      "role": "color",
+      "approxHex": "#D4A574",
+      "notes": "No tienes botes de tono piel en el inventario de pedidos.",
+      "search": "skin tone"
+    },
+    {
+      "id": "wish-brown",
+      "brand": "Killer Ink",
+      "name": "Marrones",
+      "role": "color",
+      "approxHex": "#6B3E26",
+      "notes": "Cubre sombras cálidas y pelo o cuero que el dorado no alcanza.",
+      "search": "brown"
+    },
+    {
+      "id": "wish-orange",
+      "brand": "Killer Ink",
+      "name": "Naranja u óxido",
+      "role": "color",
+      "approxHex": "#E07A3D",
+      "notes": "Entre el Faro Yellow y el Barcelona Red queda un hueco en naranjas.",
+      "search": "orange"
+    },
+    {
+      "id": "wish-green-sat",
+      "brand": "Killer Ink",
+      "name": "Verde saturado",
+      "role": "color",
+      "approxHex": "#1B8A4A",
+      "notes": "Tus verdes actuales son claros o pastel (Pastel Green 2 y Light Green 1 v2).",
+      "search": "green",
+      "searchUrl": "https://www.killerinktattoo.de/search?sSearch=green"
+    }
+  ]
+}

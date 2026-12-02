@@ -96,7 +96,7 @@ async function startCap(page: Page, name: string) {
 }
 
 async function saveCatalogCap(page: Page) {
-  await page.getByLabel('Catálogo de referencia').selectOption({ label: 'IAMINK SUMI 2' })
+  await page.getByLabel('Tinta del inventario').selectOption('ink-dynamic1oz-union')
   await page.getByRole('button', { name: 'Guardar cap' }).tap()
   await expect(page.getByRole('dialog')).toBeHidden()
 }
@@ -158,13 +158,13 @@ test('PNG y sombras independientes con el mismo cap, recarga y proyecto nuevo', 
 
   await startCap(page, 'Cap de sombra')
   await page.getByLabel('Llenado (ml)').fill('1.01')
-  await page.getByLabel('Catálogo de referencia').selectOption({ label: 'IAMINK SUMI 2' })
+  await page.getByLabel('Tinta del inventario').selectOption('ink-dynamic1oz-union')
   await page.getByRole('button', { name: 'Guardar cap' }).tap()
   await expect(page.locator('#cap-error')).toHaveText('El llenado supera la capacidad útil.')
   await page.getByLabel('Llenado (ml)').fill('0.8')
   await saveCatalogCap(page)
   await expect(cap(page)).toHaveValue('cap-1')
-  await expect(page.locator('#fragment-ink')).toHaveText('Tinta · IAMINK SUMI 2')
+  await expect(page.locator('#fragment-ink')).toHaveText(/Tinta · Dynamic Union Black Ink/)
 
   await tapMotif(page, 470, 190)
   await expect(id(page)).toHaveText('F-0002')
@@ -342,6 +342,55 @@ test('color conserva el punto carbón y restaura la tinta manual', async ({ page
   await expect(page.locator('#fragment-ink')).toHaveText('Tinta · Rojo de referencia · #D84C41')
   await expect(page.getByLabel('Ignorar blanco del papel')).toBeChecked()
   await screenshot(page, info, '06-color')
+})
+
+test('el ejemplo en color carga el osito y separa tintas propias de las recomendadas', async ({ page }, info) => {
+  await open(page)
+  await step(page, 2).tap()
+  await page.getByRole('button', { name: 'Color', exact: true }).tap()
+  await more(page).tap()
+  await page.getByLabel('Ignorar blanco del papel').check()
+  await more(page).tap()
+  await step(page, 1).tap()
+  await page.getByRole('button', { name: 'Cargar ejemplo' }).tap()
+  await expect(page.locator('#file-detail')).toHaveText('osito_color.jpg · 512 × 512 px')
+  await expect(page.locator('#palette-count')).toContainText('colores en uso')
+
+  await tapMotif(page, 317, 409, 512, 512)
+  await expect(page.locator('#fragment-tone')).toHaveText(/^#/)
+  await expect(page.getByLabel('Mis tintas')).toBeVisible()
+  const suggestions = page.locator('#ink-suggestions button')
+  await expect(suggestions.first()).toBeVisible()
+  const wishlist = page.getByRole('heading', { name: 'Por comprar en Killer Ink' })
+  if (await wishlist.isVisible()) {
+    await expect(page.getByRole('link', { name: /Buscar en Killer Ink/ }).first()).toHaveAttribute('href', /killerinktattoo\.de/)
+    await expect(page.locator('#wishlist-box')).toContainText(/Tinta nueva recomendada|Naranja|óxido|Verde|piel|Marrones/)
+  }
+  const label = ((await suggestions.first().locator('strong').textContent()) ?? '').trim()
+  await suggestions.first().tap()
+  await expect(page.locator('#fragment-ink')).toContainText(label)
+  await expect(page.locator('#session-log li').first()).toContainText(label)
+
+  await step(page, 4).tap()
+  const addInk = page.getByRole('button', { name: 'Añadir tinta' })
+  await addInk.scrollIntoViewIfNeeded()
+  await addInk.tap()
+  const inkDialog = page.getByRole('dialog', { name: 'Añadir tinta' })
+  await inkDialog.getByLabel('Marca').fill('Prueba')
+  await inkDialog.getByLabel('Nombre').fill('Naranja de ensayo')
+  await inkDialog.getByLabel('Tamaño').fill('30ml')
+  await inkDialog.getByRole('button', { name: 'Guardar tinta' }).tap()
+  await expect(inkDialog).toBeHidden()
+  await expect(page.getByLabel('Mis tintas')).toContainText('Naranja de ensayo')
+
+  await page.locator('#catalog-file').setInputFiles({
+    name: 'ficha.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('brand,name,size,sku,role,approxHex\nEternal,Lipstick Red,30ml,ET-LIP,color,#B01234\n'),
+  })
+  await expect(page.locator('#import-feedback')).toContainText('Importadas 1 tinta')
+  await expect(page.getByLabel('Mis tintas')).toContainText(/Lipstick Red/)
+  await screenshot(page, info, '07-osito-color')
 })
 
 test('JPEG orienta mediante EXIF y conserva la orientación al recargar', async ({ page }) => {

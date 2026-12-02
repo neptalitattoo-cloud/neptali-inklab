@@ -17,6 +17,7 @@ function fixture(): Project {
       fecha: '2026-12-02', tipo: 'color', evidencia: 'manual', hex: '#D84C41' }],
     caps: [{ id: 'cap-1', name: 'Rojo', fillMl: 0.8, capacityMl: 1, inkId: 'rojo' }],
     progress: { 'F-0001': { status: 'hecho', capId: 'cap-1' }, 'F-0002': { status: 'pendiente', capId: 'cap-1' } },
+    log: [],
     selectedId: 'F-0002',
   }
 }
@@ -109,5 +110,24 @@ describe('IndexedDB', () => {
     expect(await store.load()).toEqual(project)
     await store.save(replacement)
     expect(await store.load()).toEqual(replacement)
+  })
+
+  it('guarda tintas añadidas en el inventario local', async () => {
+    const store = new ProjectStore('inventory-extras')
+    expect(await store.loadInventory()).toEqual([])
+    const item = {
+      id: 'ink-salem', brand: 'World Famous', name: 'Salem', size: '30ml', sku: 'SALEM-30',
+      role: 'color' as const, origin: 'manual' as const, approxHex: '#4A5D3A',
+    }
+    await store.saveInventory([item])
+    expect(await new ProjectStore('inventory-extras').loadInventory()).toEqual([item])
+  })
+
+  it('completa el registro vacío al abrir un proyecto anterior', async () => {
+    const project = fixture()
+    const { log: _log, ...legacy } = project
+    const store = new ProjectStore('legacy-log')
+    await store.save(legacy as Project)
+    expect((await store.load())?.log).toEqual([])
   })
 })
