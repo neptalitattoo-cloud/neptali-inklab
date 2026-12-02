@@ -7,8 +7,8 @@ import { calculateCap } from './core/caps'
 import {
   DEFAULT_CAMERA, DEFAULT_SETTINGS, GRAY_LIMITS, getProgress, PROJECT_VERSION, replaceMap, resizeProject, setProgress,
 } from './core/model'
-import type { Cap, Mode, Project, Settings, Status } from './core/model'
-import { decodeImage, processImage } from './image'
+import type { Camera, Cap, Mode, Project, Settings, Status } from './core/model'
+import { openImage, processImage, releaseCanvas } from './image'
 import { ProjectStore } from './persistence'
 import { areaLabel, element, errorText, formats, setText } from './ui'
 
@@ -44,22 +44,20 @@ const statusLabels: Record<Status, string> = {
 grayLimit.replaceChildren(...GRAY_LIMITS.map((n) => new Option(String(n), String(n))))
 colorLimit.replaceChildren(...Array.from({ length: 14 }, (_, i) => new Option(String(i + 3), String(i + 3))))
 
-const canvas = new MotifCanvas(canvasElement, selectZone, (camera) => {
-  if (project && !busy) commit({ ...project, camera })
-})
+const canvas = new MotifCanvas(canvasElement, selectZone, changeCamera)
 
 function showError(message = '') {
   setText('app-error', message)
   element('app-error').hidden = !message
 }
 
-function save(snapshot: Project | null) {
+function trackSave(write: Promise<unknown>, message = 'Guardado en este dispositivo') {
   const revision = ++saveRevision
   setText('save-state', 'Guardando…')
   element('save-state').dataset.state = 'pending'
-  void store.save(snapshot).then(() => {
+  void write.then(() => {
     if (revision !== saveRevision) return
-    setText('save-state', snapshot ? 'Guardado en este dispositivo' : 'Guardado local')
+    setText('save-state', message)
     element('save-state').dataset.state = 'ready'
   }).catch((error: unknown) => {
     if (revision !== saveRevision) return
@@ -71,8 +69,16 @@ function save(snapshot: Project | null) {
 
 function commit(snapshot: Project) {
   project = snapshot
+  trackSave(store.save(snapshot))
   render()
-  save(snapshot)
+}
+
+function changeCamera(camera: Camera) {
+  if (!project || busy) return
+  project = { ...project, camera }
+  trackSave(store.saveCamera(camera))
+  renderZoom(camera.zoom)
+  renderCanvas()
 }
 
 function stepForZone(snapshot: Project) {
@@ -207,6 +213,20 @@ function renderGuide() {
   }
 }
 
+function renderZoom(zoom: number) {
+  setText('zoom-reset', Math.round(zoom * 100) + ' %')
+  element<HTMLButtonElement>('zoom-out').disabled = busy || zoom <= 1
+  element<HTMLButtonElement>('zoom-in').disabled = busy || zoom >= 8
+}
+
+function renderCanvas() {
+  try {
+    canvas.update(project, original, mapCanvas)
+  } catch (error) {
+    showError('No se pudo dibujar el motivo. ' + errorText(error))
+  }
+}
+
 function render() {
   const loaded = !!project
   element('welcome').hidden = loaded
@@ -223,9 +243,7 @@ function render() {
     setText('file-detail', project.original.name + ' · ' + width + ' × ' + height + ' px')
     element('show-map').setAttribute('aria-pressed', String(project.view === 'mapa'))
     element('show-original').setAttribute('aria-pressed', String(project.view === 'original'))
-    setText('zoom-reset', Math.round(project.camera.zoom * 100) + ' %')
-    element<HTMLButtonElement>('zoom-out').disabled = busy || project.camera.zoom <= 1
-    element<HTMLButtonElement>('zoom-in').disabled = busy || project.camera.zoom >= 8
+    renderZoom(project.camera.zoom)
     renderPalette(project)
     renderSession(project)
   } else {
@@ -234,7 +252,7 @@ function render() {
     element('fragment-card').hidden = true
   }
   renderGuide()
-  canvas.update(project, original, mapCanvas)
+  renderCanvas()
 }
 
 async function runProcessing(action: () => Promise<void>) {
@@ -252,13 +270,19 @@ async function runProcessing(action: () => Promise<void>) {
   }
 }
 
+function confirmReplacement() {
+  return !project || confirm('¿Crear un proyecto nuevo? Se eliminará el proyecto local actual.')
+}
+
 async function loadImage(name: string, getBlob: () => Promise<Blob>) {
+  if (busy || !confirmReplacement()) return
   await runProcessing(async () => {
     const blob = await getBlob()
-    const decoded = await decodeImage(blob)
     const { mode, settings, widthCm } = project ?? draft
-    const result = await processImage(decoded, mode, settings, widthCm)
-    original = decoded
+    const result = await openImage(blob, mode, settings, widthCm)
+    releaseCanvas(original)
+    releaseCanvas(mapCanvas)
+    original = result.original
     mapCanvas = result.canvas
     guideStep = 2
     mapReviewed = false
@@ -280,24 +304,31 @@ async function changeMap(mode: Mode, settings: Settings, widthCm = (project ?? d
   const raster = original
   await runProcessing(async () => {
     const result = await processImage(raster, mode, settings, widthCm)
-    const next = { ...replaceMap(snapshot, mode, settings, result.map), widthCm }
-    if (Object.keys(next.progress).length < Object.keys(snapshot.progress).length &&
-        !confirm('Algunas zonas cambiarán. Se perderán sus asignaciones y estados. ¿Aplicar el cambio?')) return
-    mapCanvas = result.canvas
-    if (snapshot.selectedId && !next.selectedId && guideStep >= 3) guideStep = 3
-    commit(next)
+    try {
+      const next = { ...replaceMap(snapshot, mode, settings, result.map), widthCm }
+      if (Object.keys(next.progress).length < Object.keys(snapshot.progress).length &&
+          !confirm('Algunas zonas cambiarán. Se perderán sus asignaciones y estados. ¿Aplicar el cambio?')) return
+      releaseCanvas(mapCanvas)
+      mapCanvas = result.canvas
+      if (snapshot.selectedId && !next.selectedId && guideStep >= 3) guideStep = 3
+      commit(next)
+    } finally {
+      if (mapCanvas !== result.canvas) releaseCanvas(result.canvas)
+    }
   })
 }
 
 element('new-project').addEventListener('click', () => {
-  if (project && !confirm('¿Crear un proyecto nuevo? Se eliminará el proyecto local actual.')) return
+  if (!confirmReplacement()) return
+  releaseCanvas(original)
+  releaseCanvas(mapCanvas)
   project = original = mapCanvas = undefined
   draft = { mode: 'grises', settings: DEFAULT_SETTINGS, widthCm: 7 }
   guideStep = 1
   mapReviewed = advanced.open = false
   showError()
+  trackSave(store.save(null), 'Guardado local')
   render()
-  save(null)
 })
 element('import-button').addEventListener('click', () => imageInput.click())
 element('example-button').addEventListener('click', () => void loadImage('payasa_chicana.jpg', async () => {
@@ -363,7 +394,7 @@ element('show-map').addEventListener('click', () => { if (project) commit({ ...p
 element('show-original').addEventListener('click', () => { if (project) commit({ ...project, view: 'original' }) })
 element('zoom-out').addEventListener('click', () => canvas.zoom(2 / 3))
 element('zoom-in').addEventListener('click', () => canvas.zoom(1.5))
-element('zoom-reset').addEventListener('click', () => { if (project) commit({ ...project, camera: DEFAULT_CAMERA }) })
+element('zoom-reset').addEventListener('click', () => changeCamera(DEFAULT_CAMERA))
 
 fragmentCap.addEventListener('change', () => {
   if (!project?.selectedId) return
@@ -409,9 +440,8 @@ async function restore() {
   try {
     const snapshot = await store.load()
     if (snapshot) {
-      const decoded = await decodeImage(snapshot.original.blob)
-      const result = await processImage(decoded, snapshot.mode, snapshot.settings, snapshot.widthCm, snapshot.map)
-      original = decoded
+      const result = await openImage(snapshot.original.blob, snapshot.mode, snapshot.settings, snapshot.widthCm, snapshot.map)
+      original = result.original
       mapCanvas = result.canvas
       project = { ...snapshot, map: result.map }
       mapReviewed = !!project.selectedId

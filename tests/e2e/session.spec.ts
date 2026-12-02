@@ -1,8 +1,24 @@
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
 import type { Page, TestInfo } from '@playwright/test'
 import { PNG } from 'pngjs'
+
+const test = base.extend({
+  context: async ({ context, browserName, playwright, headless, launchOptions }, use) => {
+    if (browserName !== 'webkit') {
+      await use(context)
+      return
+    }
+    // WebKit's ephemeral context cannot store Blobs in IndexedDB on Linux.
+    const persistent = await playwright.webkit.launchPersistentContext('', { ...launchOptions, headless })
+    try {
+      await use(persistent)
+    } finally {
+      await persistent.close()
+    }
+  },
+})
 
 async function open(page: Page) {
   await page.goto('/')
@@ -25,6 +41,30 @@ function grayFile() {
     }
   }
   return { name: 'Sombras de control.png', mimeType: 'image/png', buffer: PNG.sync.write(img) }
+}
+
+function speckFile() {
+  const image = new PNG({ width: 64, height: 64 })
+  image.data.fill(255)
+  image.data.set([0, 0, 0, 255], (32 * 64 + 32) * 4)
+  return { name: 'Mota de control.png', mimeType: 'image/png', buffer: PNG.sync.write(image) }
+}
+
+async function trackDiscardedCanvases(page: Page) {
+  await page.addInitScript(() => {
+    const canvases: HTMLCanvasElement[] = []
+    document.createElement = new Proxy(document.createElement, {
+      apply(create, receiver, args) {
+        const element = Reflect.apply(create, receiver, args)
+        if (element instanceof HTMLCanvasElement) canvases.push(element)
+        return element
+      },
+    })
+    Object.defineProperty(window, 'discardedCanvases', {
+      value: () => canvases.filter((canvas) => canvas.width === 0 && canvas.height === 0).length,
+    })
+  })
+  return () => page.evaluate<number>('window.discardedCanvases()')
 }
 
 async function tapMotif(page: Page, x: number, y: number, width = 640, height = 640) {
@@ -70,6 +110,35 @@ const cleanup = (page: Page) => page.getByLabel('Quitar motas menores de')
 const advanced = (page: Page) => page.locator('#advanced')
 const more = (page: Page) => advanced(page).locator('summary')
 const saved = (page: Page) => expect(page.locator('#save-state')).toHaveText('Guardado en este dispositivo')
+
+async function savedMapSize(page: Page, edit?: 'legacy' | 'dimensions') {
+  return page.evaluate(async (edit) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('neptali-inklab')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      return await new Promise<number[]>((resolve, reject) => {
+        const tx = db.transaction('projects', edit ? 'readwrite' : 'readonly')
+        const projects = tx.objectStore('projects')
+        const read = projects.get('active')
+        read.onsuccess = () => {
+          if (edit === 'legacy') delete read.result.settings.minAreaMm2
+          if (edit === 'dimensions') {
+            read.result.map.width *= 2
+            read.result.map.height /= 2
+          }
+          if (edit) projects.put(read.result, 'active')
+        }
+        tx.oncomplete = () => resolve([read.result.map.width, read.result.map.height])
+        tx.onabort = () => reject(tx.error)
+      })
+    } finally {
+      db.close()
+    }
+  }, edit)
+}
 
 test('PNG y sombras independientes con el mismo cap, recarga y proyecto nuevo', async ({ page }) => {
   await open(page)
@@ -304,13 +373,9 @@ test('JPEG orienta mediante EXIF y conserva la orientación al recargar', async 
 })
 
 test('el ancho vuelve a limpiar el mapa y pide confirmación si se perdería trabajo', async ({ page }) => {
+  const discarded = await trackDiscardedCanvases(page)
   await open(page)
-  const image = new PNG({ width: 64, height: 64 })
-  image.data.fill(255)
-  image.data.set([0, 0, 0, 255], (32 * 64 + 32) * 4)
-  await page.locator('#image-input').setInputFiles({
-    name: 'Mota de control.png', mimeType: 'image/png', buffer: PNG.sync.write(image),
-  })
+  await page.locator('#image-input').setInputFiles(speckFile())
   await expect(completion(page)).toHaveText('Terminadas 0 de 2 zonas')
   await tapMotif(page, 32.5, 32.5, 64, 64)
   await expect(id(page)).toHaveText('F-0002')
@@ -329,6 +394,7 @@ test('el ancho vuelve a limpiar el mapa y pide confirmación si se perdería tra
   await expect(width).toHaveValue('7')
   await expect(completion(page)).toHaveText('Terminadas 1 de 2 zonas')
   await expect(id(page)).toHaveText('F-0002')
+  expect(await discarded()).toBe(1)
 
   const accepted = page.waitForEvent('dialog').then((dialog) => dialog.accept())
   await width.fill('2')
@@ -338,6 +404,134 @@ test('el ancho vuelve a limpiar el mapa y pide confirmación si se perdería tra
   await expect(completion(page)).toHaveText('Terminadas 0 de 1 zona')
   await expect(id(page)).toBeHidden()
   await saved(page)
+  expect(await discarded()).toBe(2)
   await page.reload()
   await expect(completion(page)).toHaveText('Terminadas 0 de 1 zona')
+})
+
+for (const name of ['Cargar ejemplo', 'Elegir imagen']) {
+  test(`${name} conserva el cap y el progreso al cancelar y reemplaza al confirmar`, async ({ page }) => {
+    const discarded = await trackDiscardedCanvases(page)
+    await open(page)
+    await page.locator('#image-input').setInputFiles(grayFile())
+    await tapMotif(page, 172, 190)
+    await startCap(page, 'Cap de sombra')
+    await saveCatalogCap(page)
+    await page.getByRole('button', { name: 'Terminado', exact: true }).tap()
+    await saved(page)
+
+    async function replace(accept: boolean) {
+      await step(page, 1).tap()
+      const button = page.getByRole('button', { name })
+      const confirmation = page.waitForEvent('dialog').then(async (dialog) => {
+        if (accept) await dialog.accept()
+        else await dialog.dismiss()
+        expect(dialog.message()).toBe('¿Crear un proyecto nuevo? Se eliminará el proyecto local actual.')
+      })
+      if (name === 'Elegir imagen') {
+        const [picker] = await Promise.all([page.waitForEvent('filechooser'), button.tap()])
+        await picker.setFiles(speckFile())
+      } else {
+        await button.tap()
+      }
+      await confirmation
+    }
+
+    await replace(false)
+    await expect(page.locator('#file-detail')).toHaveText('Sombras de control.png · 640 × 640 px')
+    await expect(completion(page)).toHaveText('Terminadas 1 de 6 zonas')
+    expect(await discarded()).toBe(0)
+    await page.reload()
+    await expect(status(page)).toHaveText('Terminado')
+    await expect(cap(page)).toHaveValue('cap-1')
+
+    await replace(true)
+    await expect(page.locator('#file-detail')).toContainText(
+      name === 'Elegir imagen' ? 'Mota de control.png' : 'payasa_chicana.jpg',
+    )
+    await expect(completion(page)).toHaveText(/^Terminadas 0 de /)
+    await saved(page)
+    expect(await discarded()).toBe(2)
+    await page.reload()
+    await page.getByRole('button', { name: 'Siguiente zona pendiente' }).tap()
+    await expect(cap(page).locator('option')).toHaveText(['Sin asignar', 'Reserva de piel · 0 ml'])
+  })
+}
+
+test('recupera un mapa antiguo con la limpieza desactivada y mantiene su progreso al cambiar el ancho', async ({ page }) => {
+  await open(page)
+  await page.locator('#image-input').setInputFiles(speckFile())
+  await expect(completion(page)).toHaveText('Terminadas 0 de 2 zonas')
+  await tapMotif(page, 32.5, 32.5, 64, 64)
+  await step(page, 5).tap()
+  await page.getByRole('button', { name: 'Terminado', exact: true }).tap()
+  await saved(page)
+  await savedMapSize(page, 'legacy')
+  await page.reload()
+  await expect(status(page)).toHaveText('Terminado')
+  await more(page).tap()
+  await expect(cleanup(page)).toHaveValue('0')
+  await step(page, 1).tap()
+  const width = page.getByLabel('Ancho del tatuaje (cm)')
+  await width.fill('2')
+  await width.press('Tab')
+  await expect(width).toHaveValue('2')
+  await expect(completion(page)).toHaveText('Terminadas 1 de 2 zonas')
+  await expect(id(page)).toHaveText('F-0002')
+  await saved(page)
+  await page.reload()
+  await expect(status(page)).toHaveText('Terminado')
+  await expect(completion(page)).toHaveText('Terminadas 1 de 2 zonas')
+})
+
+test('informa si las dimensiones del mapa guardado no coinciden y conserva el registro', async ({ page }) => {
+  const discarded = await trackDiscardedCanvases(page)
+  await open(page)
+  await page.locator('#image-input').setInputFiles(grayFile())
+  await expect(completion(page)).toHaveText('Terminadas 0 de 6 zonas')
+  await saved(page)
+  const size = await savedMapSize(page, 'dimensions')
+  await page.reload()
+  await expect(page.locator('#app-error')).toHaveText(
+    'No se pudo restaurar el proyecto local. La imagen original mide 640 × 640 px y el mapa guardado mide 1280 × 320 px. Las dimensiones deben coincidir.',
+  )
+  await expect(page.locator('#motif')).toBeHidden()
+  expect(await discarded()).toBe(1)
+  expect(await savedMapSize(page)).toEqual(size)
+})
+
+test('persiste el zoom y el progreso con roundRect ausente y tras un error de dibujo', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(CanvasRenderingContext2D.prototype, 'roundRect', { value: undefined })
+  })
+  await open(page)
+  await page.locator('#image-input').setInputFiles(grayFile())
+  await tapMotif(page, 172, 190)
+  await expect(id(page)).toHaveText('F-0001')
+  await expect(page.locator('#app-error')).toBeHidden()
+  await step(page, 5).tap()
+  await page.evaluate(() => {
+    const context = document.querySelector<HTMLCanvasElement>('#motif')!.getContext('2d')!
+    const fillText = context.fillText
+    context.fillText = () => {
+      context.fillText = fillText
+      throw new Error('Fallo de dibujo de prueba')
+    }
+  })
+  await page.getByRole('button', { name: 'Terminado', exact: true }).tap()
+  await expect(page.locator('#app-error')).toContainText('Fallo de dibujo de prueba')
+  await saved(page)
+
+  const zoom = page.getByRole('button', { name: 'Restablecer zoom' })
+  await more(page).tap()
+  await page.getByRole('button', { name: 'Aumentar zoom' }).tap()
+  await expect(zoom).toHaveText('150 %')
+  await saved(page)
+  await page.reload()
+  await expect(status(page)).toHaveText('Terminado')
+  await more(page).tap()
+  await expect(zoom).toHaveText('150 %')
+  await zoom.tap()
+  await expect(zoom).toHaveText('100 %')
+  await saved(page)
 })

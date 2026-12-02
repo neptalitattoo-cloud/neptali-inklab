@@ -87,6 +87,16 @@ describe('Limpieza de motas', () => {
     expect(result.fragments[1].areaMm2).toBeGreaterThan(DEFAULT_SETTINGS.minAreaMm2)
   })
 
+  it('brillo de ojo sobrevive', () => {
+    const eye = raster(3, 3, (x, y) => gray(x === 1 && y === 1 ? 255 : 0))
+    const result = buildMap(eye, 'grises', DEFAULT_SETTINGS, 0.1)
+    expect(result.fragments).toHaveLength(2)
+    const highlight = result.fragments[result.labels[4] - 1]
+    expect(highlight.pixelCount).toBe(1)
+    expect(highlight.areaMm2).toBeLessThan(DEFAULT_SETTINGS.minAreaMm2)
+    expect(result.palette[highlight.paletteIndex]).toMatchObject({ kind: 'gris', value: 0 })
+  })
+
   it('conserva todos los índices cuando el mínimo es cero', () => {
     const { indices } = quantizeGray(source, 5, false)
     expect(cleanSpecks(indices, 3, 0.1, 0)).toEqual(Int8Array.of(0, 0, 0, 0, 4, 0, 0, 0, 0))
@@ -116,8 +126,17 @@ describe('Limpieza de motas', () => {
     expect(cleanSpecks(tied, 3, 1, 2)[4]).toBe(0)
   })
 
-  it('une motas vecinas que se eligen mutuamente sin intercambiar colores', () => {
-    expect(cleanSpecks(Int8Array.of(3, 1, -1), 3, 1, 2)).toEqual(Int8Array.of(1, 1, -1))
+  it('integra una cadena de tres motas aunque la zona unida siga por debajo del mínimo', () => {
+    const chain = Int8Array.of(4, 4, 4, 4, 2, 1, 3)
+    expect(cleanSpecks(chain, 7, 1, 4)).toEqual(Int8Array.of(4, 4, 4, 4, 4, 4, 4))
+    expect(chain).toEqual(Int8Array.of(4, 4, 4, 4, 2, 1, 3))
+  })
+
+  it('resuelve un ciclo de motas con el menor índice y conserva el resultado aislado', () => {
+    const cycle = Int8Array.of(3, 1, -1)
+    const cleaned = cleanSpecks(cycle, 3, 1, 3)
+    expect(cleaned).toEqual(Int8Array.of(1, 1, -1))
+    expect(cleanSpecks(cleaned, 3, 1, 3)).toEqual(cleaned)
   })
 })
 

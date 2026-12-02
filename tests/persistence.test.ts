@@ -43,17 +43,71 @@ describe('IndexedDB', () => {
     expect(await new ProjectStore('write-order').load()).toBeUndefined()
   })
 
-  it('restaura mapas anteriores con el mínimo por defecto y conserva el valor 0 guardado', async () => {
-    const store = new ProjectStore('legacy-settings')
+  it('restaura mapas anteriores con la limpieza desactivada y recupera su cámara', async () => {
     const project = fixture()
-    await store.save(project)
     const { grayLimit, colorLimit, smoothing, ignoreWhite } = project.settings
-    const db = await openDB('legacy-settings')
+    const db = await openDB('legacy-settings', 1, {
+      upgrade(db) { db.createObjectStore('projects') },
+    })
     await db.put('projects', { ...project, settings: { grayLimit, colorLimit, smoothing, ignoreWhite } }, 'active')
     db.close()
-    expect(await store.load()).toEqual(project)
+    const store = new ProjectStore('legacy-settings')
+    const uncleaned = { ...project, settings: { ...project.settings, minAreaMm2: 0 } }
+    expect(await store.load()).toEqual(uncleaned)
 
-    await store.save({ ...project, settings: { ...project.settings, minAreaMm2: 0 } })
-    expect((await store.load())?.settings.minAreaMm2).toBe(0)
+    await store.save(uncleaned)
+    expect(await store.load()).toEqual(uncleaned)
+  })
+
+  it('guarda la cámara sin reescribir el proyecto y la restablece al sustituirlo', async () => {
+    const name = 'camera-only'
+    const store = new ProjectStore(name)
+    const project = fixture()
+    await store.save(project)
+    const db = await openDB(name)
+    const before = await db.get('projects', 'active')
+    const put = IDBObjectStore.prototype.put
+    const writtenStores: string[] = []
+    IDBObjectStore.prototype.put = function (...args) {
+      writtenStores.push(this.name)
+      return put.apply(this, args)
+    }
+    const camera = { zoom: 3, x: 0.8, y: 0.1 }
+    try {
+      await store.saveCamera(camera)
+    } finally {
+      IDBObjectStore.prototype.put = put
+    }
+    expect(writtenStores).toEqual(['camera'])
+    expect(await db.get('projects', 'active')).toEqual(before)
+    expect(await new ProjectStore(name).load()).toEqual({ ...project, camera })
+    await Promise.all([store.saveCamera(camera), store.save(project)])
+    expect((await store.load())?.camera).toEqual(project.camera)
+    await store.save(null)
+    expect(await db.get('camera', 'active')).toBeUndefined()
+    db.close()
+  })
+
+  it('conserva la cámara guardada si falla la escritura del proyecto al que pertenece el nuevo encuadre', async () => {
+    const store = new ProjectStore('camera-after-failure')
+    const project = fixture()
+    await store.save(project)
+    const replacement = { ...project, original: { ...project.original, name: 'reemplazo.png' } }
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) {
+      const request = put.apply(this, args)
+      if (this.name === 'camera' && this.transaction.objectStoreNames.contains('projects')) this.transaction.abort()
+      return request
+    }
+    try {
+      const save = store.save(replacement)
+      const zoom = store.saveCamera({ ...project.camera, zoom: 3 })
+      await Promise.all([expect(save).rejects.toThrow(), expect(zoom).rejects.toThrow()])
+    } finally {
+      IDBObjectStore.prototype.put = put
+    }
+    expect(await store.load()).toEqual(project)
+    await store.save(replacement)
+    expect(await store.load()).toEqual(replacement)
   })
 })

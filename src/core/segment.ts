@@ -71,7 +71,8 @@ export function buildMap(raster: Raster, mode: Mode, settings: Settings, widthCm
   const { indices, palette } = mode === 'grises'
     ? quantizeGray(raster, settings.grayLimit, settings.smoothing)
     : quantizeColor(raster, settings.colorLimit, settings.ignoreWhite)
-  const cleaned = cleanSpecks(indices, width, pixelArea(widthCm, width), settings.minAreaMm2)
+  const protectedIndex = palette.findIndex((entry) => entry.kind === 'gris' && entry.value === 0)
+  const cleaned = cleanSpecks(indices, width, pixelArea(widthCm, width), settings.minAreaMm2, protectedIndex)
   return segment({ indices: cleaned, palette }, width, height, widthCm)
 }
 

@@ -157,7 +157,8 @@ export class MotifCanvas {
     ctx.stroke()
     ctx.fillStyle = done ? '#17634b' : '#282322'
     ctx.beginPath()
-    ctx.roundRect(left, top, width, 24, 5)
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(left, top, width, 24, 5)
+    else ctx.rect(left, top, width, 24)
     ctx.fill()
     ctx.fillStyle = '#fff'
     ctx.textBaseline = 'middle'

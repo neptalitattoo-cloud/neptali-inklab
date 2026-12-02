@@ -8,17 +8,27 @@ export function rasterCanvas(width: number, height: number) {
   return canvas
 }
 
+export function releaseCanvas(canvas?: HTMLCanvasElement) {
+  if (canvas) canvas.width = canvas.height = 0
+}
+
 function drawSource(source: CanvasImageSource, width: number, height: number) {
   if (width > 4096 || height > 4096 || width * height > 4_000_000) {
     throw new Error('La imagen supera 4 megapíxeles o 4096 px por lado. Reduce su tamaño y vuelve a importarla.')
   }
   const canvas = rasterCanvas(width, height)
-  const context = canvas.getContext('2d', { colorSpace: 'srgb', willReadFrequently: true })!
-  context.drawImage(source, 0, 0)
-  return canvas
+  try {
+    const context = canvas.getContext('2d', { colorSpace: 'srgb', willReadFrequently: true })
+    if (!context) throw new Error('No se pudo preparar el lienzo de la imagen.')
+    context.drawImage(source, 0, 0)
+    return canvas
+  } catch (error) {
+    releaseCanvas(canvas)
+    throw error
+  }
 }
 
-export async function decodeImage(blob: Blob): Promise<HTMLCanvasElement> {
+async function decodeImage(blob: Blob): Promise<HTMLCanvasElement> {
   // The bitmap applies EXIF orientation. The original Blob is stored unchanged.
   const bitmap = typeof createImageBitmap === 'function'
     ? await createImageBitmap(blob, { imageOrientation: 'from-image' }).catch(() => undefined)
@@ -45,10 +55,24 @@ export async function decodeImage(blob: Blob): Promise<HTMLCanvasElement> {
   }
 }
 
+export async function openImage(blob: Blob, mode: Mode, settings: Settings, widthCm: number, savedMap?: FragmentMap) {
+  const original = await decodeImage(blob)
+  try {
+    const result = await processImage(original, mode, settings, widthCm, savedMap)
+    return { original, ...result }
+  } catch (error) {
+    releaseCanvas(original)
+    throw error
+  }
+}
+
 export async function processImage(
   original: HTMLCanvasElement, mode: Mode, settings: Settings, widthCm: number, savedMap?: FragmentMap,
 ): Promise<{ map: FragmentMap; canvas: HTMLCanvasElement }> {
   const { width, height } = original
+  if (savedMap && (width !== savedMap.width || height !== savedMap.height)) {
+    throw new Error(`La imagen original mide ${width} × ${height} px y el mapa guardado mide ${savedMap.width} × ${savedMap.height} px. Las dimensiones deben coincidir.`)
+  }
   const { data } = original.getContext('2d')!.getImageData(0, 0, width, height)
   const worker = new Worker(new URL('./process.worker.ts', import.meta.url), { type: 'module' })
   try {
@@ -60,8 +84,15 @@ export async function processImage(
     })
     if ('error' in response) throw new Error(response.error)
     const canvas = rasterCanvas(width, height)
-    canvas.getContext('2d')!.putImageData(new ImageData(response.rgba, width, height), 0, 0)
-    return { map: response.map, canvas }
+    try {
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('No se pudo preparar el lienzo del mapa.')
+      context.putImageData(new ImageData(response.rgba, width, height), 0, 0)
+      return { map: response.map, canvas }
+    } catch (error) {
+      releaseCanvas(canvas)
+      throw error
+    }
   } finally {
     worker.terminate()
   }
