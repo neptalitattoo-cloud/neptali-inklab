@@ -1,0 +1,140 @@
+{
+  "source": "Pedidos de killerinktattoo.de (consulta de solo lectura, 2026-12-02). 14 pedidos, junio 2023–agosto 2026. En este archivo público no se incluyen números de pedido ni precios.",
+  "inks": [
+    {
+      "brand": "Dynamic",
+      "name": "Dynamic Union Black Ink",
+      "size": "30ml",
+      "sku": "DYNAMIC1OZ-UNION",
+      "date": "2026-08-17"
+    },
+    {
+      "brand": "Radiant Evolved",
+      "name": "Radiant Evolved Faro Yellow 30 ml",
+      "size": "30ml",
+      "sku": "RADEVO30-FARYEL",
+      "date": "2026-08-17"
+    },
+    {
+      "brand": "Radiant Evolved",
+      "name": "Radiant Evolved Barcelona Red 30 ml",
+      "size": "30ml",
+      "sku": "RADEVO30-BARRED",
+      "date": "2026-08-17"
+    },
+    {
+      "brand": "Radiant Evolved",
+      "name": "Radiant Evolved Nice Blue 30 ml",
+      "size": "30ml",
+      "sku": "RADEVO30-NICBLU",
+      "date": "2026-08-17"
+    },
+    {
+      "brand": "World Famous Limitless",
+      "name": "Light Purple 1 30ml",
+      "size": "30ml",
+      "sku": "LTLPU11-S",
+      "date": "2026-05-20"
+    },
+    {
+      "brand": "World Famous Limitless",
+      "name": "JF Purple 30 ml",
+      "size": "30ml",
+      "sku": "LTJFPU1-S",
+      "date": "2026-05-20"
+    },
+    {
+      "brand": "World Famous Limitless",
+      "name": "Light Blue 2 v2 30 ml",
+      "size": "30ml",
+      "sku": "LTLB2V21-S",
+      "date": "2026-05-20"
+    },
+    {
+      "brand": "World Famous Limitless",
+      "name": "Light Pink 2 30ml",
+      "size": "30ml",
+      "sku": "LTLP21-S",
+      "date": "2026-05-20"
+    },
+    {
+      "brand": "World Famous Limitless",
+      "name": "Pastel Green 2 30 ml",
+      "size": "30ml",
+      "sku": "LTPG21-S",
+      "date": "2026-05-20"
+    },
+    {
+      "brand": "World Famous Limitless",
+      "name": "Light Green 1 v2 30 ml",
+      "size": "30ml",
+      "sku": "LTLGN1V21-S",
+      "date": "2026-05-20"
+    },
+    {
+      "brand": "World Famous Limitless",
+      "name": "Mixing White 30ml",
+      "size": "30ml",
+      "sku": "LTMW1-S",
+      "date": "2026-05-20"
+    },
+    {
+      "brand": "Quantum Gold Label",
+      "name": "Heavy Flow 30 ml",
+      "size": "30ml",
+      "sku": "QUAGL30-HEAFLOV2",
+      "date": "2025-12-02"
+    },
+    {
+      "brand": "Quantum Gold Label",
+      "name": "Blue Shaboo 30 ml",
+      "size": "30ml",
+      "sku": "QUAGL30-BLUSHA",
+      "date": "2025-05-04"
+    },
+    {
+      "brand": "Quantum Gold Label",
+      "name": "Gold Member 30 ml",
+      "size": "30ml",
+      "sku": "QUAGL30-GOLMEM",
+      "date": "2025-05-04"
+    },
+    {
+      "brand": "Quantum Gold Label",
+      "name": "Bitchin White",
+      "size": "30ml",
+      "sku": "QUAGL30-BITWHI",
+      "date": "2025-05-04"
+    },
+    {
+      "brand": "Eclipse",
+      "name": "Eclipse Black Tattoofarbe",
+      "size": "260ml",
+      "sku": "ECLIPSE/260",
+      "date": "2024-07-14"
+    }
+  ],
+  "solutions": [
+    {
+      "brand": "Radiant Evolved",
+      "name": "Shading Solution 120ml",
+      "sku": "RADEVO120-SHASOL",
+      "date": "2026-05-20",
+      "size": "120ml"
+    },
+    {
+      "brand": "Radiant Evolved",
+      "name": "Color Mixing Solution 30ml",
+      "sku": "RADEVO30-COLMIXSOL",
+      "date": "2026-05-20",
+      "size": "30ml"
+    },
+    {
+      "brand": "I Am Ink",
+      "name": "I Am So Liquid 200 ml",
+      "sku": "IAMINK200-SOLIQ",
+      "date": "2024-11-06",
+      "size": "200ml"
+    }
+  ]
+}

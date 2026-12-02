@@ -1,0 +1,195 @@
+import ownedSource from './tintas-killer-ink.json'
+import providerSource from './catalogo-proveedor.json'
+import type { InkAssignment, SessionLogEntry } from './model'
+
+export type InventoryOrigin = 'owned' | 'imported' | 'manual' | 'wishlist'
+export type InventoryRole = 'negro' | 'blanco' | 'color' | 'diluyente'
+
+export interface InventoryItem {
+  id: string
+  brand: string
+  name: string
+  size?: string
+  sku?: string
+  role: InventoryRole
+  origin: InventoryOrigin
+  notes?: string
+  /** Approximate sRGB from the product name only. Never a lab-measured sample. */
+  approxHex?: string
+  purchased?: string
+  searchUrl?: string
+}
+
+export interface MixPreset {
+  id: string
+  name: string
+  blackId: string
+  solutionId: string
+  blackParts: number
+  solutionParts: number
+}
+
+export type { InkAssignment, SessionLogEntry }
+
+export const APPROX_DISCLAIMER = 'Tono aproximado por el nombre del producto, no es una muestra medida en laboratorio.'
+
+export const KILLER_INK_SEARCH = 'https://www.killerinktattoo.de/search?sSearch='
+
+const ROLE_BY_NAME: Array<[RegExp, InventoryRole]> = [
+  [/shading solution|mixing solution|so liquid|diluy/i, 'diluyente'],
+  [/union black|eclipse black|heavy flow/i, 'negro'],
+  [/bitchin white|mixing white/i, 'blanco'],
+]
+
+export function roleFromName(name: string): InventoryRole {
+  for (const [pattern, role] of ROLE_BY_NAME) {
+    if (pattern.test(name)) return role
+  }
+  return 'color'
+}
+
+export function searchUrl(query: string): string {
+  return KILLER_INK_SEARCH + encodeURIComponent(query)
+}
+
+export function idFromSku(sku: string, fallback: string): string {
+  return 'ink-' + (sku || fallback).toLowerCase().replace(/[^a-z0-9]+/g, '-')
+}
+
+type RawRow = { brand: string; name: string; size?: string; sku?: string; date?: string }
+
+function cleanName(brand: string, name: string): string {
+  let text = name.replace(/\s+\d+\s*ml$/i, '').trim()
+  if (text.toLowerCase().startsWith(brand.toLowerCase())) text = text.slice(brand.length).trim()
+  return text || name
+}
+
+function ownedItem(row: RawRow): InventoryItem {
+  return {
+    id: idFromSku(row.sku || row.name, row.name),
+    brand: row.brand,
+    name: cleanName(row.brand, row.name),
+    size: row.size,
+    sku: row.sku,
+    role: roleFromName(row.name),
+    origin: 'owned',
+    purchased: row.date,
+  }
+}
+
+/** Conservative sRGB guesses from the name only. Used for hue ranking, never as a measured sample. */
+export const APPROX_HEX_BY_ID: Record<string, string> = {
+  'ink-radevo30-faryel': '#E8C84A',
+  'ink-radevo30-barred': '#C41E3A',
+  'ink-radevo30-nicblu': '#2E6DB5',
+  'ink-ltlpu11-s': '#C4A0D4',
+  'ink-ltjfpu1-s': '#6B3FA0',
+  'ink-ltlb2v21-s': '#7EB8D9',
+  'ink-ltlp21-s': '#F4B6C8',
+  'ink-ltpg21-s': '#A8D5A2',
+  'ink-ltlgn1v21-s': '#7CB86C',
+  'ink-quagl30-blusha': '#3A6BA5',
+  'ink-quagl30-golmem': '#C9A227',
+}
+
+export const OWNED_ITEMS: InventoryItem[] = [
+  ...ownedSource.inks.map(ownedItem),
+  ...ownedSource.solutions.map((row) => ({ ...ownedItem(row), role: 'diluyente' as const })),
+]
+
+for (const item of OWNED_ITEMS) {
+  if (item.role === 'color' && APPROX_HEX_BY_ID[item.id]) item.approxHex = APPROX_HEX_BY_ID[item.id]
+}
+
+export const OWNED_BOTTLES = OWNED_ITEMS.filter((item) => item.role !== 'diluyente')
+export const OWNED_SOLUTIONS = OWNED_ITEMS.filter((item) => item.role === 'diluyente')
+
+const unionBlack = OWNED_BOTTLES.find((item) => /union black/i.test(item.name))!
+const shading = OWNED_SOLUTIONS.find((item) => /shading solution/i.test(item.name))!
+
+export const MIX_PRESETS: MixPreset[] = [
+  { id: 'mix-oscuro', name: 'Lavado oscuro (mezcla)', blackId: unionBlack.id, solutionId: shading.id, blackParts: 3, solutionParts: 1 },
+  { id: 'mix-medio', name: 'Lavado medio (mezcla)', blackId: unionBlack.id, solutionId: shading.id, blackParts: 1, solutionParts: 2 },
+  { id: 'mix-claro', name: 'Lavado claro (mezcla)', blackId: unionBlack.id, solutionId: shading.id, blackParts: 1, solutionParts: 3 },
+]
+
+export function mixLabel(mix: MixPreset, items: InventoryItem[] = OWNED_ITEMS): string {
+  const black = items.find((item) => item.id === mix.blackId)
+  const solution = items.find((item) => item.id === mix.solutionId)
+  return `${mix.name} · ${black?.name ?? 'negro'} ${mix.blackParts} : ${solution?.name ?? 'diluyente'} ${mix.solutionParts}`
+}
+
+type WishlistRow = {
+  id: string
+  brand: string
+  name: string
+  role: string
+  approxHex?: string
+  notes?: string
+  search: string
+  searchUrl?: string
+  size?: string
+  sku?: string
+}
+
+export const WISHLIST: InventoryItem[] = (providerSource.wishlist as WishlistRow[]).map((row) => ({
+  id: row.id,
+  brand: row.brand,
+  name: row.name,
+  size: row.size,
+  sku: row.sku,
+  role: row.role as InventoryRole,
+  origin: 'wishlist' as const,
+  notes: row.notes,
+  approxHex: row.approxHex,
+  searchUrl: row.searchUrl || searchUrl(row.search),
+}))
+
+export const RESERVA_ID = 'reserva'
+export const RESERVA_LABEL = 'Reserva de piel (0 ml)'
+
+export const CATALOG_VERSION = providerSource.version as number
+export const CATALOG_UPDATED = providerSource.updated as string
+
+export function itemLabel(item: InventoryItem): string {
+  const size = item.size ? ` · ${item.size}` : ''
+  const sku = item.sku ? ` · ${item.sku}` : ''
+  return `${item.brand} ${item.name}${size}${sku}`.replace(/\s+/g, ' ').trim()
+}
+
+export function describeAssignment(assignment: InkAssignment): string {
+  if (assignment.kind === 'reserva') return RESERVA_LABEL
+  if (assignment.kind === 'mezcla') return 'Mezcla · ' + assignment.label
+  return 'Tinta · ' + assignment.label
+}
+
+export function formatWhen(iso: string): string {
+  return new Intl.DateTimeFormat('es-ES', {
+    timeZone: 'Europe/Vienna',
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(new Date(iso))
+}
+
+export function appendLog(
+  log: SessionLogEntry[],
+  fragmentId: string,
+  tinta: string,
+  kind: SessionLogEntry['kind'],
+  origin: InventoryOrigin | undefined,
+  at = new Date().toISOString(),
+): SessionLogEntry[] {
+  const previous = log.at(-1)
+  if (previous && previous.fragmentId === fragmentId && previous.tinta === tinta) return log
+  return [...log, { fragmentId, zona: fragmentId, tinta, kind, origin, at }]
+}
+
+export function byBrand(items: InventoryItem[]): Map<string, InventoryItem[]> {
+  const groups = new Map<string, InventoryItem[]>()
+  for (const item of items) {
+    const list = groups.get(item.brand) ?? []
+    list.push(item)
+    groups.set(item.brand, list)
+  }
+  return groups
+}

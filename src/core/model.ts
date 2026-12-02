@@ -64,10 +64,29 @@ export type Cap = {
   fillMl: number
 } & ({ inkId: string } | { formula: Formula })
 
+export interface InkAssignment {
+  kind: 'bote' | 'mezcla' | 'reserva'
+  itemId?: string
+  mixId?: string
+  label: string
+  origin?: 'owned' | 'imported' | 'manual' | 'wishlist'
+  at: string
+}
+
+export interface SessionLogEntry {
+  fragmentId: string
+  zona: string
+  tinta: string
+  kind: 'bote' | 'mezcla' | 'reserva'
+  origin?: InkAssignment['origin']
+  at: string
+}
+
 export interface Progress {
   status: Status
   capId?: string
   reserve?: true
+  assignment?: InkAssignment
 }
 
 export interface Settings {
@@ -101,6 +120,7 @@ export interface Project {
   customInks: Ink[]
   caps: Cap[]
   progress: Record<string, Progress>
+  log: SessionLogEntry[]
   selectedId: string | null
   view: 'mapa' | 'original'
   camera: Camera
@@ -121,7 +141,7 @@ export function setProgress(project: Project, id: string, update: Partial<Progre
   if (id !== project.selectedId) return project
   const next = { ...getProgress(project, id), ...update }
   const progress = { ...project.progress }
-  if (next.status === 'pendiente' && !next.capId && !next.reserve) delete progress[id]
+  if (next.status === 'pendiente' && !next.capId && !next.reserve && !next.assignment) delete progress[id]
   else progress[id] = next
   return { ...project, progress }
 }

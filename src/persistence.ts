@@ -2,6 +2,7 @@ import { openDB } from 'idb'
 import type { DBSchema, IDBPDatabase } from 'idb'
 import { DEFAULT_CAMERA, PROJECT_VERSION } from './core/model'
 import type { Camera, Project, Settings } from './core/model'
+import type { InventoryItem } from './core/inventory'
 
 type StoredProject = Omit<Project, 'settings' | 'camera'> & {
   camera?: Camera
@@ -11,6 +12,7 @@ type StoredProject = Omit<Project, 'settings' | 'camera'> & {
 interface InkLabDB extends DBSchema {
   projects: { key: 'active'; value: StoredProject }
   camera: { key: 'active'; value: Camera }
+  inventory: { key: 'extras'; value: InventoryItem[] }
 }
 
 export class ProjectStore {
@@ -21,10 +23,11 @@ export class ProjectStore {
   constructor(private readonly name = 'neptali-inklab') {}
 
   private get db() {
-    return this.database ??= openDB<InkLabDB>(this.name, 2, {
+    return this.database ??= openDB<InkLabDB>(this.name, 3, {
       upgrade(db, oldVersion) {
         if (oldVersion < 1) db.createObjectStore('projects')
-        db.createObjectStore('camera')
+        if (oldVersion < 2 && !db.objectStoreNames.contains('camera')) db.createObjectStore('camera')
+        if (oldVersion < 3 && !db.objectStoreNames.contains('inventory')) db.createObjectStore('inventory')
       },
     }).catch((error: unknown) => {
       this.database = undefined
@@ -46,6 +49,7 @@ export class ProjectStore {
       ...project,
       camera: camera ?? project.camera ?? DEFAULT_CAMERA,
       settings: { ...project.settings, minAreaMm2: project.settings.minAreaMm2 ?? 0 },
+      log: project.log ?? [],
     }
   }
 
@@ -70,6 +74,15 @@ export class ProjectStore {
       await projectWrite
       return db.put('camera', camera, 'active')
     })
+  }
+
+  async loadInventory(): Promise<InventoryItem[]> {
+    await this.lastWrite.catch(() => {})
+    return (await (await this.db).get('inventory', 'extras')) ?? []
+  }
+
+  saveInventory(items: InventoryItem[]): Promise<unknown> {
+    return this.enqueueWrite((db) => db.put('inventory', items, 'extras'))
   }
 
   private enqueueWrite(write: (db: IDBPDatabase<InkLabDB>) => Promise<unknown>) {
