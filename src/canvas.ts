@@ -1,0 +1,207 @@
+import { DEFAULT_CAMERA } from './core/model'
+import type { Camera, Fragment, Project } from './core/model'
+import { rasterCanvas } from './image'
+
+export class MotifCanvas {
+  private readonly context: CanvasRenderingContext2D
+  private readonly overlay = rasterCanvas(1, 1)
+  private project?: Project
+  private original?: HTMLCanvasElement
+  private map?: HTMLCanvasElement
+  private camera: Camera = DEFAULT_CAMERA
+  private cssWidth = 0
+  private cssHeight = 0
+  private dpr = 1
+  private drag?: { pointer: number; x: number; y: number; camera: Camera; moved: boolean }
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly onSelect: (id: string | null) => void,
+    private readonly onCamera: (camera: Camera) => void,
+  ) {
+    this.context = canvas.getContext('2d')!
+    new ResizeObserver(() => this.resize()).observe(canvas)
+    canvas.addEventListener('pointerdown', (event) => this.start(event))
+    canvas.addEventListener('pointermove', (event) => this.move(event))
+    canvas.addEventListener('pointerup', (event) => this.end(event))
+    canvas.addEventListener('pointercancel', (event) => {
+      if (event.pointerId !== this.drag?.pointer) return
+      this.drag = undefined
+      this.camera = this.project?.camera ?? DEFAULT_CAMERA
+      this.draw()
+    })
+  }
+
+  update(project?: Project, original?: HTMLCanvasElement, map?: HTMLCanvasElement) {
+    const previous = this.project
+    this.project = project
+    this.original = original
+    this.map = map
+    this.camera = project?.camera ?? DEFAULT_CAMERA
+    if (previous?.map.labels !== project?.map.labels || previous?.progress !== project?.progress ||
+        previous?.selectedId !== project?.selectedId) this.buildOverlay()
+    this.resize()
+  }
+
+  zoom(step: number) {
+    const zoom = Math.max(1, Math.min(8, this.camera.zoom * step))
+    this.onCamera(zoom === 1 ? DEFAULT_CAMERA : { ...this.camera, zoom })
+  }
+
+  private resize() {
+    this.cssWidth = this.canvas.clientWidth
+    this.cssHeight = this.canvas.clientHeight
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const width = Math.round(this.cssWidth * this.dpr)
+    const height = Math.round(this.cssHeight * this.dpr)
+    if (this.canvas.width !== width) this.canvas.width = width
+    if (this.canvas.height !== height) this.canvas.height = height
+    this.draw()
+  }
+
+  private transform() {
+    const width = this.project?.map.width ?? 1
+    const height = this.project?.map.height ?? 1
+    const padding = this.cssWidth < 500 ? 22 : 36
+    const fit = Math.max(0.01, Math.min((this.cssWidth - padding * 2) / width, (this.cssHeight - padding * 2) / height))
+    const scale = fit * this.camera.zoom
+    return {
+      scale,
+      x: this.cssWidth / 2 - this.camera.x * width * scale,
+      y: this.cssHeight / 2 - this.camera.y * height * scale,
+    }
+  }
+
+  private buildOverlay() {
+    const project = this.project
+    if (!project) {
+      this.overlay.width = this.overlay.height = 1
+      return
+    }
+    const { labels, width, height, fragments } = project.map
+    this.overlay.width = width
+    this.overlay.height = height
+    const flags = new Uint8Array(fragments.length + 1)
+    for (const [i, fragment] of fragments.entries()) {
+      const status = project.progress[fragment.id]?.status
+      flags[i + 1] = status === 'hecho' ? 1 : status === 'en curso' ? 2 : 0
+      if (fragment.id === project.selectedId) flags[i + 1] |= 4
+    }
+    if (!flags.some(Boolean)) return
+    const context = this.overlay.getContext('2d')!
+    const pixels = context.createImageData(width, height)
+    const rgba = new Uint32Array(pixels.data.buffer)
+    // Uint8ClampedArray is RGBA. Pack a pixel using the platform's byte order.
+    const color = (r: number, g: number, b: number, a: number) =>
+      new Uint32Array(Uint8Array.of(r, g, b, a).buffer)[0]
+    const selectedEdge = color(255, 104, 51, 255)
+    const selectedFill = color(255, 118, 63, 55)
+    const doneStripe = color(38, 156, 126, 160)
+    const doneFill = color(48, 158, 124, 67)
+    const inProgressEdge = color(227, 155, 37, 220)
+    const doneEdge = color(36, 155, 114, 235)
+    for (let i = 0; i < labels.length; i++) {
+      const flag = flags[labels[i]]
+      if (!flag) continue
+      const x = i % width, y = Math.floor(i / width)
+      const label = labels[i]
+      const edge = x === 0 || x === width - 1 || y === 0 || y === height - 1 ||
+        labels[i - 1] !== label || labels[i + 1] !== label ||
+        labels[i - width] !== label || labels[i + width] !== label
+      if ((flag & 4) && edge) rgba[i] = selectedEdge
+      else if (flag & 1) rgba[i] = edge ? doneEdge : (x + y) % 12 < 3 ? doneStripe : doneFill
+      else if ((flag & 2) && edge) rgba[i] = inProgressEdge
+      else if (flag & 4) rgba[i] = selectedFill
+    }
+    context.putImageData(pixels, 0, 0)
+  }
+
+  private draw() {
+    const { context: ctx, dpr, project } = this
+    const raster = project?.view === 'original' ? this.original : this.map
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, this.cssWidth, this.cssHeight)
+    if (!project || !raster || !this.cssWidth || !this.cssHeight) return
+
+    const { x, y, scale } = this.transform()
+    const { width, height, fragments } = project.map
+    ctx.fillStyle = '#fbfaf7'
+    ctx.fillRect(x, y, width * scale, height * scale)
+    ctx.imageSmoothingEnabled = scale < 2
+    ctx.drawImage(raster, x, y, width * scale, height * scale)
+    ctx.drawImage(this.overlay, x, y, width * scale, height * scale)
+    const selected = project.selectedId && fragments.find((fragment) => fragment.id === project.selectedId)
+    if (selected) this.drawLabel(selected, x, y, scale, project.progress[selected.id]?.status === 'hecho')
+  }
+
+  private drawLabel(fragment: Fragment, x: number, y: number, scale: number, done: boolean) {
+    const ctx = this.context
+    const cx = x + fragment.label.x * scale
+    const cy = y + fragment.label.y * scale
+    const label = (done ? '✓  ' : '') + fragment.id
+    ctx.font = '600 12px ui-monospace, monospace'
+    const width = ctx.measureText(label).width + 20
+    const left = Math.max(3, Math.min(this.cssWidth - width - 3, cx - width / 2))
+    const top = Math.max(3, Math.min(this.cssHeight - 28, cy - 35))
+    if (cx < 0 || cx > this.cssWidth || cy < 0 || cy > this.cssHeight) return
+    ctx.strokeStyle = done ? '#127652' : '#f86839'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(left + width / 2, top + 23)
+    ctx.lineTo(cx, cy)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(cx, cy, 3.5, 0, 2 * Math.PI)
+    ctx.fillStyle = '#fff'
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = done ? '#17634b' : '#282322'
+    ctx.beginPath()
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(left, top, width, 24, 5)
+    else ctx.rect(left, top, width, 24)
+    ctx.fill()
+    ctx.fillStyle = '#fff'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(label, left + 10, top + 12)
+  }
+
+  private start(event: PointerEvent) {
+    if (!this.project || !event.isPrimary || event.button !== 0 || this.drag) return
+    this.canvas.setPointerCapture(event.pointerId)
+    this.drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, camera: this.camera, moved: false }
+  }
+
+  private move(event: PointerEvent) {
+    const { drag, project } = this
+    if (!drag || !project || drag.pointer !== event.pointerId) return
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y
+    if (Math.hypot(dx, dy) > 7) drag.moved = true
+    if (!drag.moved || drag.camera.zoom === 1) return
+    const { scale } = this.transform()
+    const clamp = (value: number) => Math.min(1, Math.max(0, value))
+    this.camera = {
+      zoom: drag.camera.zoom,
+      x: clamp(drag.camera.x - dx / (project.map.width * scale)),
+      y: clamp(drag.camera.y - dy / (project.map.height * scale)),
+    }
+    this.draw()
+  }
+
+  private end(event: PointerEvent) {
+    const { drag, project } = this
+    if (!drag || !project || drag.pointer !== event.pointerId) return
+    this.drag = undefined
+    if (drag.moved || Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 7) {
+      if (this.camera !== drag.camera) this.onCamera(this.camera)
+      return
+    }
+    const rect = this.canvas.getBoundingClientRect()
+    const { x, y, scale } = this.transform()
+    const imageX = Math.floor((event.clientX - rect.left - x) / scale)
+    const imageY = Math.floor((event.clientY - rect.top - y) / scale)
+    const { width, height, labels, fragments } = project.map
+    const inside = imageX >= 0 && imageX < width && imageY >= 0 && imageY < height
+    const label = inside ? labels[imageY * width + imageX] : 0
+    this.onSelect(label ? fragments[label - 1].id : null)
+  }
+}

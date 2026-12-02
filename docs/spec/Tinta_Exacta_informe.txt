@@ -1,0 +1,379 @@
+Neptali.tattoo                                                           INVESTIGACIÓN DE PRODUCTO / 02 DIC 2026
+
+
+
+EL SERVICIO Y SU AUTOR
+
+
+
+
+Tinta Exacta
+Del motivo a las capas de Procreate y a los frascos del estudio
+
+Diego Patiño, tatuador en Medellín, ofrece Tinta Exacta
+gratis en Osiris Ink Station, con aportes voluntarios. La
+web anuncia 2.018 tintas de 14 marcas. Su propuesta es
+que cada mancha del diseño conserve una relación visible
+con el valor, la tinta que sugiere y el lugar donde va. [1] [2]
+[3]
+
+En Instagram, el autor explica el paso de sombras a
+medios y luces, con una capa por zona en el PSD. En tus
+capturas, el perro se descompone en 27 zonas. Una
+etiqueta sitúa World Famous Freya Purple en el paso 14 y
+la zona 10. El paso indica cuándo verla y el número de
+zona identifica dónde está. [4]
+
+Entre los comentarios visibles, algunos artistas preguntan cómo
+acceder y otros piden ver el resultado tatuado. La prueba
+reproducible que acompaña este informe se centra en los
+archivos digitales.                                                         Detalle de la captura que compartiste. Diseño
+                                                                            de 27 zonas.
+
+
+
+Cómo funciona una sesión
+ Etapa                    Qué decide o recibe el artista
+
+ Referencia               Acepta imágenes de un boceto, un flash o una referencia digital. Permite ajustar número
+                          de colores, suavizado, contraste, calidez y exclusión del fondo blanco.
+
+ Paleta                   Ofrece color, greywash y grises preparados. Se puede trabajar con el catálogo, con el
+                          inventario propio o con una paleta reducida de primarios.
+
+ Ficha de zona            Asocia porcentaje de superficie, tinta o mezcla, semejanza digital y vistas estimadas de
+                          tinta fresca y curada. Las muestras proceden de fotos y cartas de las marcas. El manual
+                          describe seis tonos de piel y cuatro subtonos.
+
+ Exportación              PSD por capas, ZIP por zonas, esténcil PNG o SVG con o sin números e impresión a
+                          tamaño real. El autor declara que el diseño se procesa en el dispositivo. [1] [2]
+
+
+Desarrollo del proyecto. Ink Station anuncia un estudio de dibujo para iPad como próximo lanzamiento. El autor
+reserva el código, la interfaz y la base de datos de Tinta Exacta. Para el trabajo independiente propuesto aquí, las
+entradas y archivos de salida aportan una especificación observable. [1] [3]
+
+
+
+
+TINTA EXACTA / NEPTALI.TATTOO                                                                                       1 / 6
+Neptali.tattoo                                                           INVESTIGACIÓN DE PRODUCTO / 02 DIC 2026
+
+
+
+PRUEBA DE ARCHIVOS / ROSA PÚBLICA DE EJEMPLO
+
+
+
+
+Qué hay dentro del archivo
+Generé el PSD y el ZIP que ofrece la web, abrí ambos archivos y medí sus máscaras de color. La
+rosa de esta prueba y el perro de Instagram son dos referencias distintas.
+
+
+  11                                     375                                    163
+  capas en el PSD                           manchas separadas                    manchas de 1 a 4 píxeles
+
+
+
+ Prueba                   Resultado observado
+
+
+ PSD en color             1.200 × 1.200 píxeles. Diez capas de color con transparencia y una capa de líneas. El
+                          nombre del paso 02 lo vincula a la zona 3 y a Kuro Sumi Bamboo Green. En el ZIP, el
+                          color del diseño para esa zona es #205A52.
+
+ ZIP en color             Trece archivos. Diez PNG transparentes de igual tamaño, una imagen de las zonas
+                          combinadas, un esténcil SVG y un texto con orden, zona, código de color y tinta.
+
+ Greywash                 Con la misma rosa, al cambiar al modo greywash la interfaz mostró siete valores de
+                          negro y una reserva de piel. La reserva quedó fuera de los siete pasos de aplicación.
+
+
+
+Cuántas manchas contiene cada capa
+Manchas conectadas, contando como vecinas las diagonales. El eje inferior indica el paso de aplicación.
+
+
+
+                                      203
+
+
+
+
+                33          29
+     14                                             18          19      20          20                      11
+                                                                                                8
+
+     01         02          03         04           05          06      07          08         09           10
+
+
+Prueba de reconstrucción. Al superponer los diez PNG sobre blanco, coincidieron los 1.440.000 píxeles
+con la imagen combinada incluida en el ZIP. Ningún píxel coloreado pertenecía a dos capas. Esa
+comparación mide la fidelidad al mapa exportado. La referencia original y el aspecto sobre piel son
+objetivos distintos.
+
+Por qué importa a 7 cm. El paso 04 concentra 203 manchas, de las que 139 tienen como máximo cuatro
+píxeles. Para un microretrato, conviene poder conservar el brillo de un ojo y fundir motas del pelaje,
+aunque compartan tamaño. Son cifras de esta rosa con esta configuración.
+
+
+
+
+TINTA EXACTA / NEPTALI.TATTOO                                                                                    2 / 6
+Neptali.tattoo                                                        INVESTIGACIÓN DE PRODUCTO / 02 DIC 2026
+
+
+
+PRUEBA CONTROLADA / IMAGEN CON COLORES CONOCIDOS
+
+
+
+
+Tres colores, tres ajustes
+Preparé un PNG de 640 × 640 píxeles con tres colores planos sobre blanco. El negro y el rojo
+aparecen dos veces. El verde aparece una. El punto negro pequeño permite comprobar qué detalles
+sobreviven.
+
+
+                                     COLORES EXACTOS DEL PNG DE ENTRADA
+
+
+                                           #24272A         Gris carbón · 2 formas
+
+
+                                           #D84C41         Rojo · 2 formas
+
+
+                                           #3D8C82         Verde azulado · 1 forma
+
+
+                                     La imagen contiene un cuarto valor de fondo, blanco puro. En todas las
+                                     pruebas activé la opción de ignorar el blanco del papel.
+
+
+
+ Colores solicitados        Suavizado          Zonas finales      Qué devolvió Tinta Exacta
+
+
+ 10                         1                  9                  Los tres colores principales y seis tonos
+                                                                  adicionales.
+
+
+ 3                          1                  5                  Tres tonos principales y dos tonos
+                                                                  pequeños, identificados como
+                                                                  recuperados.
+
+
+ 3                          0                  3                  Tres zonas finales, una por cada familia de
+                                                                  color del dibujo.
+
+
+Con tres zonas y suavizado cero, la leyenda indicó #24272A, #D94E43 y #408D83. Dos de los tres códigos se
+desplazaron ligeramente respecto al PNG. Son lecturas de la interfaz. El procedimiento interno que produjo
+esos valores queda sin determinar.
+
+
+
+     DECISIÓN PARA LA APLICACIÓN PROPIA
+
+     Ofrecer un límite estricto de capas y mostrar cualquier tono adicional antes de aceptarlo. Para
+     un mandala o un flash con paleta cerrada, preservar los colores originales. Para un retrato,
+     mostrar original y versión simplificada al mismo tamaño y dejar que tú elijas.
+
+
+
+
+TINTA EXACTA / NEPTALI.TATTOO                                                                                 3 / 6
+Neptali.tattoo                                                                INVESTIGACIÓN DE PRODUCTO / 02 DIC 2026
+
+
+
+COMPARACIÓN DE HERRAMIENTAS
+
+
+
+
+Qué podrías usar hoy
+La diferencia práctica está en la salida. Un mapa impreso, una paleta de muestras y un PSD con
+máscaras independientes sirven para trabajos distintos.
+
+
+ Proyecto                  Función distintiva                     Flujo con el dibujo                Acceso
+
+ Tinta Exacta              Croquis, equivalencias por tinta o     PSD con una capa por zona y        Gratis, con
+ Web [1] [2]               mezcla, greywash y orden de            esténcil. ZIP con máscaras         donaciones.
+                           aplicación.                            alineadas. Verificados.
+
+
+ Tattoo Pack               Mapa de tintas y valores. 1.113        Hojas de referencia e              Mapas gratis. Dos
+ Web [5] [6]               colores de cuatro marcas. Admite       impresión. Su guía parte de un     esténciles 1K al día
+                           una marca por proyecto y señala        PNG o JPEG exportado de            con cuenta.
+                           colores sin equivalente cercano.       Procreate.
+
+
+ Inkprep                   Lupa para consultar una zona,          Referencia y paleta lado a lado.   Suscripción. Planes de
+ iPad / iPhone [7]         inventario, equivalencias y recetas    Centrada en diseños digitales      12,99 € y 99,99 €.
+                           de mezcla. Declara 1.105 botes de      limpios.
+                           seis marcas.
+
+
+ TattStencil               Extrae una paleta, aísla un color al   Edición del esténcil, referencia   Gratis en la ficha
+ iPad / iPhone [10] [11]   tocarlo y permite dibujar o borrar     tonal y salida para impresión.     austríaca.
+                           con Apple Pencil.
+
+
+ Ink Maps                  Aísla valores para negro y gris,       Publica exportación de paletas     9,99 €/mes o 69,99
+ App móvil [9] [20]        mezcla pigmentos en pantalla y         a Procreate y Photoshop.           €/año.
+                           prepara esténciles.
+
+
+ Inksquad Artist           El artista marca puntos del diseño.    Importación desde Procreate,       Descarga gratis.
+ App móvil [8] [19]        El sistema busca tintas de catálogo    editor por capas y esténcil.       Créditos desde 2,99 €
+                           y admite inventario propio.                                               por 5.
+
+
+ Value Study               Descompone la referencia en            Referencia visual para dibujo y    Muestras gratis.
+ iPad / iPhone / Mac       valores, resalta un valor por vez y    pintura. Permite estudiar un       Suscripción o compra
+ [12]                      muestra un histograma. Útil para       retrato por grupos tonales.        única.
+                           aprender a leer sombras.
+
+
+Qué quedó verificado. Inspeccioné los archivos generados por Tinta Exacta. Para las alternativas, contrasté
+documentación del proveedor, ejemplos públicos y fichas de tienda. La web interactiva de Tattoo Pack no cargó para
+repetir el dibujo de control. En las fuentes de las alternativas, el PSD con una capa nombrada por tinta queda sin
+confirmar.
+
+Qué compararía primero. Tattoo Pack es la referencia más cercana para el mapa de botes y zonas. Inkprep
+sirve para evaluar cuánto aporta tu inventario. TattStencil da una referencia práctica de lo rápido que debería
+ser corregir con Apple Pencil una línea que el programa interpretó mal.
+
+
+
+
+TINTA EXACTA / NEPTALI.TATTOO                                                                                             4 / 6
+Neptali.tattoo                                                          INVESTIGACIÓN DE PRODUCTO / 02 DIC 2026
+
+
+
+INGENIERÍA FUNCIONAL / PROPUESTA INDEPENDIENTE
+
+
+
+
+Una versión para tu estudio
+Empezaría por negro y gris, microrealismo de 7 cm y dotwork. Ya puedes usar Tinta Exacta para
+separar zonas, guardar inventario y exportar el PSD. Tu mayor ganancia sería controlar qué detalle
+llega al iPad y expresar un mismo valor con tus propias técnicas.
+
+
+ Primera versión                 Comportamiento que probaría
+
+
+ 1 · Preparar el motivo          Conservar la referencia original y su transparencia. Convertir el perfil de
+                                 entrada a sRGB para comparar muestras en un espacio común. Fijar el ancho
+                                 en centímetros antes de simplificar.
+
+ 2 · Separar y corregir          Agrupar por luminosidad en 4–6 valores y una reserva de piel. Identificar las
+                                 manchas conectadas de cada valor. Permitir unir vecinas, dividir una
+                                 máscara y proteger con el lápiz el ojo de un retrato o la simetría de una
+                                 roseta.
+
+ 3 · Asignar la técnica          Guardar por separado el identificador de zona, el orden editable, el valor de
+                                 luz, la tinta propia y la técnica. Una capa de gris medio puede servir de guía
+                                 para greywash o para densidad de puntos con el mismo negro.
+
+ 4 · Exportar                    Crear PSD RGB de 8 bits con máscaras rasterizadas, nombres cortos y
+                                 esténcil en su propia capa. Añadir ZIP con PNG alineados, leyenda y esténcil
+                                 A4 con regla de control de 10 mm. La reserva de piel debe poder excluirse
+                                 del esténcil.
+
+
+
+Cómo comparar color cuando lo añadas
+Usaría muestras propias de los frascos, con marca, línea, referencia y procedencia del dato. Compararía el
+color objetivo con esas muestras en CIELAB mediante ΔE00. A menor distancia, más se parecen los dos
+colores digitales. Cuando ninguna muestra se acerque lo suficiente, el artista podrá dejar la zona
+pendiente. [17]
+
+El manual de Tinta Exacta cita Kubelka–Munk para estimar mezclas. En su escala de parecido, ΔE de 5
+equivale al 80 %. Esa cifra expresa cercanía digital. Para Austria, vincularía la referencia exacta del bote y su
+documentación de proveedor al inventario. REACH incluye requisitos de etiquetado y de identificación del
+lote. [2] [18]
+
+
+Piezas técnicas con alternativas públicas
+Paint by Numbers Generator documenta agrupación por k-means, paleta restringida, limpieza de regiones
+y exportación SVG. Su repositorio publica licencia MIT. ag-psd permite escribir PSD desde JavaScript. Son
+piezas para desarrollar una web con procesamiento local en iPad, tus propias muestras y tus decisiones de
+diseño. [13] [14]
+
+
+
+
+TINTA EXACTA / NEPTALI.TATTOO                                                                                5 / 6
+Neptali.tattoo                                                                          INVESTIGACIÓN DE PRODUCTO / 02 DIC 2026
+
+
+
+VALIDACIÓN EN EL IPAD Y FUENTES
+
+
+
+
+Cómo medir si te sirve
+ Referencia propia                   Criterio para aceptar una primera versión
+
+ PNG de tres colores                 Con paleta bloqueada y fondo ignorado, deben quedar tres capas de color. Al
+                                     recomponerlas sobre blanco deben coincidir con el original, píxel por píxel.
+
+ Retrato de 7 cm                     Elegir antes tres rasgos esenciales, por ejemplo el brillo del ojo, la trufa y el borde
+                                     de la oreja. Imprimir al tamaño previsto y comprobar que puedes reconocer y
+                                     corregir los tres.
+
+ Roseta con dotwork                  Comparar dos sectores repetidos por superposición. La reserva de piel, la
+                                     densidad visual de los puntos y el borde de cada sector deben conservarse al
+                                     exportar.
+
+
+Medición de tiempo. Cronometrar cada diseño desde la importación hasta el PSD corregido. Registrar los
+minutos y el número de correcciones usando tu método habitual y el prototipo. Repetir con los mismos
+motivos y el mismo tamaño.
+
+Importación real. En Procreate, usar Galería Importar y abrir el PSD desde Archivos para conservar las
+capas. Comprobar nombres, orden y registro. El máximo de capas depende de la RAM del iPad y los píxeles
+del lienzo. La prueba realizada aquí inspeccionó los archivos exportados. La apertura táctil en tu modelo de
+iPad queda como validación de dispositivo. [15] [16]
+
+
+Fuentes consultadas
+Enlaces activos. Las cifras de catálogo y los precios corresponden a la consulta del 2 de diciembre de 2026.
+
+01   Tinta Exacta · aplicación                                        11    TattStencil · aislamiento de color
+
+02   Manual de Diego Patiño                                           12    Value Study · estudios tonales
+
+03   Ink Station · catálogo y proyectos                               13    Paint by Numbers Generator
+
+04   Reel de @diegops.art                                             14    ag-psd · lectura y escritura de PSD
+
+05   Tattoo Pack · equivalencias y mapas                              15    Procreate · importar un PSD con capas
+
+06   Tattoo Pack · formatos y acceso                                  16    Procreate · límite de capas por iPad
+
+07   Inkprep · funciones y planes en Austria                          17    CIEDE2000 · diferencia de color
+
+08   Inksquad Artist · marcadores y editor                            18    ECHA · REACH, anexo XVII, entrada 75
+
+09   Ink Maps · ficha austríaca                                       19    Inksquad Artist · créditos en Austria
+
+10   TattStencil · guía de edición                                    20    Ink Maps · estudios de valores
+
+El análisis también utiliza las cuatro capturas aportadas por Neptali, los archivos de la rosa pública y el ensayo con
+Control_tres_colores.png. Las mediciones corresponden a esas referencias y a los ajustes indicados en cada prueba.
+
+
+
+
+TINTA EXACTA / NEPTALI.TATTOO                                                                                             6 / 6
+
