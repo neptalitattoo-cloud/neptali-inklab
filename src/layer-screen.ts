@@ -1,6 +1,5 @@
 import './layer-screen.css'
 import { MotifCanvas } from './canvas'
-import { neutralHex } from './core/color-space'
 import type { InventoryItem } from './core/inventory'
 import { DEFAULT_CAMERA } from './core/model'
 import type { Camera, Mode, Project } from './core/model'
@@ -82,14 +81,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
     view = next
     colorButton.setAttribute('aria-pressed', String(view === 'color'))
     grayButton.setAttribute('aria-pressed', String(view === 'grises'))
-    showSwatch()
     draw()
-  }
-
-  function showSwatch() {
-    if (!chosen) return
-    const { entry } = chosen
-    element('layer-swatch').style.backgroundColor = view === 'grises' && entry.kind === 'color' ? neutralHex(entry.lab.l) : entry.hex
   }
 
   function renderMatches() {
@@ -136,7 +128,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
     doneButton.hidden = !chosen || chosenDone
     undoButton.hidden = !chosen || !canUndoLayer(chosen, project.progress)
     element('layer-ink-used-field').hidden = !chosen || chosenDone || !inkChoices.length
-    if (chosen) element('layer-sample-title').dataset.done = String(chosenDone)
+    element('layer-sample-done').hidden = !chosenDone
   }
 
   function choose(layer: PaletteRow | undefined) {
@@ -148,7 +140,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
       const value = entry.kind === 'gris' ? entry.value : (100 - entry.lab.l) / 10
       setText('layer-sample-title', `Capa ${layers.indexOf(layer) + 1} · ${entry.hex}`)
       setText('layer-sample-detail', `Gris ${formats.value.format(value)} de 10 · ${zones} ${zones === 1 ? 'zona' : 'zonas'}`)
-      showSwatch()
+      element('layer-swatch').style.backgroundColor = entry.hex
     }
     renderMatches()
     try {
@@ -177,7 +169,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
 
   function leaveNativeFullscreen() {
     if (fullscreenElement() !== screen) return
-    if (doc.exitFullscreen) void doc.exitFullscreen().catch(() => {})
+    if (doc.fullscreenElement === screen) void doc.exitFullscreen().catch(() => {})
     else doc.webkitExitFullscreen?.()
   }
 
@@ -193,7 +185,8 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
     }
     try {
       masks = new LayerMasks(project.map)
-      chosen = undefined
+      camera = DEFAULT_CAMERA
+      view = project.mode
       renderSessionLog(project.log, log)
       element('layer-prompt').textContent = layers.length
         ? 'Toca una zona del mapa para elegir su capa.'

@@ -72,10 +72,10 @@ html.layer-screen-open { overflow: hidden; overscroll-behavior: none; }
   border-left: 1px solid var(--line);
 }
 
-.layer-sample, #layer-prompt { grid-row: 1; padding: 10px 12px; }
+.layer-sample, #layer-prompt { grid-row: 1; padding: 10px 12px; min-height: 63px; }
 .layer-sample { display: flex; align-items: center; gap: 10px; }
 .layer-sample .swatch { width: 32px; height: 32px; }
-#layer-sample-title[data-done=true]::after { content: ' · Hecha'; color: var(--accent); }
+#layer-sample-done { color: var(--accent); }
 .layer-inspector-scroll {
   grid-row: 3;
   overflow: auto;
@@ -118,13 +118,14 @@ html.layer-screen-open { overflow: hidden; overscroll-behavior: none; }
 .layer-inspector-footer > div { flex: 1 1 140px; min-width: 0; }
 #layer-error { flex-basis: 100%; color: var(--accent); }
 
-@media (orientation: portrait), (max-width: 650px) {
+@media (orientation: portrait) {
   #layer-screen { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
   .layer-inspector {
+    height: clamp(210px, 40vh, 360px);
+    height: clamp(210px, 40dvh, 360px);
     border-left: 0;
     border-top: 1px solid var(--line);
   }
-  .layer-inspector-scroll { max-height: 27vh; max-height: 27dvh; }
 }
 
 @media (max-width: 560px) {

@@ -647,6 +647,10 @@ test('reduce un JPEG de 12 MP, lo restaura y acepta WebP', async ({ page }) => {
   await expect(detail).toHaveText('Foto de 12 MP.jpg · 2309 × 1732 px')
   await expect(page.getByRole('button', { name: /^Tono 0,/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Tono 10,/ })).toBeVisible()
+  await openDropper(page)
+  await sampleLayer(page, { x: 550, y: 866 }, { width: 2309, height: 1732 })
+  await expect(page.locator('#layer-sample-title')).toContainText('#000000')
+  await page.getByRole('button', { name: 'Cerrar pantalla completa' }).tap()
   await saved(page)
   await page.reload()
   await expect(detail).toHaveText('Foto de 12 MP.jpg · 2309 × 1732 px')
@@ -852,4 +856,249 @@ test('persiste el zoom y el progreso con roundRect ausente y tras un error de di
   await zoom.tap()
   await expect(zoom).toHaveText('100 %')
   await saved(page)
+})
+
+async function readLayers(page: Page) {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('neptali-inklab')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      return await new Promise<Pick<import('../../src/core/model').FragmentMap, 'width' | 'height' | 'palette'> & {
+        points: Array<{ x: number; y: number; index: number }>
+      }>((resolve, reject) => {
+        const request = db.transaction('projects').objectStore('projects').get('active')
+        request.onsuccess = () => {
+          const { width, height, fragments, palette, labels } = request.result.map as import('../../src/core/model').FragmentMap
+          const step = Math.max(2, Math.floor(Math.max(width, height) / 55))
+          const points = []
+          const offsets = [-step, 0, step]
+          for (let y = step; y + step < height; y += step) {
+            for (let x = step; x + step < width; x += step) {
+              const label = labels[y * width + x]
+              if (!label || !offsets.every((dy) => offsets.every((dx) => labels[(y + dy) * width + x + dx] === label))) continue
+              points.push({ x, y, index: fragments[label - 1].paletteIndex })
+            }
+          }
+          const fromCenter = ({ x, y }: ImagePoint) => Math.hypot(x / width - .5, y / height - .5)
+          points.sort((a, b) => fromCenter(a) - fromCenter(b))
+          resolve({ width, height, points, palette })
+        }
+        request.onerror = () => reject(request.error)
+      })
+    } finally {
+      db.close()
+    }
+  })
+}
+
+type ImagePoint = { x: number; y: number }
+
+function layerPoint(page: Page, point: ImagePoint, size: { width: number; height: number }) {
+  return page.locator('#layer-motif').evaluate(async (canvas, { point, width, height }) => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    const bounds = canvas.getBoundingClientRect()
+    const scale = Math.min((bounds.width - 24) / width, (bounds.height - 24) / height)
+    return {
+      x: bounds.left + bounds.width / 2 + (point.x + .5 - width / 2) * scale,
+      y: bounds.top + bounds.height / 2 + (point.y + .5 - height / 2) * scale,
+    }
+  }, { point, width: size.width, height: size.height })
+}
+
+async function sampleLayer(page: Page, point: ImagePoint, size: { width: number; height: number }) {
+  const { x, y } = await layerPoint(page, point, size)
+  await page.touchscreen.tap(x, y)
+}
+
+async function layerPixel(page: Page, point: ImagePoint, size: { width: number; height: number }) {
+  const screen = await layerPoint(page, point, size)
+  return page.locator('#layer-motif').evaluate((element, { x, y }) => {
+    const canvas = element as HTMLCanvasElement
+    const bounds = canvas.getBoundingClientRect()
+    const sampleX = Math.floor((x - bounds.left) * canvas.width / bounds.width)
+    const sampleY = Math.floor((y - bounds.top) * canvas.height / bounds.height)
+    return Array.from(canvas.getContext('2d')!.getImageData(sampleX, sampleY, 1, 1).data).slice(0, 3)
+  }, screen)
+}
+
+async function layerScreenshot(page: Page, info: TestInfo, frame: string) {
+  const directory = process.env.INKLAB_SCREENSHOTS
+  if (!directory) return
+  await mkdir(directory, { recursive: true })
+  await page.screenshot({ path: path.join(directory, `${frame}-${info.project.name}.png`) })
+}
+
+const openDropper = (page: Page) => page.getByRole('button', { name: 'Pantalla completa · Cuentagotas' }).tap()
+
+for (const example of [
+  { title: 'payasa en grises', button: '#example-button', view: 'Grises', otherView: 'Color', file: 'payasa-grises' },
+  { title: 'osito en color', button: '#example-color-button', view: 'Color', otherView: 'Grises', file: 'osito-color' },
+]) {
+  test(`cuentagotas con ${example.title}: tintas por SKU, vistas, check, registro y recarga`, async ({ page }, info) => {
+    await open(page)
+    await page.locator('#inventory-panel summary').first().tap()
+    await page.getByLabel('Buscar por SKU o nombre').fill('RADEVO30-BARRED')
+    const red = page.getByRole('checkbox', { name: /Barcelona Red/ })
+    await red.uncheck()
+    await page.getByRole('button', { name: 'Añadir tinta por SKU' }).tap()
+    await expect(red).toBeChecked()
+    await page.locator(example.button).tap()
+
+    const palette = page.locator('#palette')
+    await expect(palette.locator('button').first()).toBeVisible()
+    await saved(page)
+    const map = await readLayers(page)
+    const first = map.points.find(({ index }) => {
+      const entry = map.palette[index]
+      return entry.kind === 'color' ? Math.hypot(entry.lab.a, entry.lab.b) > 24 : entry.value > 0 && entry.value < 10
+    }) ?? map.points[0]
+    const other = map.points.find(({ index }) => index !== first.index)!
+    const { hex } = map.palette[first.index]
+    const dialog = page.getByRole('dialog', { name: 'Cuentagotas' })
+    const progress = dialog.locator('#layer-progress')
+    const total = await palette.locator('button').count()
+    const shown = dialog.getByRole('group', { name: 'Vista del mapa' })
+    const layer = dialog.locator('#layer-sample-title')
+    const done = dialog.getByRole('button', { name: 'Hecho', exact: true })
+    await openDropper(page)
+    await expect(dialog).toBeVisible()
+    await expect(shown.getByRole('button', { name: example.view })).toHaveAttribute('aria-pressed', 'true')
+    await expect(progress).toHaveText(`0 de ${total} capas hechas`)
+
+    const outsideBefore = await layerPixel(page, other, map)
+    await sampleLayer(page, first, map)
+    await expect(layer).toContainText(hex)
+    await expect(dialog.getByText('Tinta más parecida', { exact: false })).toBeVisible()
+    await expect(dialog.getByText('Alternativa', { exact: false })).toHaveCount(2)
+    const outsideAfter = await layerPixel(page, other, map)
+    expect(outsideAfter).not.toEqual(outsideBefore)
+    const [r, g, b] = await layerPixel(page, first, map)
+    await layerScreenshot(page, info, `${example.file}-cuentagotas-seleccion`)
+
+    const inkUsed = await dialog.getByLabel('Tinta o mezcla usada').locator('option:checked').textContent()
+    await done.tap()
+    await expect(progress).toHaveText(`1 de ${total} capas hechas`)
+    await expect(dialog.locator('#layer-next')).toContainText('Sugerida: capa')
+    const after = await layerPixel(page, first, map)
+    for (const [i, before] of [r, g, b].entries()) {
+      expect(Math.abs(after[i] - (before * .65 + (i ? 80 : 255) * .35))).toBeLessThanOrEqual(3)
+    }
+    await layerScreenshot(page, info, `${example.file}-capa-hecha-rojo`)
+    await shown.getByRole('button', { name: example.otherView }).tap()
+    await expect(layer).toContainText(hex)
+    await expect(progress).toHaveText(`1 de ${total} capas hechas`)
+    const otherViewPixel = await layerPixel(page, first, map)
+    if (example.otherView === 'Grises') {
+      expect(otherViewPixel[0] - otherViewPixel[1]).toBeGreaterThan(55)
+      expect(Math.abs(otherViewPixel[1] - otherViewPixel[2])).toBeLessThanOrEqual(2)
+    } else {
+      expect(otherViewPixel).toEqual(after)
+    }
+
+    expect(await page.evaluate(() => ({
+      root: document.documentElement.scrollWidth <= innerWidth,
+      overlay: document.querySelector('#layer-screen')!.scrollWidth <= innerWidth,
+      targets: [...document.querySelectorAll('#layer-screen button:not([hidden])')]
+        .filter((button) => button.getClientRects().length > 0)
+        .every((button) => button.getBoundingClientRect().height >= 44 && button.getBoundingClientRect().width >= 44),
+    }))).toEqual({ root: true, overlay: true, targets: true })
+    await dialog.locator('#layer-session-log-box > summary').tap()
+    const logEntry = dialog.locator('#layer-session-log > li').first()
+    await expect(logEntry).toContainText(hex)
+    await expect(logEntry).toContainText(inkUsed!)
+    await expect(logEntry.getByText(/\d+ zonas?/)).toBeVisible()
+    await expect(logEntry.locator('time')).toHaveText(/\d{2}:\d{2}/)
+
+    await dialog.getByRole('button', { name: 'Cerrar pantalla completa' }).tap()
+    await expect(dialog).toBeHidden()
+    await saved(page)
+    await page.reload()
+    await saved(page)
+    await expect(palette.locator('.layer-status[data-status=hecho]')).toHaveCount(1)
+    await openDropper(page)
+    await expect(progress).toHaveText(`1 de ${total} capas hechas`)
+    expect(await layerPixel(page, first, map)).toEqual(after)
+    await dialog.locator('#layer-session-log-box > summary').tap()
+    await expect(logEntry).toContainText(inkUsed!)
+    await sampleLayer(page, first, map)
+    await dialog.getByRole('button', { name: 'Deshacer', exact: true }).tap()
+    await expect(progress).toHaveText(`0 de ${total} capas hechas`)
+    await expect(logEntry).toContainText('Marca deshecha')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(palette.locator('.layer-status[data-status=hecho]')).toHaveCount(0)
+  })
+}
+
+test('el modo de reserva distingue arrastre y zoom de un toque y completa todas las zonas de la capa', async ({ page, context, browserName }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined })
+    Object.defineProperty(Element.prototype, 'webkitRequestFullscreen', { value: undefined })
+  })
+  await open(page)
+  await page.locator('#image-input').setInputFiles(grayFile())
+  await page.locator('#gray-limit').selectOption('2')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 2 capas')
+  await saved(page)
+  const map = await readLayers(page)
+  await openDropper(page)
+  const dialog = page.getByRole('dialog', { name: 'Cuentagotas' })
+  const canvas = dialog.locator('canvas')
+  const box = (await canvas.boundingBox())!
+  const x = box.x + box.width / 2, y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 25, y + 10, { steps: 3 })
+  await page.mouse.up()
+  await expect(dialog.locator('#layer-prompt')).toBeVisible()
+
+  await canvas.evaluate((element) => {
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'scale', { value: 1.5 })
+      element.dispatchEvent(event)
+    }
+  })
+  await expect(dialog.locator('#layer-zoom-reset')).toHaveText('150 %')
+  await expect(dialog.locator('#layer-prompt')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Restablecer zoom' }).tap()
+
+  if (browserName === 'chromium') {
+    const cdp = await context.newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: x - 20, y, id: 0 }, { x: x + 20, y, id: 1 }],
+    })
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: x - 40, y: y + 6, id: 0 }, { x: x + 40, y: y + 6, id: 1 }],
+    })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await cdp.detach()
+    await expect(dialog.locator('#layer-zoom-reset')).toHaveText('200 %')
+    await expect(dialog.locator('#layer-prompt')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Restablecer zoom' }).tap()
+  }
+
+  const left = { x: 130, y: 170 }, right = { x: 470, y: 170 }, dark = { x: 130, y: 405 }
+  const rightBefore = await layerPixel(page, right, map)
+  const darkBefore = await layerPixel(page, dark, map)
+  await sampleLayer(page, left, map)
+  await expect(dialog.locator('#layer-sample-detail')).toContainText('4 zonas')
+  expect(await layerPixel(page, right, map)).toEqual(rightBefore)
+  expect(await layerPixel(page, dark, map)).not.toEqual(darkBefore)
+  const done = dialog.getByRole('button', { name: 'Hecho', exact: true })
+  await done.tap()
+  const [red, green] = await layerPixel(page, right, map)
+  expect(red - green).toBeGreaterThan(55)
+  await sampleLayer(page, dark, map)
+  await done.tap()
+  await expect(dialog.locator('#layer-progress')).toHaveText('2 de 2 capas hechas')
+  await expect(dialog.getByText('¡Diseño completo!')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Deshacer', exact: true }).tap()
+  await expect(dialog.locator('#layer-progress')).toHaveText('1 de 2 capas hechas')
+  await expect(dialog.locator('#layer-next')).toContainText('Sugerida: capa 1')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
 })

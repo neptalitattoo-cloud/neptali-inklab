@@ -19,13 +19,19 @@ Abre `http://localhost:5173`. Con **Automático**, **Cargar ejemplo** abre la [p
 2. Abre **Mis tintas** y marca los productos que tienes a mano. El inventario empieza con los botes y diluyentes de Killer Ink. Busca `RADEVO30-BARRED`, `barred` o `Barcelona Red` para encontrar el mismo bote. Puedes marcarlo en la lista o usar **Añadir tinta por SKU**. Si el código falta en el catálogo, el botón abre una ficha con ese código listo para completar. **Por comprar** contiene las recomendaciones de compra en un desplegable propio. La disponibilidad se conserva al recargar o empezar otro proyecto y se aplica a las sugerencias y a los nuevos caps.
 3. En **Configurar capas**, elige **Automático**, **Grises** o **Color**. La cantidad automática parte de un máximo de 5 tonos o 10 colores. El mapa cuenta las capas con zonas después de cuantizar y limpiar. Puedes elegir otro máximo y volver a la cantidad automática. Las capas aparecen debajo del mapa, de oscuro a claro, con su muestra, porcentaje del dibujo, número de zonas y estado. Una capa se muestra como **Hecha** cuando todas sus zonas están terminadas.
 
-## Recorrido en cinco pasos
+## Trabajar con el cuentagotas
 
-1. **Cargar dibujo.** Admite PNG, JPEG y WebP. Cada proyecto nuevo empieza en **Automático**. Si prefieres **Grises** o **Color**, elígelo antes de cargar la imagen o cámbialo después. El ancho inicial de **7 cm** corresponde a la imagen completa tras aplicar la orientación EXIF. Recorta los márgenes antes de cargar si quieres medir solo el dibujo.
-2. **Elegir grises o color.** Grises ofrece 2, 3, 5, 7 u 11 tonos. En la ficha de zona, 0 es el gris más claro y 10 el más oscuro. Color permite de **2 a 40** colores y fusiona los que tienen una diferencia perceptual ΔE2000 menor que 3. Toca **Elegir una zona** para continuar.
-3. **Tocar una zona.** La ficha muestra su identificador, tono o color y superficie en mm². Alterna **Dibujo original** y **Mapa** para comparar con el mismo encuadre.
-4. **Asignar cap/tinta.** Elige una tinta de **Mis tintas** (los botes que ya tienes de Killer Ink, las mezclas de lavado o una tinta que hayas añadido). Las sugerencias de color usan ΔE2000 con las referencias digitales del catálogo. Si hay una opción cercana para comprar, aparece en **Por comprar en Killer Ink**, con un enlace de búsqueda a killerinktattoo.de. Puedes **Añadir tinta** o **Importar ficha** (JSON o CSV). El **Registro de esta sesión** guarda zona, tinta y hora. Toca **Nuevo cap** si preparas un recipiente. **Reserva de piel** deja la zona sin tinta. Las referencias del catálogo son aproximaciones por nombre. [Detalle del catálogo](docs/CATALOGO.md).
-5. **Marcar terminado.** Elige **Pendiente**, **Trabajando** o **Terminado** para la zona seleccionada. Mira el recuento y la superficie terminada en la barra superior. **Siguiente zona pendiente** selecciona otra zona pendiente.
+1. Abre **Pantalla completa · Cuentagotas**. Amplía con dos dedos, el gesto de zoom del trackpad, **Ctrl** o **⌘** con la rueda, o los botones **−** y **+**. Arrastra para desplazar el mapa ampliado. Usa **Salir** o **Escape** para volver a la mesa de dibujo. En iPhone, la vista ocupa el área visible del navegador mediante una ventana fija.
+2. Toca una zona para resaltar toda su capa, incluidas las partes separadas. La ficha muestra el color, su código hexadecimal, su valor de gris y el número de zonas. Alterna **Color** y **Grises** para ver el mismo mapa con la misma selección y las mismas marcas. Para cambiar el tipo o el número de capas, vuelve a **Configurar capas**.
+3. Consulta la tinta disponible más parecida por ΔE2000 y hasta dos alternativas. Si la mejor tinta supera ΔE00 12, el cuentagotas busca una mezcla de dos tintas de **Mis tintas**. La proporción se estima en CIELAB, por ejemplo **2:1** significa dos partes del primer bote y una del segundo. Las mezclas y los tonos de catálogo son referencias digitales aproximadas. Elige el producto o la combinación que usaste en **Tinta o mezcla usada**. [Detalle del catálogo](docs/CATALOGO.md).
+4. Pulsa **Hecho**. El mapa pinta en rojo claro translúcido todas las zonas de la capa. El contador avanza y muestra qué capa seguir, de oscuro a claro. Toca la siguiente con el cuentagotas. Al terminar aparece **¡Diseño completo!**. Para recuperar los estados anteriores de una capa, selecciónala y pulsa **Deshacer**.
+5. Abre **Registro de esta sesión** para consultar la capa, sus zonas, la tinta o mezcla anotada y la hora local de Viena. El registro incluye las marcas deshechas. IndexedDB conserva las marcas, el registro y la opción de deshacer al recargar.
+
+## Trabajar por zonas y caps
+
+La guía de cinco pasos permite trabajar zona por zona. Al tocar una zona en la mesa de dibujo, la ficha muestra su identificador, tono o color y superficie en mm². Alterna **Dibujo original** y **Mapa** para comparar con el mismo encuadre. Puedes asignar una tinta, preparar un **Nuevo cap** o marcar **Reserva de piel**. Elige **Pendiente**, **Trabajando** o **Terminado** para la zona seleccionada. El progreso por zona y por capa se calcula sobre el mismo mapa.
+
+Grises admite 2, 3, 5, 7 u 11 tonos. En la escala de gris, 0 es el tono más claro y 10 el más oscuro. Color permite de 2 a 40 colores y fusiona los que tienen ΔE2000 menor que 3. El ancho inicial de **7 cm** corresponde a la imagen completa tras aplicar la orientación EXIF. Recorta los márgenes antes de cargar si quieres medir solo el dibujo.
 
 Cuando veas **Guardado en este dispositivo**, puedes recargar para continuar con el mapa, el modo, el aviso de detección y el progreso. Una elección manual se aplica al proyecto actual. Si la detección difiere, **Usar Color** o **Usar Grises** aplica la sugerencia. Se pide confirmación si el cambio descartaría asignaciones o estados. Las acciones que reemplazan el proyecto también piden confirmación. Si cancelas, se conserva la sesión. Los mapas guardados antes del selector Automático se abren en su modo original.
 
@@ -51,12 +57,15 @@ Si prefieres no usar internet, sigue la prueba local de abajo.
 
 1. Conecta el iPad y el ordenador a la misma Wi‑Fi.
 2. En el ordenador, ejecuta `npm run dev -- --host`.
-3. Abre `http://<IP-del-ordenador>:5173` en Safari en el iPad y recorre los cinco pasos en vertical y horizontal.
+3. Abre `http://<IP-del-ordenador>:5173` en Safari en el iPad y prueba el cuentagotas en vertical y horizontal, incluido el zoom con dos dedos.
 4. Para probar los archivos compilados, detén el servidor de desarrollo, ejecuta `npm run build` y luego `npm run preview -- --host`. Abre la misma dirección y puerto. Detén el servidor con Ctrl+C al terminar.
 
 El navegador guarda el proyecto por origen. Al cambiar de dirección o puerto, abrirás otro espacio local. Las imágenes se procesan y guardan en el dispositivo donde abres la herramienta.
 
 ## Cómo probar
+
+1. Carga la **payasa** y abre el cuentagotas. Toca un gris, marca **Hecho** y cambia a **Color**. Comprueba que se mantienen la selección y la marca roja. Sal y recarga. Vuelve a abrir el cuentagotas, revisa el registro y deshaz la marca.
+2. Carga el **osito** y busca `RADEVO30-BARRED` en **Mis tintas**. Desmarca o reactiva el bote y comprueba las sugerencias del cuentagotas. Alterna **Color** y **Grises** y prueba el zoom sin cambiar la capa elegida.
 
 ```bash
 npm run typecheck
@@ -68,14 +77,14 @@ npm run build
 
 Playwright prueba Chromium y WebKit en iPad (834 × 1194), iPhone (390 × 844) y Android (412 × 915), en vertical y horizontal, además de escritorio (1440 × 900). WebKit usa un perfil temporal persistente por prueba para comprobar IndexedDB. `npm run e2e` y `npm run e2e:webkit` ejecutan solo los tamaños de iPad en Chromium o WebKit, respectivamente. Define `INKLAB_SCREENSHOTS` para guardar las capturas en una carpeta concreta.
 
-Para probar el flujo de imagen, tintas y capas en iPad, iPhone y escritorio, ejecuta:
+Para capturar la selección y la marca roja en iPad, iPhone y escritorio, ejecuta el recorrido de los dos ejemplos.
 
 ```bash
-INKLAB_SCREENSHOTS=/workspace/inklab/screenshots-cuentagotas npm run e2e:all -- --project=vertical --project=webkit-iphone-vertical --project=escritorio
+INKLAB_SCREENSHOTS=/workspace/inklab/screenshots-cuentagotas npx playwright test --project=vertical --project=webkit-iphone-vertical --project=escritorio --grep 'cuentagotas con'
 ```
 
 ## Estado
 
-- **Hecho.** Guía de cinco pasos, imágenes modelo (payasa en Grises, osito en Color), orientación EXIF, mapas de grises y color, limpieza por tamaño real, inventario Killer Ink, recomendaciones de botes propios y de tintas por comprar, alta e importación de fichas, registro de sesión, caps, calculadora por volumen, progreso y autoguardado local. La calculadora muestra gotas aproximadas cuando se indica la calibración del componente.
-- **Pendiente.** Pantalla completa con cuentagotas, sugerencias de mezcla por capa y marcado de capas con superposición roja, deshacer y registro. También quedan la validación en un iPad físico, el recorte y edición manual, la guía de volumen, las exportaciones y las sugerencias basadas en muestras medidas. [Plan de color](docs/COLOR_PLAN.md). [Catálogo](docs/CATALOGO.md).
+- **Hecho.** Cuentagotas a pantalla completa con capas en Color y Grises, sugerencias de tintas propias y mezclas, marca roja, deshacer y registro local. La guía por zonas incluye caps y una calculadora que muestra gotas aproximadas cuando se indica la calibración del componente.
+- **Pendiente.** Validación en un iPad físico, recorte y edición manual, guía de volumen, exportaciones y sugerencias basadas en muestras medidas. [Plan de color](docs/COLOR_PLAN.md). [Catálogo](docs/CATALOGO.md).
 - **Límites de la demo.** Un proyecto activo por origen y navegador. Las imágenes grandes se reducen para el mapa a un máximo de 4 megapíxeles y 4096 px por lado. Se conserva el archivo original.
