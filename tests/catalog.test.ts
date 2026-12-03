@@ -61,7 +61,6 @@ describe('Inventario Killer Ink', () => {
   it('separa las tintas por comprar cuando un color del osito no encaja bien', () => {
     const samples: Array<[string, string, RegExp, boolean]> = [
       ['#D84C41', 'rojo del control / pata cálida', /Barcelona Red/i, true],
-      ['#033385', 'pata azul del osito', /Nice Blue|Blue Shaboo|Light Blue/i, true],
       ['#C0A716', 'oreja amarilla del osito', /Faro Yellow|Gold Member/i, true],
       ['#F09B0C', 'naranja amarillento de la pata del osito', /Gold Member|Faro Yellow/i, true],
       ['#E07A3D', 'naranja medio que no cubren tus botes', /Naranja|óxido/i, false],
@@ -77,12 +76,19 @@ describe('Inventario Killer Ink', () => {
       } else {
         const wishes = recommendWishlist(entry)
         expect(wishes.length).toBeGreaterThan(0)
-        expect(wishes.every((item) => item.group === 'wishlist')).toBe(true)
+        expect(wishes.every((item) => item.group === 'wishlist' && WISHLIST.some(({ id }) => id === item.id))).toBe(true)
         expect(wishes.some((item) => expected.test(item.label)), hex).toBe(true)
         expect(wishes.every((item) => item.searchUrl?.includes('killerinktattoo.de'))).toBe(true)
         expect(recommendOwned(entry).every((item) => item.group === 'owned')).toBe(true)
       }
     }
+  })
+
+  it('evita sugerir compras lejanas cuando tampoco hay un bote propio cercano', () => {
+    const blue = color('#033385')
+    expect(ownedFits(blue)).toBe(false)
+    expect(recommendOwned(blue).map(({ label }) => label)).toContain('Blue Shaboo')
+    expect(recommendWishlist(blue)).toEqual([])
   })
 
   it('importa JSON y CSV, marca el origen y no pisa un bote propio', () => {

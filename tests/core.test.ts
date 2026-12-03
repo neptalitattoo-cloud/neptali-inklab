@@ -53,7 +53,7 @@ describe('Grises', () => {
   it('conserva los tres parches bloqueados y el canal alfa', () => {
     const source = raster(96, 42, (x, y) => {
       if (x < 4 || x >= 92 || y < 4 || y >= 38) return gray(122, 0)
-      return gray(x < 32 ? 255 : x < 64 ? 119 : 0, y === 5 ? 122 : 255)
+      return gray(x < 32 ? 255 : x < 64 ? 119 : 0, y === 5 ? 128 : 255)
     })
     const untouched = source.data.slice()
     const result = buildMap(source, 'grises', { ...DEFAULT_SETTINGS, grayLimit: 3, smoothing: true }, 7)
@@ -263,9 +263,11 @@ describe('Color', () => {
       expect(entry.kind).toBe('color')
       if (entry.kind === 'color') expect(labDistanceSquared(entry.lab, rgbToLab(0, 0, 0))).toBeGreaterThan(0)
     }
+    // The default "Cuántos colores" limit is 10.
     const result = buildMap(source, 'color', DEFAULT_SETTINGS, 2)
-    expect(result.palette).toHaveLength(8)
-    expect(new Set(result.fragments.map(({ paletteIndex }) => paletteIndex)).size).toBeLessThanOrEqual(8)
+    expect(DEFAULT_SETTINGS.colorLimit).toBe(10)
+    expect(result.palette).toHaveLength(10)
+    expect(new Set(result.fragments.map(({ paletteIndex }) => paletteIndex)).size).toBeLessThanOrEqual(10)
   })
 
   it('conserva el blanco encerrado y excluye el papel exterior y alfa cero', () => {

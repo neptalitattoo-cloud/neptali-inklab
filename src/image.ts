@@ -1,4 +1,3 @@
-import type { FragmentMap, Mode, Settings } from './core/model'
 import type { MapRequest, MapResponse } from './process.worker'
 
 export function rasterCanvas(width: number, height: number) {
@@ -13,14 +12,17 @@ export function releaseCanvas(canvas?: HTMLCanvasElement) {
 }
 
 function drawSource(source: CanvasImageSource, width: number, height: number) {
-  if (width > 4096 || height > 4096 || width * height > 4_000_000) {
-    throw new Error('La imagen supera 4 megapíxeles o 4096 px por lado. Reduce su tamaño y vuelve a importarla.')
+  const scale = Math.min(1, 4096 / width, 4096 / height, Math.sqrt(4_000_000 / (width * height)))
+  if (scale < 1) {
+    width = Math.max(1, Math.floor(width * scale))
+    height = Math.max(1, Math.floor(height * scale))
   }
   const canvas = rasterCanvas(width, height)
   try {
     const context = canvas.getContext('2d', { colorSpace: 'srgb', willReadFrequently: true })
     if (!context) throw new Error('No se pudo preparar el lienzo de la imagen.')
-    context.drawImage(source, 0, 0)
+    if (scale < 1) context.imageSmoothingQuality = 'high'
+    context.drawImage(source, 0, 0, width, height)
     return canvas
   } catch (error) {
     releaseCanvas(canvas)
@@ -45,7 +47,7 @@ async function decodeImage(blob: Blob): Promise<HTMLCanvasElement> {
     const image = new Image()
     const loaded = new Promise<void>((resolve, reject) => {
       image.onload = () => resolve()
-      image.onerror = () => reject(new Error('No se pudo abrir la imagen. Elige un PNG o JPEG válido.'))
+      image.onerror = () => reject(new Error('No se pudo abrir la imagen. Elige un PNG, JPEG o WebP válido.'))
     })
     image.src = url
     await loaded
@@ -55,10 +57,12 @@ async function decodeImage(blob: Blob): Promise<HTMLCanvasElement> {
   }
 }
 
-export async function openImage(blob: Blob, mode: Mode, settings: Settings, widthCm: number, savedMap?: FragmentMap) {
+type ProcessOptions = Omit<MapRequest, 'raster'>
+
+export async function openImage(blob: Blob, options: ProcessOptions) {
   const original = await decodeImage(blob)
   try {
-    const result = await processImage(original, mode, settings, widthCm, savedMap)
+    const result = await processImage(original, options)
     return { original, ...result }
   } catch (error) {
     releaseCanvas(original)
@@ -66,29 +70,29 @@ export async function openImage(blob: Blob, mode: Mode, settings: Settings, widt
   }
 }
 
-export async function processImage(
-  original: HTMLCanvasElement, mode: Mode, settings: Settings, widthCm: number, savedMap?: FragmentMap,
-): Promise<{ map: FragmentMap; canvas: HTMLCanvasElement }> {
+export async function processImage(original: HTMLCanvasElement, options: ProcessOptions) {
   const { width, height } = original
+  const { savedMap } = options
   if (savedMap && (width !== savedMap.width || height !== savedMap.height)) {
     throw new Error(`La imagen original mide ${width} × ${height} px y el mapa guardado mide ${savedMap.width} × ${savedMap.height} px. Las dimensiones deben coincidir.`)
   }
   const { data } = original.getContext('2d')!.getImageData(0, 0, width, height)
   const worker = new Worker(new URL('./process.worker.ts', import.meta.url), { type: 'module' })
   try {
-    const request: MapRequest = { raster: { data, width, height }, mode, settings, widthCm, savedMap }
+    const request: MapRequest = { ...options, raster: { data, width, height } }
     const response = await new Promise<MapResponse>((resolve, reject) => {
       worker.onmessage = ({ data }: MessageEvent<MapResponse>) => resolve(data)
       worker.onerror = worker.onmessageerror = () => reject(new Error('No se pudo iniciar el procesamiento local.'))
       worker.postMessage(request, [data.buffer])
     })
     if ('error' in response) throw new Error(response.error)
+    const { rgba, ...result } = response
     const canvas = rasterCanvas(width, height)
     try {
       const context = canvas.getContext('2d')
       if (!context) throw new Error('No se pudo preparar el lienzo del mapa.')
-      context.putImageData(new ImageData(response.rgba, width, height), 0, 0)
-      return { map: response.map, canvas }
+      context.putImageData(new ImageData(rgba, width, height), 0, 0)
+      return { ...result, canvas }
     } catch (error) {
       releaseCanvas(canvas)
       throw error

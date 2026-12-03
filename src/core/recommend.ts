@@ -1,4 +1,4 @@
-import { hexToRgb, rgbToLab } from './color-space'
+import { deltaE2000, hexToRgb, rgbToLab } from './color-space'
 import {
   APPROX_DISCLAIMER, MIX_PRESETS, OWNED_BOTTLES, WISHLIST, mixLabel, type InventoryItem,
 } from './inventory'
@@ -14,33 +14,8 @@ export interface Recommendation {
   approxHex?: string
 }
 
-/** CIE76 ΔE above which an owned approximate color is not a good fit. */
-export const COLOR_FIT_LIMIT = 32
-
-export function hexHue(hex: string): number | undefined {
-  const [r, g, b] = hexToRgb(hex)
-  const max = Math.max(r, g, b), min = Math.min(r, g, b)
-  if (max - min < 12) return undefined
-  const rr = r / 255, gg = g / 255, bb = b / 255
-  const d = (max - min) / 255
-  let hue = 0
-  if (max === r) hue = ((gg - bb) / d) % 6
-  else if (max === g) hue = (bb - rr) / d + 2
-  else hue = (rr - gg) / d + 4
-  hue *= 60
-  if (hue < 0) hue += 360
-  return hue
-}
-
-export function hueDistance(a: number, b: number): number {
-  const d = Math.abs(a - b) % 360
-  return d > 180 ? 360 - d : d
-}
-
-function chroma(hex: string): number {
-  const lab = rgbToLab(...hexToRgb(hex))
-  return Math.hypot(lab.a, lab.b)
-}
+const COLOR_FIT_LIMIT = 12
+const DISTANT_COLOR_LIMIT = 20
 
 export function ownedColors(extra: InventoryItem[] = []): InventoryItem[] {
   return [...OWNED_BOTTLES, ...extra].filter((item) => item.origin !== 'wishlist' && item.role === 'color' && item.approxHex)
@@ -82,12 +57,7 @@ export function colorScore(targetHex: string, item: InventoryItem): number {
   if (!item.approxHex) return Infinity
   const a = rgbToLab(...hexToRgb(targetHex))
   const b = rgbToLab(...hexToRgb(item.approxHex))
-  const lab = Math.hypot(a.l - b.l, a.a - b.a, a.b - b.b)
-  const targetHue = hexHue(targetHex)
-  const itemHue = hexHue(item.approxHex)
-  if (targetHue === undefined || itemHue === undefined) return lab
-  // Hue matters more than lightness for choosing a bottle of color ink.
-  return lab + 0.5 * hueDistance(targetHue, itemHue)
+  return deltaE2000(a, b)
 }
 
 export function recommendOwnedColor(targetHex: string, extra: InventoryItem[] = []): Recommendation[] {
@@ -97,12 +67,12 @@ export function recommendOwnedColor(targetHex: string, extra: InventoryItem[] = 
   return ranked.slice(0, 3).map(({ item, score }) => ({
     id: item.id,
     label: item.name,
-    detail: [item.size, item.sku].filter(Boolean).join(' · ') || APPROX_DISCLAIMER,
+    detail: [item.size, item.sku, score > DISTANT_COLOR_LIMIT ? 'Color distante' : undefined]
+      .filter(Boolean).join(' · ') || APPROX_DISCLAIMER,
     kind: 'bote' as const,
     group: 'owned' as const,
     approxHex: item.approxHex,
-    score,
-  })).map(({ score: _score, ...rest }) => rest)
+  }))
 }
 
 export function bestOwnedColorFit(targetHex: string, extra: InventoryItem[] = []): number {
@@ -112,27 +82,15 @@ export function bestOwnedColorFit(targetHex: string, extra: InventoryItem[] = []
 
 export function ownedFits(entry: PaletteEntry, extra: InventoryItem[] = []): boolean {
   if (entry.kind === 'gris') return true
-  if (isSaturatedGreen(entry.hex) && !ownedColors(extra).some((item) => item.approxHex && isSaturatedGreen(item.approxHex))) {
-    return false
-  }
   return bestOwnedColorFit(entry.hex, extra) <= COLOR_FIT_LIMIT
 }
 
-export function isSaturatedGreen(hex: string): boolean {
-  const hue = hexHue(hex)
-  if (hue === undefined) return false
-  return hueDistance(hue, 130) <= 35 && chroma(hex) >= 35 && rgbToLab(...hexToRgb(hex)).l <= 62
-}
-
 export function recommendWishlist(entry: PaletteEntry, extra: InventoryItem[] = []): Recommendation[] {
-  if (ownedFits(entry, extra)) return []
-  if (entry.kind === 'gris') {
-    const item = WISHLIST.find((row) => row.id === 'wish-gray-wash')
-    return item ? [wishRec(item, item.notes || 'Gray wash preparado, aparte de tus mezclas.')] : []
-  }
+  if (entry.kind === 'gris' || ownedFits(entry, extra)) return []
   return WISHLIST
     .filter((item) => item.role === 'color' && item.approxHex)
     .map((item) => ({ item, score: colorScore(entry.hex, item) }))
+    .filter(({ score }) => score <= DISTANT_COLOR_LIMIT)
     .sort((a, b) => a.score - b.score)
     .slice(0, 2)
     .map(({ item }) => wishRec(item, item.notes || 'No tienes un bote cercano en tu inventario.'))

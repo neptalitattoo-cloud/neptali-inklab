@@ -5,13 +5,15 @@ import type { Page, TestInfo } from '@playwright/test'
 import { PNG } from 'pngjs'
 
 const test = base.extend({
-  context: async ({ context, browserName, playwright, headless, launchOptions }, use) => {
+  context: async ({ context, browserName, playwright, headless, launchOptions, viewport, isMobile, hasTouch, deviceScaleFactor, baseURL }, use) => {
     if (browserName !== 'webkit') {
       await use(context)
       return
     }
     // WebKit's ephemeral context cannot store Blobs in IndexedDB on Linux.
-    const persistent = await playwright.webkit.launchPersistentContext('', { ...launchOptions, headless })
+    const persistent = await playwright.webkit.launchPersistentContext('', {
+      ...launchOptions, headless, viewport, isMobile, hasTouch, deviceScaleFactor, baseURL,
+    })
     try {
       await use(persistent)
     } finally {
@@ -69,15 +71,20 @@ async function trackDiscardedCanvases(page: Page) {
 
 async function tapMotif(page: Page, x: number, y: number, width = 640, height = 640) {
   const canvas = page.locator('#motif')
-  await canvas.scrollIntoViewIfNeeded()
-  const bounds = await canvas.boundingBox()
-  if (!bounds) throw new Error('No se encontró el lienzo.')
-  const padding = bounds.width < 500 ? 22 : 36
-  const scale = Math.min((bounds.width - 2 * padding) / width, (bounds.height - 2 * padding) / height)
-  await page.touchscreen.tap(
-    bounds.x + bounds.width / 2 + (x - width / 2) * scale,
-    bounds.y + bounds.height / 2 + (y - height / 2) * scale,
-  )
+  await expect(canvas).toBeVisible()
+  const point = await canvas.evaluate(async (element, { x, y, width, height }) => {
+    // Let the mobile compositor apply the scroll before reading viewport coordinates.
+    element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    const bounds = element.getBoundingClientRect()
+    const padding = bounds.width < 500 ? 22 : 36
+    const scale = Math.min((bounds.width - 2 * padding) / width, (bounds.height - 2 * padding) / height)
+    return {
+      x: bounds.x + bounds.width / 2 + (x - width / 2) * scale,
+      y: bounds.y + bounds.height / 2 + (y - height / 2) * scale,
+    }
+  }, { x, y, width, height })
+  await page.touchscreen.tap(point.x, point.y)
 }
 
 async function screenshot(page: Page, info: TestInfo, frame: string) {
@@ -109,6 +116,12 @@ const completion = (page: Page) => page.locator('#completion-text')
 const cleanup = (page: Page) => page.getByLabel('Quitar motas menores de')
 const advanced = (page: Page) => page.locator('#advanced')
 const more = (page: Page) => advanced(page).locator('summary')
+// On phones the guide sits below the canvas: the control must be reachable by scrolling, fully visible.
+const phone = (info: TestInfo) => /iphone|android/.test(info.project.name)
+async function reachable(locator: ReturnType<Page['locator']>, info: TestInfo) {
+  if (phone(info)) await locator.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await expect(locator).toBeInViewport({ ratio: 1 })
+}
 const saved = (page: Page) => expect(page.locator('#save-state')).toHaveText('Guardado en este dispositivo')
 
 async function savedMapSize(page: Page, edit?: 'legacy' | 'dimensions') {
@@ -120,18 +133,31 @@ async function savedMapSize(page: Page, edit?: 'legacy' | 'dimensions') {
     })
     try {
       return await new Promise<number[]>((resolve, reject) => {
-        const tx = db.transaction('projects', edit ? 'readwrite' : 'readonly')
-        const projects = tx.objectStore('projects')
-        const read = projects.get('active')
-        read.onsuccess = () => {
-          if (edit === 'legacy') delete read.result.settings.minAreaMm2
-          if (edit === 'dimensions') {
-            read.result.map.width *= 2
-            read.result.map.height /= 2
+        const tx = db.transaction(['projects', 'projectAssets'], edit ? 'readwrite' : 'readonly')
+        const assets = tx.objectStore('projectAssets')
+        const readAssets = assets.get('active')
+        readAssets.onsuccess = () => {
+          const { map, original } = readAssets.result
+          if (edit === 'legacy') {
+            const projects = tx.objectStore('projects')
+            const readState = projects.get('active')
+            readState.onsuccess = () => {
+              const state = readState.result
+              delete state.settings.minAreaMm2
+              delete state.modeSource
+              delete state.detection
+              projects.put(state, 'active')
+            }
+            const { name, bytes, type } = original
+            assets.put({ map, original: { name, blob: new Blob([bytes], { type }) } }, 'active')
           }
-          if (edit) projects.put(read.result, 'active')
+          if (edit === 'dimensions') {
+            map.width *= 2
+            map.height /= 2
+            assets.put({ map, original }, 'active')
+          }
         }
-        tx.oncomplete = () => resolve([read.result.map.width, read.result.map.height])
+        tx.oncomplete = () => resolve([readAssets.result.map.width, readAssets.result.map.height])
         tx.onabort = () => reject(tx.error)
       })
     } finally {
@@ -203,23 +229,27 @@ test('PNG y sombras independientes con el mismo cap, recarga y proyecto nuevo', 
 test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ page }, info) => {
   await open(page)
   const checklist = page.getByRole('navigation', { name: 'Guía de cinco pasos' })
-  await expect(checklist.locator('button')).toHaveText([
-    '1 Cargar dibujo', '2 Elegir grises o color', '3 Tocar una zona', '4 Asignar cap/tinta', '5 Marcar terminado',
-  ], { useInnerText: true })
+  await expect(checklist.getByRole('button')).toHaveCount(5)
+  for (const [i, name] of ['Cargar dibujo', 'Elegir grises o color', 'Tocar una zona', 'Asignar cap/tinta', 'Marcar terminado'].entries()) {
+    await expect(step(page, i + 1)).toHaveAccessibleName(new RegExp(`^${i + 1} ${name}$`))
+  }
   await expect(step(page, 1)).toHaveAttribute('aria-current', 'step')
   await expect(advanced(page)).toHaveJSProperty('open', false)
   await expect(cleanup(page)).toBeHidden()
 
   const example = page.getByRole('button', { name: 'Cargar ejemplo' })
-  await expect(example).toBeInViewport({ ratio: 1 })
+  await reachable(example, info)
   await screenshot(page, info, '01-inicio')
   await example.tap()
   await expect(page.locator('#file-detail')).toHaveText('payasa_chicana.jpg · 864 × 1152 px')
   await expect(page.locator('#palette-count')).toHaveText('5 tonos en uso')
   await expect(step(page, 1).locator('.step-check')).toBeVisible()
+  const tick = await step(page, 1).locator('.step-check').boundingBox()
+  const number = await step(page, 1).locator('.step-number').boundingBox()
+  expect(tick!.x).toBeGreaterThanOrEqual(number!.x + number!.width)
   await expect(step(page, 2)).toHaveAttribute('aria-current', 'step')
   await expect(page.getByLabel('Cuántos tonos')).toHaveValue('5')
-  await expect(page.getByRole('progressbar')).toBeInViewport({ ratio: 1 })
+  await reachable(page.getByRole('progressbar'), info)
   await expect(completion(page)).toHaveText(/^Terminadas 0 de [1-9]\d* zonas$/)
   const cleanedText = (await completion(page).textContent())!
   const cleanedCount = Number(cleanedText.match(/de (\d+) zonas/)![1])
@@ -227,7 +257,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await screenshot(page, info, '02-ejemplo-cargado')
 
   const chooseZone = page.getByRole('button', { name: 'Elegir una zona' })
-  await expect(chooseZone).toBeInViewport({ ratio: 1 })
+  await reachable(chooseZone, info)
   await chooseZone.tap()
   await expect(step(page, 3)).toHaveAttribute('aria-current', 'step')
   await expect(step(page, 2).locator('.step-check')).toBeVisible()
@@ -255,7 +285,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await expect(page.locator('#fragment-tone')).toHaveText(/^gris (0|2,5) de 10$/)
   await expect(step(page, 4)).toHaveAttribute('aria-current', 'step')
   await expect(step(page, 3).locator('.step-check')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Nuevo cap' })).toBeInViewport({ ratio: 1 })
+  await reachable(page.getByRole('button', { name: 'Nuevo cap' }), info)
   await startCap(page, 'Cap de mejilla')
   await page.getByLabel('¿Qué tinta lleva?').selectOption({ label: 'Mezcla propia (partes)' })
   await page.getByLabel('Negro', { exact: true }).fill('Negro de ejemplo')
@@ -271,7 +301,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await screenshot(page, info, '03-zona-con-cap')
 
   const finished = page.getByRole('button', { name: 'Terminado', exact: true })
-  await expect(finished).toBeInViewport({ ratio: 1 })
+  await reachable(finished, info)
   await page.getByRole('button', { name: 'Trabajando', exact: true }).tap()
   await expect(status(page)).toHaveText('Trabajando')
   await finished.tap()
@@ -282,7 +312,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await saved(page)
   await screenshot(page, info, '04-zona-terminada')
 
-  await tapMotif(page, 616, 358, 864, 1152)
+  await tapMotif(page, 621, 343, 864, 1152)
   await expect(id(page)).not.toHaveText(cheek)
   await expect(page.locator('#fragment-tone')).toHaveText(/^gris (7,5|10) de 10$/)
   await expect(status(page)).toHaveText('Pendiente')
@@ -315,8 +345,9 @@ test('color conserva el punto carbón y restaura la tinta manual', async ({ page
   await page.getByLabel('Ignorar blanco del papel').check()
   await more(page).tap()
   await page.locator('#image-input').setInputFiles(path.resolve('test-assets/Control_tres_colores.png'))
-  await expect(page.locator('#palette-count')).toHaveText('3 colores en uso')
-  await expect(page.locator('#palette li')).toHaveText(['#24272A', '#3D8C82', '#D84C41'])
+  await expect(page.locator('#palette-count')).toHaveText('3 colores en uso · orden de aplicación, de oscuro a claro')
+  // Application order: darkest first (L* 15 → 52 → 53), each with its share of the design.
+  await expect(page.locator('#palette li')).toHaveText([/^1\. #24272A · [\d,]+ %/, /^2\. #D84C41 · /, /^3\. #3D8C82 · /])
   await tapMotif(page, 130, 170)
   await expect(page.locator('#fragment-tone')).toHaveText('#24272A')
   const circle = await id(page).textContent()
@@ -346,15 +377,10 @@ test('color conserva el punto carbón y restaura la tinta manual', async ({ page
 
 test('el ejemplo en color carga el osito y separa tintas propias de las recomendadas', async ({ page }, info) => {
   await open(page)
-  await step(page, 2).tap()
-  await page.getByRole('button', { name: 'Color', exact: true }).tap()
-  await more(page).tap()
-  await page.getByLabel('Ignorar blanco del papel').check()
-  await more(page).tap()
-  await step(page, 1).tap()
-  await page.getByRole('button', { name: 'Cargar ejemplo' }).tap()
+  await page.getByRole('button', { name: 'Ejemplo a color' }).tap()
   await expect(page.locator('#file-detail')).toHaveText('osito_color.jpg · 512 × 512 px')
   await expect(page.locator('#palette-count')).toContainText('colores en uso')
+  await expect(page.getByLabel('Ignorar blanco del papel')).toBeChecked()
 
   await tapMotif(page, 317, 409, 512, 512)
   await expect(page.locator('#fragment-tone')).toHaveText(/^#/)
@@ -391,6 +417,174 @@ test('el ejemplo en color carga el osito y separa tintas propias de las recomend
   await expect(page.locator('#import-feedback')).toContainText('Importadas 1 tinta')
   await expect(page.getByLabel('Mis tintas')).toContainText(/Lipstick Red/)
   await screenshot(page, info, '07-osito-color')
+})
+
+// The reported bug: a color image uploaded with the default settings came out as a gray map.
+test('subir una imagen a color en Automático da un mapa a color (orden, % y zona por chip)', async ({ page }, info) => {
+  await open(page)
+  await expect(page.getByRole('button', { name: 'Automático' })).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#image-input').setInputFiles(path.resolve('src/assets/osito_color.jpg'))
+  await expect(page.locator('#file-detail')).toHaveText('osito_color.jpg · 512 × 512 px')
+  await expect(page.locator('#palette-count')).toHaveText('10 colores en uso · orden de aplicación, de oscuro a claro')
+  await expect(page.locator('#mode-detected')).toHaveText(/^Modo: Color \(detectado automáticamente\) · \d+ % del dibujo con color · fondo de papel ignorado$/)
+  await expect(page.getByRole('button', { name: 'Automático' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Color', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: 'Grises', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByLabel('Cuántos colores')).toHaveValue('10')
+  const options = page.getByLabel('Cuántos colores').locator('option')
+  await expect(options).toHaveCount(39)
+  await expect(options.first()).toHaveText('2')
+  await expect(options.last()).toHaveText('40')
+  const chips = page.locator('#palette .palette-chip')
+  await expect(chips).toHaveCount(10)
+  await expect(chips.first()).toHaveText(/^1\. #[0-9A-F]{6} · [\d,]+ %/)
+  // The map really contains saturated colors (red/orange and green), not just grays.
+  const hexes = (await chips.allTextContents()).map((text) => text.match(/#[0-9A-F]{6}/)![0])
+  const saturated = hexes.filter((hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+    return Math.max(r, g, b) - Math.min(r, g, b) > 80
+  })
+  expect(saturated.length).toBeGreaterThanOrEqual(3)
+  const box = await chips.first().boundingBox()
+  expect(box!.height).toBeGreaterThanOrEqual(44)
+  await chips.first().tap()
+  await expect(id(page)).toHaveText(/^F-\d+$/)
+  await expect(page.locator('#fragment-tone')).toHaveText(hexes[0])
+  await saved(page)
+  await screenshot(page, info, '08-subida-color-automatica')
+
+  // A manual choice overrides the detected mode until the user applies the suggestion.
+  page.on('dialog', (dialog) => void dialog.accept())
+  await page.getByRole('button', { name: 'Nuevo proyecto' }).tap()
+  await page.locator('#image-input').setInputFiles(path.resolve('src/assets/payasa_chicana.jpg'))
+  await expect(page.locator('#palette-count')).toHaveText('5 tonos en uso')
+  await expect(page.locator('#mode-detected')).toContainText('Modo: Grises (detectado automáticamente)')
+  await page.getByRole('button', { name: 'Color', exact: true }).tap()
+  await expect(page.getByRole('button', { name: 'Automático' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('#palette-count')).toContainText('colores en uso')
+  await expect(page.locator('#mode-warning')).toContainText('Parece en grises')
+  await page.getByRole('button', { name: 'Usar Grises' }).tap()
+  await expect(page.locator('#palette-count')).toHaveText('5 tonos en uso')
+  await expect(page.getByRole('button', { name: 'Grises', exact: true })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('se adapta a la pantalla: sin desplazamiento horizontal y botones táctiles grandes', async ({ page }, info) => {
+  await open(page)
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+  expect(await fits()).toBe(true)
+  const big = async (names: string[]) => {
+    for (const name of names) {
+      const box = await page.getByRole('button', { name, exact: true }).boundingBox()
+      expect(box, name).not.toBeNull()
+      expect(box!.height, name).toBeGreaterThanOrEqual(44)
+    }
+  }
+  await big(['Automático', 'Grises', 'Color', 'Elegir imagen', 'Cargar ejemplo', 'Ejemplo a color'])
+  await page.getByRole('button', { name: 'Ejemplo a color' }).tap()
+  await expect(page.locator('#palette-count')).toContainText('colores en uso')
+  expect(await fits()).toBe(true)
+  await big(['Automático', 'Grises', 'Color', 'Elegir una zona', 'Nuevo proyecto'])
+  const canvas = await page.locator('#motif').boundingBox()
+  const viewport = page.viewportSize()!
+  expect(canvas!.width).toBeLessThanOrEqual(viewport.width)
+  expect(canvas!.height).toBeGreaterThanOrEqual(280)
+  expect(viewport).toEqual(info.project.use.viewport)
+  expect(await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))
+    .toEqual([viewport.width, viewport.height, info.project.use.deviceScaleFactor])
+  await screenshot(page, info, '09-pantalla')
+  await tapMotif(page, 317, 409, 512, 512)
+  await expect(page.getByLabel('Mis tintas')).toBeInViewport({ ratio: 1 })
+  expect(await fits()).toBe(true)
+})
+
+test('mantiene el modo manual, su aviso y el progreso al cancelar y recargar', async ({ page }) => {
+  const osito = path.resolve('src/assets/osito_color.jpg')
+  const automatic = page.getByRole('button', { name: 'Automático', exact: true })
+  const gray = page.getByRole('button', { name: 'Grises', exact: true })
+  const useColor = page.getByRole('button', { name: 'Usar Color', exact: true })
+  const warning = page.locator('#mode-warning')
+  await open(page)
+  await page.getByRole('region', { name: 'Cargar dibujo' }).getByRole('button', { name: 'Grises', exact: true }).tap()
+  await expect(gray).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#image-input').setInputFiles(osito)
+  await expect(page.locator('#palette-count')).toHaveText('4 tonos en uso')
+  await expect(warning).toContainText('Parece a color')
+  await page.locator('#palette .palette-chip').first().tap()
+  await step(page, 5).tap()
+  await page.getByRole('button', { name: 'Terminado', exact: true }).tap()
+  const progress = await completion(page).textContent()
+  expect(progress).toMatch(/^Terminadas 1 de /)
+  await saved(page)
+  await step(page, 2).tap()
+
+  const rejected = page.waitForEvent('dialog').then(async (dialog) => {
+    expect(dialog.message()).toContain('Se perderán sus asignaciones y estados')
+    await dialog.dismiss()
+  })
+  await automatic.tap()
+  await rejected
+  await expect(automatic).toBeEnabled()
+  await expect(automatic).toHaveAttribute('aria-pressed', 'false')
+  await expect(gray).toHaveAttribute('aria-pressed', 'true')
+  await expect(warning).toContainText('Parece a color')
+  await expect(page.locator('#palette-count')).toHaveText('4 tonos en uso')
+  await expect(completion(page)).toHaveText(progress!)
+  await page.reload()
+  await expect(status(page)).toHaveText('Terminado')
+  await step(page, 2).tap()
+  await expect(gray).toHaveAttribute('aria-pressed', 'true')
+  await expect(warning).toContainText('Parece a color')
+
+  page.once('dialog', (dialog) => void dialog.accept())
+  await useColor.tap()
+  await expect(page.getByRole('button', { name: 'Color', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(warning).toBeHidden()
+  await expect(page.locator('#palette-count')).toContainText('colores en uso')
+  await saved(page)
+  await gray.tap()
+  await expect(gray).toHaveAttribute('aria-pressed', 'true')
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page.getByRole('button', { name: 'Nuevo proyecto' }).tap()
+  await expect(automatic).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#image-input').setInputFiles(osito)
+  await expect(automatic).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#palette-count')).toContainText('colores en uso')
+  await saved(page)
+  await page.reload()
+  await expect(automatic).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#mode-detected')).toContainText('Modo: Color (detectado automáticamente)')
+})
+
+test('reduce un JPEG de 12 MP, lo restaura y acepta WebP', async ({ page }) => {
+  await open(page)
+  const bytes = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 4000
+    canvas.height = 3000
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.fillStyle = '#000'
+    context.fillRect(0, 0, 2000, canvas.height)
+    return canvas.toDataURL('image/jpeg').split(',')[1]
+  })
+  const input = page.locator('#image-input')
+  await input.setInputFiles({ name: 'Foto de 12 MP.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes, 'base64') })
+  const detail = page.locator('#file-detail')
+  await expect(detail).toHaveText('Foto de 12 MP.jpg · 2309 × 1732 px')
+  await expect(page.getByRole('button', { name: /^Tono 0,/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Tono 10,/ })).toBeVisible()
+  await saved(page)
+  await page.reload()
+  await expect(detail).toHaveText('Foto de 12 MP.jpg · 2309 × 1732 px')
+  expect(await savedMapSize(page)).toEqual([2309, 1732])
+  page.once('dialog', (dialog) => void dialog.accept())
+  // A 16 × 16 WebP with two gray patches, for browsers that only decode WebP.
+  const webp = Buffer.from('UklGRigAAABXRUJQVlA4IBwAAABQAQCdASoQABAAAUAmJaQABHQAAP2z//2Q0AAA', 'base64')
+  await input.setInputFiles({ name: 'Motivo.webp', mimeType: 'image/webp', buffer: webp })
+  await expect(detail).toHaveText('Motivo.webp · 16 × 16 px')
+  await expect(page.locator('#palette-count')).toHaveText('2 tonos en uso')
+  await saved(page)
 })
 
 test('JPEG orienta mediante EXIF y conserva la orientación al recargar', async ({ page }) => {
@@ -512,6 +706,7 @@ test('recupera un mapa antiguo con la limpieza desactivada y mantiene su progres
   await page.locator('#image-input').setInputFiles(speckFile())
   await expect(completion(page)).toHaveText('Terminadas 0 de 2 zonas')
   await tapMotif(page, 32.5, 32.5, 64, 64)
+  await expect(id(page)).toHaveText('F-0002')
   await step(page, 5).tap()
   await page.getByRole('button', { name: 'Terminado', exact: true }).tap()
   await saved(page)
@@ -520,6 +715,8 @@ test('recupera un mapa antiguo con la limpieza desactivada y mantiene su progres
   await expect(status(page)).toHaveText('Terminado')
   await more(page).tap()
   await expect(cleanup(page)).toHaveValue('0')
+  await step(page, 2).tap()
+  await expect(page.getByRole('button', { name: 'Grises', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await step(page, 1).tap()
   const width = page.getByLabel('Ancho del tatuaje (cm)')
   await width.fill('2')

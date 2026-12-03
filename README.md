@@ -11,27 +11,29 @@ npm ci
 npm run dev
 ```
 
-Abre `http://localhost:5173`. **Cargar ejemplo** abre [payasa_chicana.jpg](src/assets/payasa_chicana.jpg) en Grises y [osito_color.jpg](src/assets/osito_color.jpg) en Color. Elige el modo en el paso 2 antes de cargar el ejemplo si quieres el osito.
+Abre `http://localhost:5173`. Con **Automático**, **Cargar ejemplo** abre la [payasa](src/assets/payasa_chicana.jpg) y **Ejemplo a color** abre el [osito](src/assets/osito_color.jpg).
 
 ## Recorrido en cinco pasos
 
-1. **Cargar dibujo.** Elige un PNG o JPEG, o toca **Cargar ejemplo**. En Grises el ejemplo es la payasa; en Color, el osito de gominola. El ancho inicial es de **7 cm** y corresponde al ancho completo de la imagen ya orientada. Recorta los márgenes antes de cargar si quieres medir solo el dibujo.
-2. **Elegir grises o color.** Empieza con **5 tonos** en Grises. Puedes usar 2, 3, 5, 7 u 11. En la escala de la zona, 0 es el claro y 10 es el oscuro. En Color, puedes usar de 3 a 16 colores, con 8 de inicio. La cantidad que elijas es el máximo del mapa. Toca **Elegir una zona** para continuar.
+1. **Cargar dibujo.** Admite PNG, JPEG y WebP. Si todavía no hay un proyecto abierto, puedes elegir **Automático**, **Grises** o **Color** antes de cargar la imagen. Si reemplazas un dibujo, el nuevo se abre en **Automático**. Puedes cambiar el modo en el paso 2. El ancho inicial de **7 cm** corresponde a la imagen completa tras aplicar la orientación EXIF. Recorta los márgenes antes de cargar si quieres medir solo el dibujo.
+2. **Elegir grises o color.** Grises empieza con **5 tonos** y ofrece 2, 3, 5, 7 u 11. En la ficha de zona, 0 es el gris más claro y 10 el más oscuro. Color empieza con **10 colores** y permite de **2 a 40**. El valor fija un máximo. El mapa fusiona colores con una diferencia perceptual ΔE2000 menor que 3. Para cada color la leyenda indica el bote propio más cercano si su ΔE2000 es como máximo 12. En los demás casos indica **sin bote cercano**. Toca **Elegir una zona** para continuar.
 3. **Tocar una zona.** La ficha muestra su identificador, tono o color y superficie en mm². Alterna **Dibujo original** y **Mapa** para comparar con el mismo encuadre.
-4. **Asignar cap/tinta.** Elige una tinta de **Mis tintas** (los botes que ya tienes de Killer Ink, las mezclas de lavado o una tinta que hayas añadido). La app te sugiere un bote o una mezcla para la zona. Si no hay un bote cercano, aparece **Tinta nueva recomendada** en una lista aparte, **Por comprar en Killer Ink**, con un enlace de búsqueda a killerinktattoo.de. Puedes **Añadir tinta** o **Importar ficha** (JSON o CSV). El **Registro de esta sesión** guarda zona, tinta y hora. El cap es opcional: toca **Nuevo cap** si preparas un recipiente. **Reserva de piel** deja la zona sin tinta. Los colores del catálogo son aproximados por el nombre, no muestras de laboratorio. [Detalle del catálogo](docs/CATALOGO.md).
+4. **Asignar cap/tinta.** Elige una tinta de **Mis tintas** (los botes que ya tienes de Killer Ink, las mezclas de lavado o una tinta que hayas añadido). Las sugerencias de color usan ΔE2000 con las referencias digitales del catálogo. Si hay una opción cercana para comprar, aparece en **Por comprar en Killer Ink**, con un enlace de búsqueda a killerinktattoo.de. Puedes **Añadir tinta** o **Importar ficha** (JSON o CSV). El **Registro de esta sesión** guarda zona, tinta y hora. Toca **Nuevo cap** si preparas un recipiente. **Reserva de piel** deja la zona sin tinta. Las referencias del catálogo son aproximaciones por nombre. [Detalle del catálogo](docs/CATALOGO.md).
 5. **Marcar terminado.** Elige **Pendiente**, **Trabajando** o **Terminado** para la zona seleccionada. Mira el recuento y la superficie terminada en la barra superior. **Siguiente zona pendiente** selecciona otra zona pendiente.
 
-Cuando veas **Guardado en este dispositivo**, puedes recargar para continuar la sesión. Con un proyecto abierto, **Nuevo proyecto**, **Cargar ejemplo** y **Elegir imagen** piden confirmación antes de reemplazarlo. Si cancelas, conservas las zonas, los caps y el progreso. Si las dimensiones de la imagen guardada y del mapa difieren al recargar, la aplicación muestra un error y conserva el registro local.
+Cuando veas **Guardado en este dispositivo**, puedes recargar para continuar con el mapa, el modo, el aviso de detección y el progreso. La selección, el progreso, los caps y el registro se guardan por separado de la imagen y del mapa. Una elección manual se aplica al proyecto actual. Si la detección difiere, **Usar Color** o **Usar Grises** aplica la sugerencia. Se pide confirmación si el cambio descartaría asignaciones o estados o si reemplazas el proyecto. Si cancelas, se conserva la sesión. Los mapas guardados antes del selector Automático se abren en su modo original.
+
+La detección se ejecuta en segundo plano sobre una miniatura de hasta 256 px por lado. Estima la dominante de color del papel a partir del borde y excluye el fondo conectado al borde para analizar el dibujo. Las fotos sepia y otros virados de bajo croma suelen abrirse en Grises. Puedes usar **Usar Color** para conservar el virado. Los dibujos de un solo tono saturado, como una rosa roja, se abren en Color si el color ocupa al menos el 4 % del dibujo. En Automático, una mancha de color de al menos 1 mm² puede conservarse dentro del mapa gris si el color ocupa entre el 0,3 % y menos del 4 % del dibujo.
 
 ## Más opciones
 
-El suavizado de Grises y la opción **Ignorar blanco del papel** de Color empiezan desactivados. En Color, ignorar el papel excluye el blanco puro conectado al borde y conserva el blanco encerrado en el dibujo. Para repetir el control de color, importa `test-assets/Control_tres_colores.png`, elige 3 colores y activa esa opción. A 7 cm, el punto carbón mide **2,64 mm²** y queda como zona propia.
+El suavizado de Grises empieza desactivado. En Color, **Ignorar blanco del papel** excluye los píxeles claros conectados al borde que se parecen al papel estimado y conserva las zonas claras encerradas en el dibujo. Si el papel se detecta, la opción se activa al abrir o pasar el dibujo a Color. Puedes desactivarla en **Más opciones**. Los píxeles con alfa menor que 128 quedan fuera de ambos mapas. Para repetir el control de color, importa `test-assets/Control_tres_colores.png`, elige 3 colores y activa la opción de papel. A 7 cm, el punto carbón mide **2,64 mm²** y queda como zona propia.
 
 La limpieza de motas está disponible en ambos modos y se activa en proyectos nuevos con un mínimo de **0,25 mm²** (un cuadrado de 0,5 mm de lado). Las zonas menores se integran en la vecina con la que comparten más borde. El cálculo usa los cuatro lados de cada píxel, desempata por el índice de paleta más bajo y repite las fusiones hasta estabilizar el mapa. Conserva las zonas aisladas y los píxeles transparentes o excluidos. En Grises se protege el valor **0** para conservar detalles claros como el brillo de un ojo o una reserva de piel. Estas zonas pueden absorber motas vecinas.
 
-**Desactivado** equivale a 0 mm². Los proyectos guardados antes de introducir la limpieza se abren con su mapa original y la limpieza desactivada. Si cambias el ancho con la limpieza desactivada, solo se actualizan las superficies de las zonas y se conserva el progreso. Con la limpieza activa se recalculan las zonas y se pide confirmación si se perderían asignaciones o estados.
+**Desactivado** equivale a 0 mm². Los proyectos guardados antes de introducir la limpieza se abren con su mapa original y la limpieza desactivada. Cambiar el ancho actualiza la superficie de las zonas. Si la limpieza o la recuperación de acentos dependen de la escala, también se recalcula el mapa. Se pide confirmación si se perderían asignaciones o estados.
 
-En **Más opciones** también puedes ampliar, reducir o restablecer el zoom. Arrastra el dibujo cuando esté ampliado para cambiar el encuadre. El encuadre se guarda por separado de la imagen y del mapa y se recupera al recargar.
+En **Más opciones** también puedes ampliar, reducir o restablecer el zoom. Puedes pellizcar sobre el lienzo o usar Ctrl + rueda y arrastrar el dibujo ampliado para cambiar el encuadre. El encuadre se guarda al terminar el gesto o tras una pausa de 300 ms con la rueda y se recupera al recargar.
 
 ## Probar en el iPad (web publicada)
 
@@ -53,17 +55,21 @@ El navegador guarda el proyecto por origen. Al cambiar de dirección o puerto, a
 ```bash
 npm run typecheck
 npm test
-npx playwright install chromium
-INKLAB_SCREENSHOTS=/workspace/inklab/screenshots-demo-v2 npm run e2e
+npx playwright install chromium webkit
+npm run e2e:all
 npm run build
 ```
 
-Playwright usa Chromium táctil a 834 × 1194 y 1194 × 834. Las pruebas recorren la sesión con la imagen aprobada, miden las zonas con y sin limpieza y comprueban las sombras independientes, el punto carbón, la orientación EXIF, la confirmación de reemplazo y la restauración del proyecto y del zoom. Si ejecutas `npm run e2e` sin fijar `INKLAB_SCREENSHOTS`, las capturas quedan en los resultados de Playwright.
-
-Para ejecutar las mismas pruebas con WebKit, instala el navegador con `npx playwright install webkit` y ejecuta `npm run e2e:webkit`. Usa las mismas dos resoluciones táctiles y un perfil temporal persistente por prueba para comprobar el guardado real en IndexedDB. Se ejecuta por separado de Chromium.
+Playwright prueba Chromium y WebKit en iPad (834 × 1194), iPhone (390 × 844) y Android (412 × 915), en vertical y horizontal, además de escritorio (1440 × 900). WebKit usa un perfil temporal persistente por prueba para comprobar IndexedDB. `npm run e2e` y `npm run e2e:webkit` ejecutan solo los tamaños de iPad en Chromium o WebKit, respectivamente. Define `INKLAB_SCREENSHOTS` para guardar las capturas en una carpeta concreta.
 
 ## Estado
 
 - **Hecho.** Guía de cinco pasos, imágenes modelo (payasa en Grises, osito en Color), orientación EXIF, mapas de grises y color, limpieza por tamaño real, inventario Killer Ink, recomendaciones de botes propios y de tintas por comprar, alta e importación de fichas, registro de sesión, caps, calculadora por volumen, progreso y autoguardado local. La calculadora muestra gotas aproximadas cuando se indica la calibración del componente.
 - **Pendiente.** Validación en un iPad físico, recorte y edición manual de zonas, guía de volumen, exportaciones y sugerencias de tintas basadas en muestras medidas. [Plan de color](docs/COLOR_PLAN.md). [Catálogo](docs/CATALOGO.md).
-- **Límites de la demo.** Un proyecto activo por origen y navegador. Hasta 4 megapíxeles y 4096 px por lado.
+
+## Limitaciones
+
+- Se guarda un proyecto activo por origen y navegador. Para el mapa, las imágenes grandes se reducen con suavizado de alta calidad a un máximo de 4 megapíxeles y 4096 px por lado. Se conserva el archivo original.
+- La web carece de manifiesto PWA e icono para la pantalla de inicio. Quedan pendientes la solicitud de almacenamiento persistente y la exportación e importación de proyectos.
+- El flujo de publicación en GitHub Pages carece de verificaciones automáticas con TypeScript, Vitest y Playwright.
+- Los proyectos migrados a IndexedDB v4 requieren una versión de la web compatible con ese esquema.

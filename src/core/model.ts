@@ -2,6 +2,16 @@ export const GRAY_LIMITS = [2, 3, 5, 7, 11] as const
 export const PROJECT_VERSION = 1
 
 export type Mode = 'grises' | 'color'
+export type ModeSource = 'auto' | 'manual'
+export interface ModeDetection {
+  mode: Mode
+  /** Share of visible, non-paper pixels with clear chroma (0–1). */
+  colorShare: number
+  /** The border has enough pixels matching the paper estimate. */
+  paperBackground: boolean
+  paper?: Lab
+  hasAccents?: boolean
+}
 export type Status = 'pendiente' | 'en curso' | 'hecho'
 export type Lab = { l: number; a: number; b: number }
 export type PaletteEntry =
@@ -113,6 +123,8 @@ export const DEFAULT_CAMERA: Camera = { zoom: 1, x: 0.5, y: 0.5 }
 export interface Project {
   version: typeof PROJECT_VERSION
   mode: Mode
+  modeSource?: ModeSource
+  detection?: ModeDetection
   settings: Settings
   widthCm: number
   original: { name: string; blob: Blob }
@@ -128,7 +140,7 @@ export interface Project {
 
 export const DEFAULT_SETTINGS: Settings = {
   grayLimit: 5,
-  colorLimit: 8,
+  colorLimit: 10,
   smoothing: false,
   ignoreWhite: false,
   minAreaMm2: 0.25,
@@ -178,7 +190,7 @@ export function replaceMap(project: Project, mode: Mode, settings: Settings, map
       if (conflicts[index + 1] || !after || before.pixelCount !== after.pixelCount) continue
       const oldEntry = project.map.palette[before.paletteIndex]
       const newEntry = map.palette[after.paletteIndex]
-      if (oldEntry.hex !== newEntry.hex) continue
+      if (oldEntry.kind !== newEntry.kind || oldEntry.hex !== newEntry.hex) continue
       if (oldEntry.kind === 'gris' && newEntry.kind === 'gris' && oldEntry.value !== newEntry.value) continue
       if (project.progress[before.id]) progress[after.id] = project.progress[before.id]
       if (before.id === project.selectedId) selectedId = after.id
