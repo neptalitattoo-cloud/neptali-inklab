@@ -263,7 +263,7 @@ describe('Color', () => {
       expect(entry.kind).toBe('color')
       if (entry.kind === 'color') expect(labDistanceSquared(entry.lab, rgbToLab(0, 0, 0))).toBeGreaterThan(0)
     }
-    // Default "Cuántos colores" is 10, as in Tinta Exacta.
+    // The default "Cuántos colores" limit is 10.
     const result = buildMap(source, 'color', DEFAULT_SETTINGS, 2)
     expect(DEFAULT_SETTINGS.colorLimit).toBe(10)
     expect(result.palette).toHaveLength(10)

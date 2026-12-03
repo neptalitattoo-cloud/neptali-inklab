@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { deltaE2000, hexToRgb, labDistanceSquared, labToHex, rgbToLab } from '../src/core/color-space'
 import { detectMode, detectionThumbnail, expandAccents } from '../src/core/detect'
 import { DEFAULT_SETTINGS } from '../src/core/model'
@@ -6,6 +6,7 @@ import { applicationOrder } from '../src/core/order'
 import { isPaper, paperMask, quantizeColor, quantizeGray } from '../src/core/quantize'
 import type { Raster } from '../src/core/quantize'
 import { buildMap } from '../src/core/segment'
+import type { MapRequest } from '../src/process.worker'
 
 const raster = (width: number, height: number, paint: (x: number, y: number) => number[]): Raster => {
   const data = new Uint8ClampedArray(width * height * 4)
@@ -22,6 +23,14 @@ const photo = () => raster(120, 120, (x, y) => {
   if (Math.hypot(x - 80, y - 45) < 16) return [60, 150 + n, 50 + n, 255]
   if (Math.hypot(x - 60, y - 85) < 20) return [230, 150 + n, 60, 255]
   return [244 - (n % 3), 245 - (n % 3), 240, 255]
+})
+
+const phonePhoto = () => raster(40, 40, (x, y) => {
+  if (x < 4 && y < 4) return [192, 189, 182, 255]
+  if (x === 15 && y === 15) return [215, 212, 205, 255]
+  if (x >= 10 && x < 30 && y >= 10 && y < 30) return [200, 28, 26, 255]
+  const shade = (x + 2 * y) % 9 - 4
+  return [215 + shade, 212 + shade, 205 + shade, 255]
 })
 
 describe('Detección automática Color / Grises', () => {
@@ -62,6 +71,25 @@ describe('Detección automática Color / Grises', () => {
       return [...hexToRgb(labToHex({ l, a: 10, b: 24 + (x % 3) })), 255]
     })
     expect(detectMode(source)).toMatchObject({ mode: 'grises', colorShare: 1 })
+  })
+
+  it('detecta Color en una rosa roja saturada con pétalos de un solo tono', () => {
+    const petals = [[255, 128, 128], [128, 0, 0], [225, 28, 35]]
+    const source = raster(100, 100, (x, y) => {
+      const petal = Math.hypot(x - 50, y - 45) < 43 && (x + y) % 8 !== 0
+      return [...(petal ? petals[Math.floor((x + y) / 8) % 3] : [24, 24, 24]), 255]
+    })
+    expect(detectMode(source).colorShare).toBeGreaterThan(0.5)
+    expect(detectMode(source).mode).toBe('color')
+  })
+
+  it('detecta Grises en un sepia con un 30 % de color y tonos atípicos', () => {
+    const sepia = hexToRgb(labToHex({ l: 56, a: 10, b: 24 }))
+    const source = raster(100, 100, (x) => {
+      if (x === 29) return [178, 30, 180, 255]
+      return x < 30 ? [...sepia, 255] : [90, 90, 90, 255]
+    })
+    expect(detectMode(source)).toMatchObject({ mode: 'grises', colorShare: 0.3 })
   })
 
   it('recupera un acento del 1 % en el mapa gris si la mancha mide al menos 1 mm²', () => {
@@ -157,6 +185,40 @@ describe('Cuantización de fotos a color', () => {
     const mask = paperMask(source)
     expect(mask.reduce((sum, pixel) => sum + pixel, 0)).toBe(108)
     expect(mask[5 * source.width + 5]).toBe(0)
+  })
+
+  it('usa el papel estimado de una foto de móvil, sin eliminar áreas claras encerradas ni sombras oscuras', () => {
+    const source = phonePhoto()
+    expect(isPaper(215, 212, 205)).toBe(false)
+    const { paperBackground, mode, paper } = detectMode(source)
+    expect(paperBackground).toBe(true)
+    expect(paper?.l).toBeGreaterThanOrEqual(80)
+    expect(mode).toBe('color')
+    const map = buildMap(source, mode, { ...DEFAULT_SETTINGS, ignoreWhite: true }, 7, undefined, paper)
+    expect(map.labels[39]).toBe(0)
+    expect(map.labels[0]).toBeGreaterThan(0)
+    expect(map.labels[15 * 40 + 15]).toBeGreaterThan(0)
+    expect(map.labels[18 * 40 + 18]).toBeGreaterThan(0)
+  })
+
+  it('el worker aplica el mismo filtro de papel al elegir Color o Automático', async () => {
+    const worker = { postMessage: vi.fn(), onmessage: undefined as ((event: { data: MapRequest }) => void) | undefined }
+    vi.stubGlobal('self', worker)
+    try {
+      await import('../src/process.worker')
+      const request = { raster: phonePhoto(), settings: DEFAULT_SETTINGS, widthCm: 7, autoPaper: true }
+      worker.onmessage!({ data: { ...request, mode: 'auto' } })
+      worker.onmessage!({ data: { ...request, mode: 'color' } })
+      const [[automatic], [manual]] = worker.postMessage.mock.calls
+      expect(manual).toMatchObject({ mode: 'color', settings: { ignoreWhite: true } })
+      expect(manual.map.labels[39]).toBe(0)
+      expect(manual.map).toEqual(automatic.map)
+
+      worker.onmessage!({ data: { ...request, mode: 'color', autoPaper: false } })
+      expect(worker.postMessage.mock.lastCall?.[0].map.labels[39]).toBeGreaterThan(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('fusiona colores con ΔE2000 menor que 3 y conserva el color dominante', () => {

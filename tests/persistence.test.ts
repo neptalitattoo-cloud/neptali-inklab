@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { openDB } from 'idb'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, PROJECT_VERSION } from '../src/core/model'
 import type { Project } from '../src/core/model'
 import { buildMap } from '../src/core/segment'
@@ -62,6 +62,62 @@ describe('IndexedDB', () => {
     expect(await store.load()).toEqual(uncleaned)
   })
 
+  it('migra los bytes de la versión 3 y separa el mapa del estado respetando la cámara del almacén', async () => {
+    const name = 'legacy-v3'
+    const project = fixture()
+    const camera = { zoom: 2, x: 0.2, y: 0.7 }
+    const bytes = await project.original.blob.arrayBuffer()
+    const original = { name: project.original.name, type: project.original.blob.type, bytes }
+    const legacy = await openDB(name, 3, {
+      upgrade(db) {
+        db.createObjectStore('projects')
+        db.createObjectStore('camera')
+        db.createObjectStore('inventory')
+      },
+    })
+    await legacy.put('projects', { ...project, original }, 'active')
+    await legacy.put('camera', camera, 'active')
+    legacy.close()
+
+    const store = new ProjectStore(name)
+    const restored = await store.load()
+    expect(restored).toEqual({ ...project, camera })
+    expect(await restored?.original.blob.arrayBuffer()).toEqual(bytes)
+    const db = await openDB(name)
+    expect(db.version).toBe(4)
+    const state = await db.get('projects', 'active')
+    expect(state).not.toHaveProperty('map')
+    expect(state).not.toHaveProperty('original')
+    expect(state).toMatchObject({ progress: project.progress, caps: project.caps, selectedId: project.selectedId })
+    expect(await db.get('projectAssets', 'active')).toEqual({ original, map: project.map })
+    db.close()
+  })
+
+  it('solo escribe el estado ligero tras abrir y cambiar la selección, y escribe los activos al cambiar el mapa', async () => {
+    const name = 'light-state'
+    const project = fixture()
+    await new ProjectStore(name).save(project)
+    const store = new ProjectStore(name)
+    const restored = (await store.load())!
+    const put = IDBObjectStore.prototype.put
+    const writtenStores: string[] = []
+    const spy = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+      writtenStores.push(this.name)
+      return put.apply(this, args)
+    })
+    const next = { ...restored, selectedId: 'F-0001' }
+    try {
+      await store.save(next)
+      expect(writtenStores).toEqual(['projects'])
+      writtenStores.length = 0
+      await store.save({ ...next, map: { ...next.map, labels: next.map.labels.slice() } })
+      expect(writtenStores).toContain('projectAssets')
+    } finally {
+      spy.mockRestore()
+    }
+    expect(await new ProjectStore(name).load()).toEqual(next)
+  })
+
   it('guarda la cámara sin reescribir el proyecto y la restablece al sustituirlo', async () => {
     const name = 'camera-only'
     const store = new ProjectStore(name)
@@ -112,6 +168,22 @@ describe('IndexedDB', () => {
     expect(await store.load()).toEqual(project)
     await store.save(replacement)
     expect(await store.load()).toEqual(replacement)
+  })
+
+  it('mantiene juntos el mapa y el estado si otra pestaña reemplaza el proyecto', async () => {
+    const name = 'concurrent-tabs'
+    const first = new ProjectStore(name)
+    const second = new ProjectStore(name)
+    const project = fixture()
+    await first.save(project)
+    const replacement = { ...fixture(), progress: {}, selectedId: null }
+    await second.save(replacement)
+    await expect(first.saveCamera({ ...project.camera, zoom: 3 })).rejects.toThrow('El proyecto guardado ha cambiado.')
+    expect(await second.load()).toEqual(replacement)
+
+    const updated = { ...project, selectedId: 'F-0001' }
+    await first.save(updated)
+    expect(await second.load()).toEqual(updated)
   })
 
   it('guarda tintas añadidas en el inventario local', async () => {

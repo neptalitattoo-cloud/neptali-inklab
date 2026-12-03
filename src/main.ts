@@ -5,6 +5,7 @@ import { MotifCanvas } from './canvas'
 import { connectCapForm } from './cap-form'
 import { CATALOG, inkFromItem } from './core/catalog'
 import { calculateCap } from './core/caps'
+import { COLOR_SHARE_THRESHOLD } from './core/detect'
 import { mergeInventory, parseCatalogFile } from './core/import-catalog'
 import type { InventoryItem } from './core/inventory'
 import {
@@ -16,7 +17,7 @@ import {
   assignmentValue, fillInkSelect, fromForm, parseAssignment, recordAssignment, renderRecommendations, renderSessionLog,
 } from './ink-panel'
 import { applicationOrder } from './core/order'
-import { recommendOwned } from './core/recommend'
+import { ownedFits, recommendOwned } from './core/recommend'
 import { ProjectStore } from './persistence'
 import { areaLabel, element, errorText, formats, setText } from './ui'
 
@@ -98,8 +99,11 @@ function commit(snapshot: Project) {
 
 function changeCamera(camera: Camera) {
   if (!project || busy) return
-  project = { ...project, camera }
-  trackSave(store.saveCamera(camera))
+  const previous = project.camera
+  project = { ...project, camera: { ...camera } }
+  if (camera.zoom !== previous.zoom || camera.x !== previous.x || camera.y !== previous.y) {
+    trackSave(store.saveCamera(camera))
+  }
   renderZoom(camera.zoom)
   renderCanvas()
 }
@@ -158,6 +162,13 @@ function inkText(snapshot: Project, progress = snapshot.selectedId ? getProgress
   return cap ? capDescription(cap) : 'Tinta sin asignar'
 }
 
+function suggestedMode(snapshot?: Project): Mode | undefined {
+  if (!snapshot?.detection) return
+  const { mode, modeSource, detection } = snapshot
+  if (modeSource !== 'auto' && detection.mode !== mode) return detection.mode
+  if (modeSource === 'auto' && mode === 'grises' && detection.colorShare >= COLOR_SHARE_THRESHOLD) return 'color'
+}
+
 function renderSettings() {
   const { mode, modeSource, settings, widthCm } = project ?? draft
   fieldset.disabled = busy
@@ -189,10 +200,11 @@ function renderSettings() {
     }
   }
   setText('mode-detected', note)
-  element('mode-warning').hidden = selection === 'auto' || !detection || detection.mode === mode
-  if (detection) {
-    setText('mode-warning-text', detection.mode === 'color' ? 'Parece a color' : 'Parece en grises')
-    useDetectedMode.textContent = 'Usar ' + modeNames[detection.mode]
+  const suggestion = suggestedMode(project)
+  element('mode-warning').hidden = !suggestion
+  if (suggestion) {
+    setText('mode-warning-text', suggestion === 'color' ? 'Parece a color' : 'Parece en grises')
+    useDetectedMode.textContent = 'Usar ' + modeNames[suggestion]
   }
   useDetectedMode.disabled = busy
   element('gray-setting').hidden = mode !== 'grises'
@@ -228,16 +240,17 @@ function renderPalette(snapshot: Project) {
     swatch.className = 'swatch'
     swatch.style.backgroundColor = row.entry.hex
     const name = row.entry.kind === 'gris' ? formats.value.format(row.entry.value) : row.entry.hex
-    const ink = row.entry.kind === 'gris' ? undefined : recommendOwned(row.entry, extras)[0]?.label
+    const ink = row.entry.kind === 'color' && ownedFits(row.entry, extras) ? recommendOwned(row.entry, extras)[0]?.label : undefined
+    const fit = row.entry.kind === 'color' ? (ink ? 'bote ' + ink : 'sin bote cercano') : ''
+    const share = formats.value.format(Math.round(row.share * 1000) / 10) + ' %'
     button.append(swatch, (gray ? '' : (index + 1) + '. ') + name)
-    if (!gray) {
+    if (fit) {
       const detail = document.createElement('small')
-      detail.textContent = ' · ' + formats.value.format(Math.round(row.share * 1000) / 10) + ' %' + (ink ? ' · ' + ink : '')
+      detail.textContent = ' · ' + share + ' · ' + fit
       button.append(detail)
     }
     const prefix = gray ? (row.entry.kind === 'gris' ? 'Tono ' : 'Color recuperado ') : 'Paso ' + (index + 1) + ', color '
-    button.setAttribute('aria-label', prefix + name +
-      ', ' + formats.value.format(Math.round(row.share * 1000) / 10) + ' % del diseño' + (ink ? ', tinta sugerida ' + ink : ''))
+    button.setAttribute('aria-label', prefix + name + ', ' + share + ' del diseño' + (fit ? ', ' + fit : ''))
     item.append(button)
     return item
   }))
@@ -323,9 +336,9 @@ function renderGuide() {
     button.disabled = busy || (step >= 3 && !project) || (step === 5 && !selected)
     element('step-panel-' + step).hidden = !active
   }
-  const modePanel = guideStep === 1 ? element('step-panel-1') : fieldset
-  if (guideStep <= 2 && modeSetting.parentElement !== modePanel) {
-    modePanel.insertBefore(modeSetting, guideStep === 1 ? modePanel.children[1] : modePanel.firstElementChild)
+  const modePanel = !project && guideStep === 1 ? element('step-panel-1') : fieldset
+  if (modeSetting.parentElement !== modePanel) {
+    modePanel.insertBefore(modeSetting, modePanel === fieldset ? fieldset.firstElementChild : modePanel.children[1])
   }
 }
 
@@ -374,6 +387,7 @@ function render() {
 
 async function runProcessing(action: () => Promise<void>) {
   if (busy) return
+  canvas.finishWheel()
   busy = true
   showError()
   render()
@@ -420,9 +434,9 @@ async function changeMap(
     render()
     return
   }
-  const snapshot = project
   const raster = original
   await runProcessing(async () => {
+    const snapshot = project!
     const result = await processImage(raster, { mode: modeSource === 'auto' ? 'auto' : mode, settings, widthCm, autoPaper })
     try {
       const next = {
@@ -496,19 +510,20 @@ function selectMode(selection: Mode | 'auto') {
   const detection = project?.detection
   const mode = selection === 'auto' ? detection?.mode ?? current.mode : selection
   if (source === (current.modeSource ?? 'manual') && mode === current.mode) return
-  const autoPaper = source === 'auto' && mode === 'color' && !!detection?.paperBackground
+  const autoPaper = source === 'auto' || (selection === 'color' && current.mode !== 'color')
   if (project && detection && mode === project.mode && !detection.hasAccents &&
-      (!autoPaper || project.settings.ignoreWhite)) {
+      (mode !== 'color' || !autoPaper || !detection.paperBackground || project.settings.ignoreWhite)) {
     commit({ ...project, modeSource: source })
     return
   }
-  void changeMap(mode, current.settings, current.widthCm, source, source === 'auto')
+  void changeMap(mode, current.settings, current.widthCm, source, autoPaper)
 }
 modeButtons.auto.addEventListener('click', () => selectMode('auto'))
 modeButtons.grises.addEventListener('click', () => selectMode('grises'))
 modeButtons.color.addEventListener('click', () => selectMode('color'))
 useDetectedMode.addEventListener('click', () => {
-  if (project?.detection) selectMode(project.detection.mode)
+  const mode = suggestedMode(project)
+  if (mode) selectMode(mode)
 })
 grayLimit.addEventListener('change', () => {
   const limit = Number(grayLimit.value)
@@ -667,7 +682,7 @@ async function restore() {
       const result = await openImage(snapshot.original.blob, { mode, settings, widthCm, savedMap: map })
       original = result.original
       mapCanvas = result.canvas
-      project = { ...snapshot, map: result.map }
+      project = snapshot
       mapReviewed = !!project.selectedId
       guideStep = project.selectedId ? stepForZone(project) : 2
     }

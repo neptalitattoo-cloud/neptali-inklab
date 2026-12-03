@@ -133,24 +133,31 @@ async function savedMapSize(page: Page, edit?: 'legacy' | 'dimensions') {
     })
     try {
       return await new Promise<number[]>((resolve, reject) => {
-        const tx = db.transaction('projects', edit ? 'readwrite' : 'readonly')
-        const projects = tx.objectStore('projects')
-        const read = projects.get('active')
-        read.onsuccess = () => {
+        const tx = db.transaction(['projects', 'projectAssets'], edit ? 'readwrite' : 'readonly')
+        const assets = tx.objectStore('projectAssets')
+        const readAssets = assets.get('active')
+        readAssets.onsuccess = () => {
+          const { map, original } = readAssets.result
           if (edit === 'legacy') {
-            delete read.result.settings.minAreaMm2
-            delete read.result.modeSource
-            delete read.result.detection
-            const { name, bytes, type } = read.result.original
-            read.result.original = { name, blob: new Blob([bytes], { type }) }
+            const projects = tx.objectStore('projects')
+            const readState = projects.get('active')
+            readState.onsuccess = () => {
+              const state = readState.result
+              delete state.settings.minAreaMm2
+              delete state.modeSource
+              delete state.detection
+              projects.put(state, 'active')
+            }
+            const { name, bytes, type } = original
+            assets.put({ map, original: { name, blob: new Blob([bytes], { type }) } }, 'active')
           }
           if (edit === 'dimensions') {
-            read.result.map.width *= 2
-            read.result.map.height /= 2
+            map.width *= 2
+            map.height /= 2
+            assets.put({ map, original }, 'active')
           }
-          if (edit) projects.put(read.result, 'active')
         }
-        tx.oncomplete = () => resolve([read.result.map.width, read.result.map.height])
+        tx.oncomplete = () => resolve([readAssets.result.map.width, readAssets.result.map.height])
         tx.onabort = () => reject(tx.error)
       })
     } finally {

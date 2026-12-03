@@ -77,12 +77,32 @@ function recButton(rec: Recommendation, owned: boolean) {
     button.dataset.pick = rec.kind === 'mezcla' ? 'mix:' + rec.id : 'item:' + rec.id
   }
   button.className = owned ? 'suggestion' : 'wishlist-item'
-  const swatch = rec.approxHex ? `<span class="suggestion-swatch" style="background:${rec.approxHex}"></span>` : ''
-  const origin = owned ? '' : '<span class="origin-tag">Tinta nueva recomendada</span>'
-  const link = rec.searchUrl
-    ? `<a href="${rec.searchUrl}" target="_blank" rel="noopener noreferrer">Buscar en Killer Ink ↗</a>`
-    : ''
-  button.innerHTML = `${swatch}<strong>${rec.label}</strong> <span class="helper">${rec.detail}</span>${origin}${link}`
+  if (rec.approxHex) {
+    const swatch = document.createElement('span')
+    swatch.className = 'suggestion-swatch'
+    swatch.style.backgroundColor = rec.approxHex
+    button.append(swatch)
+  }
+  const label = document.createElement('strong')
+  label.textContent = rec.label
+  const detail = document.createElement('span')
+  detail.className = 'helper'
+  detail.textContent = rec.detail
+  button.append(label, detail)
+  if (!owned) {
+    const origin = document.createElement('span')
+    origin.className = 'origin-tag'
+    origin.textContent = 'Tinta nueva recomendada'
+    button.append(origin)
+  }
+  if (rec.searchUrl) {
+    const link = document.createElement('a')
+    link.href = rec.searchUrl
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    link.textContent = 'Buscar en Killer Ink ↗'
+    button.append(link)
+  }
   return button
 }
 
