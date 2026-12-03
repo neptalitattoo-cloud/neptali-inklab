@@ -258,8 +258,8 @@ dialog h2 { font: 500 26px/1.1 Georgia, serif; }
 @media (orientation: portrait), (max-width: 760px) {
   .workbench { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .stage {
-    height: clamp(280px, calc(100vh - 740px), 650px);
-    height: clamp(280px, calc(100dvh - 740px), 650px);
+    height: clamp(280px, calc(100vh - 840px), 650px);
+    height: clamp(280px, calc(100dvh - 840px), 650px);
   }
   .stage:has(#motif[hidden]) { height: clamp(240px, calc(100dvh - 735px), 530px); }
   .stepper ol { grid-template-columns: repeat(5, minmax(0, 1fr)); }

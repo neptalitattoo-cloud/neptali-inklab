@@ -341,7 +341,7 @@ test('color conserva el punto carbón y restaura la tinta manual', async ({ page
   await expect(page.locator('#palette-count')).toHaveText('Detectadas 3 capas')
   // Application order: darkest first (L* 15 → 52 → 53), each with its share of the design.
   await expect(page.locator('#palette .layer-title')).toHaveText(['1. #24272A', '2. #D84C41', '3. #3D8C82'])
-  await expect(page.locator('#palette li').first()).toContainText(/[\d,]+ % · 1 zona/)
+  await expect(page.locator('#palette li').first()).toContainText(/[\d,]+ % · 2 zonas/)
   await tapMotif(page, 130, 170)
   await expect(page.locator('#fragment-tone')).toHaveText('#24272A')
   const circle = await id(page).textContent()
@@ -441,7 +441,7 @@ test('osito en color con búsqueda de tintas por SKU, disponibilidad guardada y 
   await open(page)
   const panel = page.locator('#inventory-panel')
   const search = panel.getByRole('searchbox', { name: 'Buscar por SKU o nombre' })
-  const availability = panel.getByRole('list', { name: 'Disponibilidad de mis tintas' })
+  const availability = panel.getByRole('list', { name: 'Disponibilidad de tintas y diluyentes' })
   const red = availability.getByRole('checkbox', { name: /Barcelona Red.*RADEVO30-BARRED/ })
   await panel.locator(':scope > summary').tap()
   await expect(availability.getByRole('checkbox')).toHaveCount(19)
