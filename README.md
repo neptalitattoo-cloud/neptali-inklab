@@ -72,3 +72,4 @@ Playwright prueba Chromium y WebKit en iPad (834 × 1194), iPhone (390 × 844) y
 - Se guarda un proyecto activo por origen y navegador. Para el mapa, las imágenes grandes se reducen con suavizado de alta calidad a un máximo de 4 megapíxeles y 4096 px por lado. Se conserva el archivo original.
 - La web carece de manifiesto PWA e icono para la pantalla de inicio. Quedan pendientes la solicitud de almacenamiento persistente y la exportación e importación de proyectos.
 - El flujo de publicación en GitHub Pages carece de verificaciones automáticas con TypeScript, Vitest y Playwright.
+- Los proyectos migrados a IndexedDB v4 requieren una versión de la web compatible con ese esquema.
