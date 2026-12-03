@@ -74,6 +74,27 @@
             </ol>
           </nav>
 
+          <details id="inventory-panel" class="advanced inventory-panel">
+            <summary><span>Mis tintas</span><span id="inventory-count" class="helper" role="status"></span></summary>
+            <fieldset id="inventory-settings" class="advanced-body" disabled>
+              <label class="standalone">Buscar por SKU o nombre
+                <input id="inventory-search" type="search" placeholder="p. ej. RADEVO30-BARRED" spellcheck="false" autocomplete="off">
+              </label>
+              <p class="helper">Marca las tintas y los diluyentes que tienes a mano.</p>
+              <p id="inventory-empty" class="helper" role="status" hidden>No hay coincidencias. Puedes añadir una tinta con su ficha.</p>
+              <ul id="inventory-list" class="inventory-list" aria-label="Disponibilidad de tintas y diluyentes"></ul>
+              <div class="button-row">
+                <button id="inventory-add" type="button">Añadir tinta por SKU</button>
+                <button id="inventory-import" type="button">Importar ficha</button>
+              </div>
+              <p id="inventory-feedback" class="helper" role="status" hidden></p>
+              <details class="wishlist-box">
+                <summary>Por comprar</summary>
+                <ul id="wishlist-catalog" aria-label="Tintas recomendadas para comprar"></ul>
+              </details>
+            </fieldset>
+          </details>
+
           <div id="fragment-card" class="zone-card" role="status" hidden>
             <p><span id="fragment-swatch" class="swatch" aria-hidden="true"></span><strong>Zona <span id="fragment-id"></span></strong><span>·</span><span id="fragment-tone"></span><span>·</span><span id="fragment-area"></span></p>
             <span id="status-chip" class="status-chip"></span>
@@ -185,27 +206,6 @@
                 <button id="zoom-in" type="button" aria-label="Aumentar zoom">+</button>
               </div>
             </div>
-          </details>
-
-          <details id="inventory-panel" class="advanced inventory-panel">
-            <summary><span>Mis tintas</span><span id="inventory-count" class="helper" role="status"></span></summary>
-            <fieldset id="inventory-settings" class="advanced-body" disabled>
-              <label class="standalone">Buscar por SKU o nombre
-                <input id="inventory-search" type="search" placeholder="p. ej. RADEVO30-BARRED" spellcheck="false" autocomplete="off">
-              </label>
-              <p class="helper">Marca las tintas y los diluyentes que tienes a mano.</p>
-              <p id="inventory-empty" class="helper" role="status" hidden>No hay coincidencias. Puedes añadir una tinta con su ficha.</p>
-              <ul id="inventory-list" class="inventory-list" aria-label="Disponibilidad de tintas y diluyentes"></ul>
-              <div class="button-row">
-                <button id="inventory-add" type="button">Añadir tinta por SKU</button>
-                <button id="inventory-import" type="button">Importar ficha</button>
-              </div>
-              <p id="inventory-feedback" class="helper" role="status" hidden></p>
-              <details class="wishlist-box">
-                <summary>Por comprar</summary>
-                <ul id="wishlist-catalog" aria-label="Tintas recomendadas para comprar"></ul>
-              </details>
-            </fieldset>
           </details>
         </aside>
       </div>

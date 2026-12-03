@@ -474,6 +474,9 @@ test('osito en color con búsqueda de tintas por SKU, disponibilidad guardada y 
   await expect(wishlist.getByRole('checkbox')).toHaveCount(0)
   await expect(availability.getByRole('checkbox')).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+  await step(page, 2).tap()
+  await page.getByRole('button', { name: 'Volver a la cantidad automática' }).tap()
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 10 capas')
   await screenshot(page, info, 'capas-color-osito-y-tintas')
 
   await search.fill('NUEVA-30')
@@ -485,6 +488,7 @@ test('osito en color con búsqueda de tintas por SKU, disponibilidad guardada y 
   await dialog.getByLabel('Nombre', { exact: true }).fill('Verde de prueba')
   await dialog.getByRole('button', { name: 'Guardar tinta' }).tap()
   await expect(availability.getByRole('checkbox', { name: /NUEVA-30/ })).toBeChecked()
+  await page.locator('#palette .palette-chip').first().tap()
   await expect(inkPick.locator('option[value="item:ink-nueva-30"]')).toHaveCount(1)
 })
 
