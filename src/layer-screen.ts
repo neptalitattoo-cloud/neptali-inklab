@@ -10,6 +10,10 @@ import { rasterCanvas, releaseCanvas } from './image'
 import { renderSessionLog, usableBottles } from './ink-panel'
 import { LayerMasks } from './layer-masks'
 import { element, errorText, formats, layerName, setText } from './ui'
+import { angleLabel, viewOf, type View } from './view-transform'
+
+const ROTATE_STEP = 15
+const QUARTER_TURN = 90
 
 type SafariFullscreen = {
   webkitFullscreenElement?: Element
@@ -26,6 +30,8 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   const grayButton = element('layer-view-gray')
   const zoomIn = element<HTMLButtonElement>('layer-zoom-in')
   const zoomOut = element<HTMLButtonElement>('layer-zoom-out')
+  const rotateReset = element<HTMLButtonElement>('layer-rotate-reset')
+  const holdButton = element<HTMLButtonElement>('layer-hold-original')
   const doneButton = element<HTMLButtonElement>('layer-done')
   const undoButton = element<HTMLButtonElement>('layer-undo')
   const nextButton = element<HTMLButtonElement>('layer-next-button')
@@ -36,20 +42,25 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   const layerList = element('layer-list')
   let project: Project | undefined
   let raster: HTMLCanvasElement | undefined
+  let original: HTMLCanvasElement | undefined
   let layers: PaletteRow[] = []
   let inks: readonly InventoryItem[] = []
   let view: Mode = 'grises'
-  let camera = DEFAULT_CAMERA
+  let camera: View = viewOf(DEFAULT_CAMERA)
   let gray: HTMLCanvasElement | undefined
   let masks: LayerMasks | undefined
   let chosen: PaletteRow | undefined
   let suggestedNext: PaletteRow | undefined
   let inkChoices: LayerInk[] = []
   let native = false
+  // «Ver original» shows the uploaded image only while it is held (pointer or Space/Enter).
+  let showingOriginal = false
+  let holdPointer: number | undefined
+  let holdKey: string | undefined
 
   const canvas = new MotifCanvas(element<HTMLCanvasElement>('layer-motif'), (fragment) => {
     if (fragment) choose(layers.find(({ index }) => index === fragment.paletteIndex))
-  }, changeCamera, (context) => masks?.draw(context))
+  }, changeCamera, (context) => { if (!showingOriginal) masks?.draw(context) })
 
   function nameOf(layer: PaletteRow) {
     const { entry } = layer

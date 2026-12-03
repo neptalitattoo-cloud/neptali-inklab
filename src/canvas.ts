@@ -2,10 +2,16 @@ import { DEFAULT_CAMERA } from './core/model'
 import type { Camera, Fragment, Project } from './core/model'
 import { fragmentAt } from './core/segment'
 import { rasterCanvas } from './image'
+import {
+  gestureView, panBy, passesRotationThreshold, rotateBy, ROTATION_THRESHOLD, toImage, toScreen, twoFingerView,
+  viewMatrix, viewOf, viewScale, wheelRotation, zoomAround, clampView,
+} from './view-transform'
+import type { Point, Stage, TwoFingers, View } from './view-transform'
 
-type Point = { x: number; y: number }
-type SafariGestureEvent = Event & { scale: number; clientX?: number; clientY?: number }
+type SafariGestureEvent = Event & { scale: number; rotation?: number; clientX?: number; clientY?: number }
 const WHEEL_IDLE_MS = 300
+
+const sameView = (a: View, b: View) => a.zoom === b.zoom && a.x === b.x && a.y === b.y && a.angle === b.angle
 
 export class MotifCanvas {
   private readonly context: CanvasRenderingContext2D
@@ -13,15 +19,15 @@ export class MotifCanvas {
   private project?: Project
   private original?: HTMLCanvasElement
   private map?: HTMLCanvasElement
-  private camera: Camera = DEFAULT_CAMERA
+  private camera: View = viewOf(DEFAULT_CAMERA)
   private cssWidth = 0
   private cssHeight = 0
   private dpr = 1
-  private drag?: { pointer: number; x: number; y: number; camera: Camera; moved: boolean }
+  private drag?: { pointer: number; x: number; y: number; camera: View; moved: boolean }
   private readonly pointers = new Map<number, Point>()
-  private pinch?: { distance: number; camera: Camera; mid: Point }
+  private pinch?: TwoFingers & { ids: [number, number]; rotating: boolean }
   private wheelTimer?: ReturnType<typeof setTimeout>
-  private gesture?: { camera: Camera; mid: Point }
+  private gesture?: { camera: View; mid: Point; scale: number; rotation: number; rotating: boolean }
   private frame?: number
   private paused = false
 
@@ -42,12 +48,17 @@ export class MotifCanvas {
     canvas.addEventListener('gestureend', (event) => this.endGesture(event), { passive: false })
     canvas.addEventListener('pointercancel', (event) => {
       this.pointers.delete(event.pointerId)
-      if (this.pinch && this.pointers.size < 2) this.endPinch()
+      if (this.pinch && !this.pinchActive()) this.endPinch()
       if (event.pointerId !== this.drag?.pointer) return
       this.drag = undefined
-      this.camera = this.project?.camera ?? DEFAULT_CAMERA
+      this.camera = viewOf(this.project?.camera ?? DEFAULT_CAMERA)
       this.draw()
     })
+  }
+
+  /** The dropper screen (with its own layer painter) can rotate; the drawing table cannot. */
+  private get rotatable() {
+    return !!this.paintLayers
   }
 
   update(project?: Project, original?: HTMLCanvasElement, map?: HTMLCanvasElement) {
@@ -62,10 +73,15 @@ export class MotifCanvas {
       this.pointers.clear()
     }
     if (newImage || previous?.camera !== project?.camera) {
-      clearTimeout(this.wheelTimer)
-      this.wheelTimer = undefined
-      this.gesture = undefined
-      this.camera = project?.camera ?? DEFAULT_CAMERA
+      const camera = viewOf(project?.camera ?? DEFAULT_CAMERA)
+      // The dropper screen echoes every camera this canvas reports. Only an outside change
+      // (buttons, reset, another image) cancels a wheel or Safari gesture in progress.
+      if (newImage || !sameView(camera, this.camera)) {
+        clearTimeout(this.wheelTimer)
+        this.wheelTimer = undefined
+        this.gesture = undefined
+      }
+      this.camera = camera
     }
     if (!this.paintLayers && (previous?.map.labels !== project?.map.labels || previous?.progress !== project?.progress ||
         previous?.selectedId !== project?.selectedId)) this.buildOverlay()
@@ -73,8 +89,12 @@ export class MotifCanvas {
   }
 
   zoom(step: number) {
-    const zoom = Math.max(1, Math.min(8, this.camera.zoom * step))
-    this.onCamera(zoom === 1 ? DEFAULT_CAMERA : { ...this.camera, zoom })
+    this.onCamera(this.report(clampView({ ...this.camera, zoom: this.camera.zoom * step })))
+  }
+
+  /** Rotates around the centre of the canvas, keeping the zoom. Only on the dropper screen. */
+  rotate(degrees: number) {
+    if (this.rotatable) this.onCamera(this.report(rotateBy(this.camera, degrees)))
   }
 
   setPaused(paused: boolean) {
@@ -102,17 +122,19 @@ export class MotifCanvas {
     this.draw()
   }
 
-  private transform() {
-    const width = this.project?.map.width ?? 1
-    const height = this.project?.map.height ?? 1
-    const padding = this.paintLayers ? 12 : this.cssWidth < 500 ? 22 : 36
-    const fit = Math.max(0.01, Math.min((this.cssWidth - padding * 2) / width, (this.cssHeight - padding * 2) / height))
-    const scale = fit * this.camera.zoom
+  private stage(): Stage {
     return {
-      scale,
-      x: this.cssWidth / 2 - this.camera.x * width * scale,
-      y: this.cssHeight / 2 - this.camera.y * height * scale,
+      width: this.cssWidth,
+      height: this.cssHeight,
+      padding: this.paintLayers ? 12 : this.cssWidth < 500 ? 22 : 36,
+      imageWidth: this.project?.map.width ?? 1,
+      imageHeight: this.project?.map.height ?? 1,
     }
+  }
+
+  /** The drawing table stores its camera without an angle. */
+  private report(view: View): Camera {
+    return this.rotatable ? { ...view } : { zoom: view.zoom, x: view.x, y: view.y }
   }
 
   private buildOverlay() {
@@ -168,23 +190,22 @@ export class MotifCanvas {
     ctx.clearRect(0, 0, this.cssWidth, this.cssHeight)
     if (!project || !raster || !this.cssWidth || !this.cssHeight) return
 
-    const { x, y, scale } = this.transform()
+    // Image, highlight and red marks share one transform, so they rotate together.
+    const stage = this.stage()
+    const { a, b, c, d, e, f } = viewMatrix(stage, this.camera)
     const { width, height, fragments } = project.map
+    ctx.save()
+    ctx.transform(a, b, c, d, e, f)
     ctx.fillStyle = '#fbfaf7'
-    ctx.fillRect(x, y, width * scale, height * scale)
-    ctx.imageSmoothingEnabled = scale < 2
-    ctx.drawImage(raster, x, y, width * scale, height * scale)
-    if (this.paintLayers) {
-      ctx.save()
-      ctx.translate(x, y)
-      ctx.scale(scale, scale)
-      this.paintLayers(ctx)
-      ctx.restore()
-      return
-    }
-    ctx.drawImage(this.overlay, x, y, width * scale, height * scale)
+    ctx.fillRect(0, 0, width, height)
+    ctx.imageSmoothingEnabled = viewScale(stage, this.camera) < 2
+    ctx.drawImage(raster, 0, 0, width, height)
+    if (this.paintLayers) this.paintLayers(ctx)
+    else ctx.drawImage(this.overlay, 0, 0, width, height)
+    ctx.restore()
+    if (this.paintLayers) return
     const selected = project.selectedId && fragments.find((fragment) => fragment.id === project.selectedId)
-    if (selected) this.drawLabel(selected, x, y, scale, project.progress[selected.id]?.status === 'hecho')
+    if (selected) this.drawLabel(selected, toScreen(stage, this.camera, selected.label), project.progress[selected.id]?.status === 'hecho')
   }
 
   private cancelDraw() {
@@ -204,10 +225,8 @@ export class MotifCanvas {
     })
   }
 
-  private drawLabel(fragment: Fragment, x: number, y: number, scale: number, done: boolean) {
+  private drawLabel(fragment: Fragment, { x: cx, y: cy }: Point, done: boolean) {
     const ctx = this.context
-    const cx = x + fragment.label.x * scale
-    const cy = y + fragment.label.y * scale
     const label = (done ? '✓  ' : '') + fragment.id
     ctx.font = '600 12px ui-monospace, monospace'
     const width = ctx.measureText(label).width + 20
@@ -235,52 +254,35 @@ export class MotifCanvas {
     ctx.fillText(label, left + 10, top + 12)
   }
 
-  private clampCamera(camera: Camera): Camera {
-    const zoom = Math.max(1, Math.min(8, camera.zoom))
-    if (zoom === 1) return DEFAULT_CAMERA
-    const clamp = (value: number) => Math.min(1, Math.max(0, value))
-    return { zoom, x: clamp(camera.x), y: clamp(camera.y) }
-  }
-
-  /** Zoom keeping the image point under (cx, cy) in CSS pixels fixed on screen. */
-  private zoomAround(base: Camera, zoom: number, cx: number, cy: number): Camera {
-    const project = this.project!
-    const before = this.transformFor(base)
-    const imageX = (cx - before.x) / (project.map.width * before.scale)
-    const imageY = (cy - before.y) / (project.map.height * before.scale)
-    const next = { ...base, zoom: Math.max(1, Math.min(8, zoom)) }
-    const after = this.transformFor(next)
-    const shiftX = cx - (after.x + imageX * project.map.width * after.scale)
-    const shiftY = cy - (after.y + imageY * project.map.height * after.scale)
-    next.x -= shiftX / (project.map.width * after.scale)
-    next.y -= shiftY / (project.map.height * after.scale)
-    return this.clampCamera(next)
-  }
-
-  private transformFor(camera: Camera) {
-    const saved = this.camera
-    this.camera = camera
-    try { return this.transform() } finally { this.camera = saved }
-  }
-
   private local(event: { clientX: number; clientY: number }) {
     const rect = this.canvas.getBoundingClientRect()
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
+  }
+
+  private capture(pointer: number) {
+    try {
+      this.canvas.setPointerCapture(pointer)
+    } catch {
+      // The pointer is already gone (or was never a real one); keep handling the gesture.
+    }
   }
 
   private wheel(event: WheelEvent) {
     // Pinch on a trackpad arrives as Ctrl + wheel; a plain wheel keeps scrolling the page.
     if (!this.project) return
     const zooming = event.ctrlKey || event.metaKey
-    if (!zooming && (!this.paintLayers || this.camera.zoom === 1)) return
+    const rotating = this.rotatable && event.shiftKey && !zooming
+    if (!zooming && !rotating && (!this.paintLayers || this.camera.zoom === 1)) return
     event.preventDefault()
     if (this.gesture || this.pinch) return
+    const stage = this.stage()
     if (zooming) {
-      const { x, y } = this.local(event)
-      this.camera = this.zoomAround(this.camera, this.camera.zoom * Math.exp(-event.deltaY * 0.0015), x, y)
+      this.camera = zoomAround(stage, this.camera, this.camera.zoom * Math.exp(-event.deltaY * 0.0015), this.local(event))
+    } else if (rotating) {
+      this.camera = rotateBy(this.camera, wheelRotation(event, this.cssHeight))
     } else {
       const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.cssHeight : 1
-      this.camera = this.pan(this.camera, -event.deltaX * step, -event.deltaY * step)
+      this.camera = panBy(stage, this.camera, -event.deltaX * step, -event.deltaY * step)
     }
     this.scheduleCameraDraw()
     clearTimeout(this.wheelTimer)
@@ -295,16 +297,24 @@ export class MotifCanvas {
     const mid = typeof event.clientX === 'number' && typeof event.clientY === 'number'
       ? this.local({ clientX: event.clientX, clientY: event.clientY })
       : { x: this.cssWidth / 2, y: this.cssHeight / 2 }
-    this.gesture = { camera: this.camera, mid }
+    this.gesture = { camera: this.camera, mid, scale: 1, rotation: 0, rotating: false }
     if (this.drag) this.drag.moved = true
   }
 
   private changeGesture(event: SafariGestureEvent) {
     if (!this.project) return
     event.preventDefault()
-    if (!this.gesture || this.pointers.size || !Number.isFinite(event.scale) || event.scale <= 0) return
-    const { camera, mid } = this.gesture
-    this.camera = this.zoomAround(camera, camera.zoom * event.scale, mid.x, mid.y)
+    const gesture = this.gesture
+    if (!gesture || this.pointers.size || !Number.isFinite(event.scale) || event.scale <= 0) return
+    // Safari reports a trackpad rotation in degrees, clockwise, since gesturestart.
+    const rotation = this.rotatable && Number.isFinite(event.rotation) ? event.rotation! : 0
+    const turn = rotation - gesture.rotation
+    const next = gestureView(this.stage(), gesture.camera, gesture.mid, gesture.mid, event.scale / gesture.scale, gesture.rotating ? turn : 0)
+    if (!gesture.rotating && Math.abs(turn) > ROTATION_THRESHOLD) {
+      // From here on the image follows the fingers' rotation, starting where it is now.
+      this.gesture = { ...gesture, camera: next, scale: event.scale, rotation, rotating: true }
+    }
+    this.camera = next
     this.scheduleCameraDraw()
   }
 
@@ -318,14 +328,14 @@ export class MotifCanvas {
 
   private reportCamera() {
     const saved = this.project?.camera
-    const { zoom, x, y } = this.camera
-    if (saved && (zoom !== saved.zoom || x !== saved.x || y !== saved.y)) this.onCamera(this.camera)
+    if (!saved) return
+    const { zoom, x, y, angle } = this.camera
+    const turned = this.rotatable && angle !== viewOf(saved).angle
+    if (turned || zoom !== saved.zoom || x !== saved.x || y !== saved.y) this.onCamera(this.report(this.camera))
   }
 
-  private pan(camera: Camera, dx: number, dy: number) {
-    const { width, height } = this.project!.map
-    const { scale } = this.transformFor(camera)
-    return this.clampCamera({ ...camera, x: camera.x - dx / (width * scale), y: camera.y - dy / (height * scale) })
+  private pinchActive() {
+    return !!this.pinch && this.pinch.ids.every((id) => this.pointers.has(id))
   }
 
   private endPinch() {
@@ -341,26 +351,30 @@ export class MotifCanvas {
       this.gesture = undefined
       this.pointers.set(event.pointerId, this.local(event))
     }
-    if (this.pointers.size === 2) {
-      const [a, b] = [...this.pointers.values()]
-      this.pinch = { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), camera: this.camera, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
-      this.canvas.setPointerCapture(event.pointerId)
+    if (this.pointers.size === 2 && !this.pinch) {
+      const [[first, a], [second, b]] = [...this.pointers.entries()]
+      this.pinch = { ids: [first, second], a, b, view: this.camera, rotating: false }
+      this.capture(event.pointerId)
       if (this.drag) this.drag.moved = true
       return
     }
     if (!event.isPrimary || event.button !== 0 || this.drag) return
-    this.canvas.setPointerCapture(event.pointerId)
+    this.capture(event.pointerId)
     this.drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, camera: this.camera, moved: false }
   }
 
   private move(event: PointerEvent) {
     if (this.pointers.has(event.pointerId)) this.pointers.set(event.pointerId, this.local(event))
-    if (this.pinch && this.pointers.size >= 2) {
-      const [a, b] = [...this.pointers.values()]
-      const distance = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
-      const { camera, mid } = this.pinch
-      const zoomed = this.zoomAround(camera, camera.zoom * distance / this.pinch.distance, mid.x, mid.y)
-      this.camera = this.pan(zoomed, (a.x + b.x) / 2 - mid.x, (a.y + b.y) / 2 - mid.y)
+    const pinch = this.pinch
+    if (pinch) {
+      const a = this.pointers.get(pinch.ids[0]), b = this.pointers.get(pinch.ids[1])
+      if (!a || !b || !pinch.ids.includes(event.pointerId)) return
+      const next = twoFingerView(this.stage(), pinch, a, b, pinch.rotating)
+      if (this.rotatable && !pinch.rotating && passesRotationThreshold(pinch, a, b)) {
+        // A pinch becomes a rotation once the fingers turn past the threshold, without a jump.
+        this.pinch = { ...pinch, a, b, view: next, rotating: true }
+      }
+      this.camera = next
       this.scheduleCameraDraw()
       return
     }
@@ -369,14 +383,14 @@ export class MotifCanvas {
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y
     if (Math.hypot(dx, dy) > 7) drag.moved = true
     if (!drag.moved || drag.camera.zoom === 1) return
-    this.camera = this.pan(drag.camera, dx, dy)
+    this.camera = panBy(this.stage(), drag.camera, dx, dy)
     this.scheduleCameraDraw()
   }
 
   private end(event: PointerEvent) {
     this.pointers.delete(event.pointerId)
     if (this.pinch) {
-      if (this.pointers.size < 2) this.endPinch()
+      if (!this.pinchActive()) this.endPinch()
       return
     }
     const { drag, project } = this
@@ -386,8 +400,8 @@ export class MotifCanvas {
       if (!this.gesture) this.reportCamera()
       return
     }
-    const point = this.local(event)
-    const { x, y, scale } = this.transform()
-    this.onSelect(fragmentAt(project.map, (point.x - x) / scale, (point.y - y) / scale))
+    // Inverse transform: works with any zoom, pan and rotation.
+    const point = toImage(this.stage(), this.camera, this.local(event))
+    this.onSelect(fragmentAt(project.map, point.x, point.y))
   }
 }

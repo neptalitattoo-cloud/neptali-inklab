@@ -229,9 +229,21 @@
             <button id="layer-zoom-reset" type="button" aria-label="Restablecer zoom">100 %</button>
             <button id="layer-zoom-in" type="button" aria-label="Aumentar zoom">+</button>
           </div>
+          <div class="layer-view-tools">
+            <div class="rotate-tools" role="group" aria-label="Giro del mapa">
+              <button id="layer-rotate-left-90" type="button" aria-label="Girar 90° a la izquierda" title="Girar 90° a la izquierda"><span aria-hidden="true">↶</span><small aria-hidden="true">90</small></button>
+              <button id="layer-rotate-left" type="button" aria-label="Girar 15° a la izquierda" title="Girar 15° a la izquierda ([)"><span aria-hidden="true">↺</span><small aria-hidden="true">15</small></button>
+              <button id="layer-rotate-reset" type="button" aria-label="Restablecer giro (0°)" title="Restablecer giro">0°</button>
+              <button id="layer-rotate-right" type="button" aria-label="Girar 15° a la derecha" title="Girar 15° a la derecha (])"><span aria-hidden="true">↻</span><small aria-hidden="true">15</small></button>
+              <button id="layer-rotate-right-90" type="button" aria-label="Girar 90° a la derecha" title="Girar 90° a la derecha"><span aria-hidden="true">↷</span><small aria-hidden="true">90</small></button>
+            </div>
+            <button id="layer-hold-original" type="button" class="hold-original" aria-pressed="false" aria-describedby="layer-hold-hint" title="Mantén pulsado para ver la imagen original"><span class="hold-verb">Ver </span>original</button>
+            <span id="layer-hold-hint" hidden>Mantén pulsado, o mantén Espacio o Intro, para ver la imagen original con el mismo encuadre.</span>
+          </div>
         </header>
         <div class="layer-map">
           <canvas id="layer-motif" aria-label="Mapa del cuentagotas. Toca una zona para resaltar todas las de su capa."></canvas>
+          <span id="layer-original-badge" class="layer-map-badge" aria-hidden="true" hidden>Imagen original</span>
         </div>
         <aside class="layer-inspector" aria-label="Capa y tintas">
           <div class="layer-sample" role="status" hidden>
