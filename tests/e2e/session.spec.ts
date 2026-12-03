@@ -978,7 +978,10 @@ for (const example of [
     const [r, g, b] = await layerPixel(page, first, map)
     await layerScreenshot(page, info, `${example.file}-cuentagotas-seleccion`)
 
-    const inkUsed = await dialog.getByLabel('Tinta o mezcla usada').locator('option:checked').textContent()
+    const used = dialog.getByLabel('Tinta o mezcla usada')
+    if (example.view === 'Color') await used.selectOption({ label: 'Barcelona Red' })
+    else await expect(dialog.getByText('Mezcla aproximada', { exact: false })).toBeVisible()
+    const inkUsed = await used.locator('option:checked').textContent()
     await done.tap()
     await expect(progress).toHaveText(`1 de ${total} capas hechas`)
     await expect(dialog.locator('#layer-next')).toContainText('Sugerida: capa')
@@ -986,6 +989,7 @@ for (const example of [
     for (const [i, before] of [r, g, b].entries()) {
       expect(Math.abs(after[i] - (before * .65 + (i ? 80 : 255) * .35))).toBeLessThanOrEqual(3)
     }
+    await dialog.locator('.layer-inspector-scroll').evaluate((section) => { section.scrollTop = 0 })
     await layerScreenshot(page, info, `${example.file}-capa-hecha-rojo`)
     await shown.getByRole('button', { name: example.otherView }).tap()
     await expect(layer).toContainText(hex)

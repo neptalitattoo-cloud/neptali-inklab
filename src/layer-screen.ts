@@ -2,12 +2,12 @@ import './layer-screen.css'
 import { MotifCanvas } from './canvas'
 import type { InventoryItem } from './core/inventory'
 import { DEFAULT_CAMERA } from './core/model'
-import type { Camera, Mode, Project } from './core/model'
+import type { Camera, LayerInk, Mode, Project } from './core/model'
 import { canUndoLayer, layerProgress, setLayerDone, type PaletteRow } from './core/order'
-import { recommendLayerInks, type LayerInkMatch } from './core/recommend'
+import { recommendLayerInks } from './core/recommend'
 import { mapPixels } from './core/segment'
 import { rasterCanvas, releaseCanvas } from './image'
-import { renderSessionLog } from './ink-panel'
+import { renderSessionLog, usableBottles } from './ink-panel'
 import { LayerMasks } from './layer-masks'
 import { element, errorText, formats, setText } from './ui'
 
@@ -41,7 +41,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
   let gray: HTMLCanvasElement | undefined
   let masks: LayerMasks | undefined
   let chosen: PaletteRow | undefined
-  let inkChoices: LayerInkMatch[] = []
+  let inkChoices: LayerInk[] = []
   let native = false
 
   const canvas = new MotifCanvas(element<HTMLCanvasElement>('layer-motif'), (fragment) => {
@@ -85,14 +85,15 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
   }
 
   function renderMatches() {
-    inkChoices = []
-    if (chosen) {
-      const { bottles, mix } = recommendLayerInks(chosen.entry, inks)
-      inkChoices = mix ? [...bottles, mix] : bottles
-    }
-    element('layer-no-inks').hidden = !!inkChoices.length
-    element('layer-ink-reference').hidden = !inkChoices.length
-    inkList.replaceChildren(...inkChoices.map((ink, i) => {
+    const { bottles, mix } = chosen ? recommendLayerInks(chosen.entry, inks) : { bottles: [], mix: undefined }
+    const matches = mix ? [bottles[0], mix, ...bottles.slice(1)] : bottles
+    const otherChoices: LayerInk[] = chosen ? usableBottles(inks)
+      .filter(({ id }) => !bottles.some(({ components }) => components[0].id === id))
+      .map(({ id, name }) => ({ label: name, components: [{ id, parts: 1 }] })) : []
+    inkChoices = [...matches, ...otherChoices]
+    element('layer-no-inks').hidden = !!matches.length
+    element('layer-ink-reference').hidden = !matches.length
+    inkList.replaceChildren(...matches.map((ink, i) => {
       const item = document.createElement('li')
       const swatch = document.createElement('span')
       swatch.className = 'swatch'
@@ -109,12 +110,17 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
       item.append(swatch, info)
       return item
     }))
-    usedInk.replaceChildren(
-      ...inkChoices.map(({ label }, i) => new Option(label, String(i))),
-      new Option('Sin tinta registrada', ''),
-    )
-    const best = inkChoices.reduce((index, ink, i) => ink.score < inkChoices[index].score ? i : index, 0)
-    usedInk.value = inkChoices.length ? String(best) : ''
+    const optionGroup = (label: string, choices: LayerInk[], offset: number) => {
+      const group = document.createElement('optgroup')
+      group.label = label
+      group.append(...choices.map((ink, index) => new Option(ink.label, String(offset + index))))
+      return group
+    }
+    usedInk.replaceChildren(new Option('Sin tinta registrada', ''))
+    if (matches.length) usedInk.append(optionGroup('Sugerencias', matches, 0))
+    if (otherChoices.length) usedInk.append(optionGroup('Otras tintas disponibles', otherChoices, matches.length))
+    const best = matches.reduce((index, ink, i) => ink.score < matches[index].score ? i : index, 0)
+    usedInk.value = matches.length ? String(best) : ''
   }
 
   function showProgress() {
