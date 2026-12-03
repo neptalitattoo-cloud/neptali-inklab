@@ -19,6 +19,7 @@ import {
 import { applicationOrder, layerStatus } from './core/order'
 import { recommendOwned } from './core/recommend'
 import { ProjectStore } from './persistence'
+import { connectLayerScreen } from './layer-screen'
 import { areaLabel, element, errorText, formats, setText } from './ui'
 
 const store = new ProjectStore()
@@ -69,10 +70,11 @@ const modeButtons = {
 const useDetectedMode = element<HTMLButtonElement>('use-detected-mode')
 
 let revealAfterCanvasClick = false
-const canvas = new MotifCanvas(canvasElement, (selectedId) => {
-  revealAfterCanvasClick = !busy && selectedId !== null
-  selectZone(selectedId)
+const canvas = new MotifCanvas(canvasElement, (fragment) => {
+  revealAfterCanvasClick = !busy && !!fragment
+  selectZone(fragment?.id ?? null)
 }, changeCamera)
+const layerScreen = connectLayerScreen(commit)
 
 function showError(message = '') {
   setText('app-error', message)
@@ -91,7 +93,9 @@ function trackSave(write: Promise<unknown>, message = 'Guardado en este disposit
     if (revision !== saveRevision) return
     setText('save-state', 'Error de guardado')
     element('save-state').dataset.state = 'error'
-    showError('No se pudo guardar en este dispositivo. ' + errorText(error))
+    const message = 'No se pudo guardar en este dispositivo. ' + errorText(error)
+    showError(message)
+    layerScreen.saveError(message)
   })
 }
 
@@ -284,6 +288,8 @@ element('palette').addEventListener('click', (event) => {
   }
 })
 
+let renderedLog: Project['log'] | undefined
+
 function renderSession(snapshot: Project) {
   const { caps, map, selectedId } = snapshot
   let done = 0, doneArea = 0, totalArea = 0
@@ -309,7 +315,11 @@ function renderSession(snapshot: Project) {
   setText('selection-help', map.fragments.length
     ? 'Toca una zona del dibujo para verla'
     : 'No hay zonas para tocar. Revisa el fondo en Más opciones.')
-  renderSessionLog(snapshot.log ?? [])
+  if (renderedLog !== snapshot.log) {
+    renderedLog = snapshot.log
+    renderSessionLog(snapshot.log)
+    element<HTMLDetailsElement>('session-log-box').open = snapshot.log.length > 0
+  }
   if (!fragment) {
     renderRecommendations(undefined, availableInks)
     return
@@ -407,6 +417,7 @@ function render() {
   }
   renderGuide()
   renderCanvas()
+  layerScreen.update(project, mapCanvas, layers, availableInks, busy)
 }
 
 async function runProcessing(action: () => Promise<void>) {

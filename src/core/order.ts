@@ -1,5 +1,6 @@
 import { rgbToLab, hexToRgb } from './color-space'
-import type { FragmentMap, PaletteEntry, Progress, Status } from './model'
+import { getProgress } from './model'
+import type { FragmentMap, LayerInk, PaletteEntry, Progress, Project, Status } from './model'
 
 export interface PaletteRow {
   index: number
@@ -43,4 +44,36 @@ export function layerStatus(layer: PaletteRow, progress: Readonly<Record<string,
   if (layer.zoneIds.every((id) => progress[id]?.status === 'hecho')) return 'hecho'
   return layer.zoneIds.some((id) => progress[id]?.status === 'hecho' || progress[id]?.status === 'en curso')
     ? 'en curso' : 'pendiente'
+}
+
+export function layerProgress(layers: readonly PaletteRow[], progress: Project['progress'], selected?: number) {
+  const done = new Set<number>()
+  for (const layer of layers) if (layerStatus(layer, progress) === 'hecho') done.add(layer.index)
+  const start = layers.findIndex(({ index }) => index === selected) + 1
+  const next = layers.slice(start).find(({ index }) => !done.has(index)) ??
+    layers.slice(0, start).find(({ index }) => !done.has(index))
+  return { done, total: layers.length, next }
+}
+
+export function canUndoLayer(layer: PaletteRow, progress: Project['progress']) {
+  return layer.zoneIds.some((id) => progress[id]?.beforeLayerCheck !== undefined)
+}
+
+export function setLayerDone(project: Project, layer: PaletteRow, order: number, done: boolean, ink?: LayerInk, at = new Date().toISOString()): Project {
+  if (done ? layerStatus(layer, project.progress) === 'hecho' : !canUndoLayer(layer, project.progress)) return project
+  const progress = { ...project.progress }
+  for (const id of layer.zoneIds) {
+    const { status, beforeLayerCheck, ...work } = getProgress(project, id)
+    if (done) {
+      progress[id] = status === 'hecho' ? { ...work, status } : { ...work, status: 'hecho', beforeLayerCheck: status }
+    } else if (beforeLayerCheck === 'pendiente' && !work.capId && !work.reserve && !work.assignment) {
+      delete progress[id]
+    } else if (beforeLayerCheck !== undefined) {
+      progress[id] = { ...work, status: beforeLayerCheck }
+    }
+  }
+  return {
+    ...project, progress,
+    log: [...project.log, { action: done ? 'hecho' : 'deshecho', layer: order, hex: layer.entry.hex, zoneIds: layer.zoneIds, ink, at }],
+  }
 }

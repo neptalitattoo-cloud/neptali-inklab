@@ -1,0 +1,141 @@
+html.layer-screen-open { overflow: hidden; overscroll-behavior: none; }
+
+#layer-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: none;
+}
+
+#layer-screen {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(280px, 320px);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--card);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+.layer-toolbar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px clamp(8px, 2vw, 22px);
+  border-bottom: 1px solid var(--line);
+}
+
+.layer-toolbar-title { display: flex; align-items: center; gap: 12px; }
+.layer-toolbar button, .layer-inspector button, .layer-inspector select { min-height: 44px; }
+.layer-toolbar .zoom-tools { display: flex; gap: 4px; padding: 0; align-items: center; }
+.layer-toolbar .zoom-tools button { min-width: 44px; }
+.layer-toolbar .zoom-tools #layer-zoom-reset { min-width: 64px; }
+
+.layer-map {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #eae5da radial-gradient(circle, #c8bfb0 1px, transparent 1.3px) 0 0 / 16px 16px;
+}
+
+#layer-motif {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+
+.layer-inspector {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  align-content: start;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+}
+
+.layer-sample, #layer-prompt { grid-row: 1; padding: 10px 12px; }
+.layer-sample { display: flex; align-items: center; gap: 10px; }
+.layer-sample .swatch { width: 32px; height: 32px; }
+#layer-sample-title[data-done=true]::after { content: ' · Hecha'; color: var(--accent); }
+.layer-inspector-scroll {
+  grid-row: 3;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px;
+  overflow-wrap: anywhere;
+}
+.layer-inspector-scroll h3 { margin: 0 0 6px; font-size: .9rem; }
+.layer-inspector-scroll ol { display: grid; gap: 6px; padding: 0; list-style: none; }
+.layer-inspector-scroll label { margin-top: 8px; }
+#layer-ink-matches li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--readout);
+  border-radius: 7px;
+}
+#layer-ink-matches li .swatch { margin-top: 2px; }
+#layer-ink-matches .helper { display: block; }
+#layer-ink-reference { margin-top: 6px; }
+#layer-session-log-box summary { min-height: 44px; padding: 10px 0; }
+#layer-session-log li { border-top: 1px solid var(--line); padding-block: 6px; }
+#layer-session-log li summary { color: var(--muted); font-size: .875rem; }
+#layer-session-log li p { font-size: .875rem; }
+#layer-session-log:not(:empty) + #layer-log-empty { display: none; }
+
+.layer-inspector-footer {
+  grid-row: 4;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 6px 12px;
+  min-height: 58px;
+  border-top: 1px solid var(--line);
+  background: var(--card);
+}
+.layer-inspector-footer > div { flex: 1 1 140px; min-width: 0; }
+#layer-error { flex-basis: 100%; color: var(--accent); }
+
+@media (orientation: portrait), (max-width: 650px) {
+  #layer-screen { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .layer-inspector {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .layer-inspector-scroll { max-height: 27vh; max-height: 27dvh; }
+}
+
+@media (max-width: 560px) {
+  .layer-toolbar { gap: 4px; }
+  .layer-toolbar h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .layer-toolbar .segmented button { padding-inline: 5px; }
+  .layer-toolbar .zoom-tools button { padding-inline: 5px; }
+  #close-layer-screen { padding-inline: 7px; }
+}
+
+@media (max-width: 350px) {
+  #close-layer-screen span { display: none; }
+  .layer-toolbar .zoom-tools #layer-zoom-reset { min-width: 48px; }
+}

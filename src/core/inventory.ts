@@ -1,6 +1,6 @@
 import ownedSource from './tintas-killer-ink.json'
 import providerSource from './catalogo-proveedor.json'
-import type { InkAssignment, SessionLogEntry } from './model'
+import type { InkAssignment, SessionLogEntry, ZoneLogEntry } from './model'
 
 export type InventoryOrigin = 'owned' | 'imported' | 'manual' | 'wishlist'
 export type InventoryRole = 'negro' | 'blanco' | 'color' | 'diluyente'
@@ -194,12 +194,12 @@ export function appendLog(
   log: SessionLogEntry[],
   fragmentId: string,
   tinta: string,
-  kind: SessionLogEntry['kind'],
+  kind: ZoneLogEntry['kind'],
   origin: InventoryOrigin | undefined,
   at = new Date().toISOString(),
 ): SessionLogEntry[] {
   const previous = log.at(-1)
-  if (previous && previous.fragmentId === fragmentId && previous.tinta === tinta) return log
+  if (previous && !previous.action && previous.fragmentId === fragmentId && previous.tinta === tinta) return log
   return [...log, { fragmentId, zona: fragmentId, tinta, kind, origin, at }]
 }
 

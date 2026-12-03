@@ -1,8 +1,8 @@
-import { deltaE2000, hexToRgb, rgbToLab } from './color-space'
+import { deltaE2000, hexToRgb, labToHex, rgbToLab } from './color-space'
 import {
   APPROX_DISCLAIMER, OWNED_ITEMS, WISHLIST, availableMixes, mixLabel, type InventoryItem,
 } from './inventory'
-import type { PaletteEntry } from './model'
+import type { Lab, LayerInk, PaletteEntry } from './model'
 
 export interface Recommendation {
   id: string
@@ -62,10 +62,19 @@ export function colorScore(targetHex: string, item: InventoryItem): number {
   return deltaE2000(a, b)
 }
 
-export function recommendOwnedColor(targetHex: string, items: readonly InventoryItem[] = OWNED_ITEMS): Recommendation[] {
-  const ranked = ownedColors(items)
-    .map((item) => ({ item, score: colorScore(targetHex, item) }))
+function rankInks(target: Lab, items: readonly InventoryItem[]) {
+  return items.flatMap((item) => {
+    if (item.origin === 'wishlist' || item.role === 'diluyente') return []
+    const hex = item.approxHex ?? (item.role === 'negro' ? '#000000' : item.role === 'blanco' ? '#FFFFFF' : undefined)
+    if (!hex) return []
+    const lab = rgbToLab(...hexToRgb(hex))
+    return [{ item, hex, lab, score: deltaE2000(target, lab) }]
+  })
     .sort((a, b) => a.score - b.score)
+}
+
+export function recommendOwnedColor(targetHex: string, items: readonly InventoryItem[] = OWNED_ITEMS): Recommendation[] {
+  const ranked = rankInks(rgbToLab(...hexToRgb(targetHex)), ownedColors(items))
   return ranked.slice(0, 3).map(({ item, score }) => ({
     id: item.id,
     label: item.name,
@@ -75,6 +84,58 @@ export function recommendOwnedColor(targetHex: string, items: readonly Inventory
     group: 'owned' as const,
     approxHex: item.approxHex,
   }))
+}
+
+export interface LayerInkMatch extends LayerInk {
+  hex: string
+  score: number
+  approximate?: true
+}
+
+const MIX_RATIOS = [[1, 1], [2, 1], [1, 2], [3, 1], [1, 3]]
+
+export function recommendLayerInks(entry: PaletteEntry, items: readonly InventoryItem[]) {
+  const target = entry.kind === 'color' ? entry.lab : { l: 100 - entry.value * 10, a: 0, b: 0 }
+  const ranked = rankInks(target, items)
+  const bottles: LayerInkMatch[] = ranked.slice(0, 3).map(({ item, hex, score }) => ({
+    label: item.name, hex, score, components: [{ id: item.id, parts: 1 }],
+  }))
+  let mix: LayerInkMatch | undefined
+  if (bottles[0] && bottles[0].score > COLOR_FIT_LIMIT) {
+    let bestScore = Infinity
+    // Keep an interactive search even with a large imported inventory. Include
+    // the closest black and white alongside the nearest bottles, if available.
+    const candidates = new Set(ranked.slice(0, 24))
+    for (const role of ['negro', 'blanco']) {
+      const neutral = ranked.find(({ item }) => item.role === role)
+      if (neutral) candidates.add(neutral)
+    }
+    const pairs = [...candidates]
+    for (let i = 0; i < pairs.length; i++) {
+      const first = pairs[i]
+      for (let j = i + 1; j < pairs.length; j++) {
+        const second = pairs[j]
+        if (first.item.id === second.item.id || first.hex === second.hex) continue
+        for (const [a, b] of MIX_RATIOS) {
+          const ratio = a / (a + b)
+          const lab = {
+            l: first.lab.l * ratio + second.lab.l * (1 - ratio),
+            a: first.lab.a * ratio + second.lab.a * (1 - ratio),
+            b: first.lab.b * ratio + second.lab.b * (1 - ratio),
+          }
+          const score = deltaE2000(target, lab)
+          if (score >= bestScore) continue
+          bestScore = score
+          mix = {
+            label: `${first.item.name} + ${second.item.name} (${a}:${b}, aproximado)`,
+            hex: labToHex(lab), score, approximate: true,
+            components: [{ id: first.item.id, parts: a }, { id: second.item.id, parts: b }],
+          }
+        }
+      }
+    }
+  }
+  return { bottles, mix }
 }
 
 export function bestOwnedColorFit(targetHex: string, items: readonly InventoryItem[] = OWNED_ITEMS): number {

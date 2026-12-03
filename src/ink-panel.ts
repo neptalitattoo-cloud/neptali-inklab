@@ -167,15 +167,33 @@ export function renderRecommendations(entry: PaletteEntry | undefined, inventory
   element('wishlist-list').replaceChildren(...wishes.map((rec) => renderWish(rec.label, rec.approxHex, rec.searchUrl, rec.detail)))
 }
 
-export function renderSessionLog(log: SessionLogEntry[]) {
-  element<HTMLDetailsElement>('session-log-box').open = log.length > 0
+export function renderSessionLog(log: SessionLogEntry[], target = element('session-log')) {
   const items = log.slice(-12).reverse().map((entry) => {
     const item = document.createElement('li')
     item.className = 'log-item'
-    item.textContent = `${entry.zona} · ${entry.tinta} · ${formatWhen(entry.at)}`
+    if (entry.action) {
+      const { layer, hex, zoneIds, ink, action } = entry
+      item.textContent = `Capa ${layer} · ${hex} · ${action === 'hecho' ? 'Hecha' : 'Marca deshecha'} · `
+      if (action === 'hecho') item.append(`${ink?.label ?? 'Sin tinta registrada'} · `)
+    } else {
+      item.textContent = `${entry.zona} · ${entry.tinta} · `
+    }
+    const time = document.createElement('time')
+    time.dateTime = entry.at
+    time.textContent = formatWhen(entry.at)
+    item.append(time)
+    if (entry.action) {
+      const zones = document.createElement('details')
+      const summary = document.createElement('summary')
+      summary.textContent = entry.zoneIds.length === 1 ? '1 zona' : `${entry.zoneIds.length} zonas`
+      const ids = document.createElement('p')
+      ids.textContent = entry.zoneIds.join(', ')
+      zones.append(summary, ids)
+      item.append(zones)
+    }
     return item
   })
-  element('session-log').replaceChildren(...items)
+  target.replaceChildren(...items)
 }
 
 export function recordAssignment(project: Project, fragmentId: string, assignment: InkAssignment | undefined): Project {

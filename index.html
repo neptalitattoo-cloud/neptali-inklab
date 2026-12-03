@@ -45,6 +45,7 @@
               <button id="show-original" type="button" aria-pressed="false">Dibujo original</button>
               <button id="show-map" type="button" aria-pressed="true">Mapa</button>
             </div>
+            <button id="open-layer-screen" type="button" class="primary" hidden>Pantalla completa · Cuentagotas</button>
           </div>
           <div class="stage">
             <canvas id="motif" aria-label="Dibujo. Toca una zona para seleccionarla." hidden></canvas>
@@ -211,6 +212,64 @@
       </div>
       <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
     </main>
+
+    <dialog id="layer-dialog" aria-labelledby="layer-screen-title">
+      <div id="layer-screen">
+        <header class="layer-toolbar">
+          <div class="layer-toolbar-title">
+            <button id="close-layer-screen" type="button" aria-label="Cerrar pantalla completa" autofocus><span aria-hidden="true">←</span> Salir</button>
+            <h2 id="layer-screen-title">Cuentagotas</h2>
+          </div>
+          <div class="segmented" role="group" aria-label="Vista del mapa">
+            <button id="layer-view-color" type="button" aria-pressed="false">Color</button>
+            <button id="layer-view-gray" type="button" aria-pressed="false">Grises</button>
+          </div>
+          <div class="zoom-tools" role="group" aria-label="Zoom del mapa">
+            <button id="layer-zoom-out" type="button" aria-label="Reducir zoom">−</button>
+            <button id="layer-zoom-reset" type="button" aria-label="Restablecer zoom">100 %</button>
+            <button id="layer-zoom-in" type="button" aria-label="Aumentar zoom">+</button>
+          </div>
+        </header>
+        <div class="layer-map">
+          <canvas id="layer-motif" aria-label="Mapa del cuentagotas. Toca una zona para resaltar todas las de su capa."></canvas>
+        </div>
+        <aside class="layer-inspector" aria-label="Capa y tintas">
+          <div class="layer-sample" role="status" hidden>
+            <span id="layer-swatch" class="swatch" aria-hidden="true"></span>
+            <div>
+              <strong id="layer-sample-title"></strong>
+              <p id="layer-sample-detail" class="helper"></p>
+            </div>
+          </div>
+          <p id="layer-prompt">Toca una zona del mapa para elegir su capa.</p>
+          <div class="layer-inspector-scroll">
+            <div id="layer-ink-options" hidden>
+              <h3>Tintas que tienes a mano</h3>
+              <p id="layer-no-inks" class="helper" hidden>No hay tintas con referencia de color disponibles en Mis tintas.</p>
+              <ol id="layer-ink-matches"></ol>
+              <p id="layer-ink-reference" class="helper" hidden>Referencias digitales aproximadas. Un ΔE00 menor indica más parecido.</p>
+              <label id="layer-ink-used-field" class="standalone" hidden>Tinta o mezcla usada
+                <select id="layer-ink-used"></select>
+              </label>
+            </div>
+            <details id="layer-session-log-box">
+              <summary>Registro de esta sesión <span class="helper">(hora de Viena)</span></summary>
+              <ol id="layer-session-log"></ol>
+              <p id="layer-log-empty" class="helper">Todavía no hay entradas.</p>
+            </details>
+          </div>
+          <div class="layer-inspector-footer">
+            <div role="status">
+              <strong id="layer-progress"></strong>
+              <p id="layer-next" class="helper"></p>
+            </div>
+            <button id="layer-done" type="button" class="primary" hidden><span aria-hidden="true">✓</span> Hecho</button>
+            <button id="layer-undo" type="button" hidden>Deshacer</button>
+            <p id="layer-error" class="helper" role="alert" hidden></p>
+          </div>
+        </aside>
+      </div>
+    </dialog>
 
     <dialog id="cap-dialog" aria-labelledby="cap-title">
       <form id="cap-form">
