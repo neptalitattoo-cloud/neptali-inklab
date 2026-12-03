@@ -4,7 +4,9 @@ import { DEFAULT_CAMERA, PROJECT_VERSION } from './core/model'
 import type { Camera, Project, Settings } from './core/model'
 import type { InventoryItem } from './core/inventory'
 
-type StoredProject = Omit<Project, 'settings' | 'camera'> & {
+type StoredImage = { name: string; type: string; bytes: ArrayBuffer }
+type StoredProject = Omit<Project, 'settings' | 'camera' | 'original'> & {
+  original: Project['original'] | StoredImage
   camera?: Camera
   settings: Omit<Settings, 'minAreaMm2'> & Partial<Pick<Settings, 'minAreaMm2'>>
 }
@@ -19,6 +21,7 @@ export class ProjectStore {
   private database?: ReturnType<typeof openDB<InkLabDB>>
   private lastWrite: Promise<unknown> = Promise.resolve()
   private lastProjectWrite = this.lastWrite
+  private readonly imageBytes = new WeakMap<Blob, ArrayBuffer>()
 
   constructor(private readonly name = 'neptali-inklab') {}
 
@@ -45,8 +48,14 @@ export class ProjectStore {
     ])
     if (!project) return
     if (project.version !== PROJECT_VERSION) throw new Error('El formato del proyecto guardado es incompatible.')
+    const stored = project.original
+    const bytes = 'bytes' in stored ? stored.bytes : await stored.blob.arrayBuffer()
+    const type = 'bytes' in stored ? stored.type : stored.blob.type
+    const blob = new Blob([bytes], { type })
+    this.imageBytes.set(blob, bytes)
     return {
       ...project,
+      original: { name: stored.name, blob },
       camera: camera ?? project.camera ?? DEFAULT_CAMERA,
       settings: { ...project.settings, minAreaMm2: project.settings.minAreaMm2 ?? 0 },
       log: project.log ?? [],
@@ -55,12 +64,20 @@ export class ProjectStore {
 
   save(project: Project | null): Promise<unknown> {
     this.lastProjectWrite = this.enqueueWrite(async (db) => {
+      // Bytes are independent of WebKit's temporary file backing for a restored Blob.
+      let original: StoredImage | undefined
+      if (project) {
+        const { blob, name } = project.original
+        const bytes = this.imageBytes.get(blob) ?? await blob.arrayBuffer()
+        this.imageBytes.set(blob, bytes)
+        original = { name, type: blob.type, bytes }
+      }
       const tx = db.transaction(['projects', 'camera'], 'readwrite')
       const projects = tx.objectStore('projects')
       const cameras = tx.objectStore('camera')
-      if (project) {
+      if (project && original) {
         const { camera, ...snapshot } = project
-        await Promise.all([projects.put(snapshot, 'active'), cameras.put(camera, 'active'), tx.done])
+        await Promise.all([projects.put({ ...snapshot, original }, 'active'), cameras.put(camera, 'active'), tx.done])
       } else {
         await Promise.all([projects.delete('active'), cameras.delete('active'), tx.done])
       }

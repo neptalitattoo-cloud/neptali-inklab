@@ -61,3 +61,38 @@ export function neutralHex(l: number): string {
 
 export const labDistanceSquared = (a: Lab, b: Lab): number =>
   (a.l - b.l) ** 2 + (a.a - b.a) ** 2 + (a.b - b.b) ** 2
+
+// CIEDE2000 with unit parametric factors. Sharma, Wu and Dalal (2005).
+export function deltaE2000(first: Lab, second: Lab): number {
+  const radians = Math.PI / 180
+  const chromaRatio = (c: number) => c ** 7 / (c ** 7 + 25 ** 7)
+  const meanChroma = (Math.hypot(first.a, first.b) + Math.hypot(second.a, second.b)) / 2
+  const correction = (1 - Math.sqrt(chromaRatio(meanChroma))) / 2
+  const polar = ({ a, b }: Lab) => {
+    const adjustedA = a * (1 + correction)
+    const hue = Math.atan2(b, adjustedA) / radians
+    return { c: Math.hypot(adjustedA, b), h: hue < 0 ? hue + 360 : hue }
+  }
+  const { c: c1, h: h1 } = polar(first)
+  const { c: c2, h: h2 } = polar(second)
+  const neutral = c1 * c2 === 0
+  const hueDifference = h2 - h1
+  const deltaHue = neutral ? 0 : hueDifference > 180 ? hueDifference - 360
+    : hueDifference < -180 ? hueDifference + 360 : hueDifference
+  const meanHue = neutral ? h1 + h2 : Math.abs(hueDifference) <= 180 ? (h1 + h2) / 2
+    : ((h1 + h2) / 2 + 180) % 360
+  const cos = (degrees: number) => Math.cos(degrees * radians)
+  const hueWeight = 1 - 0.17 * cos(meanHue - 30) + 0.24 * cos(2 * meanHue)
+    + 0.32 * cos(3 * meanHue + 6) - 0.20 * cos(4 * meanHue - 63)
+  const lightnessOffset = ((first.l + second.l) / 2 - 50) ** 2
+  const lightnessWeight = 1 + 0.015 * lightnessOffset / Math.sqrt(20 + lightnessOffset)
+  const adjustedChroma = (c1 + c2) / 2
+  const chromaWeight = 1 + 0.045 * adjustedChroma
+  const hueScale = 1 + 0.015 * adjustedChroma * hueWeight
+  const rotation = 30 * Math.exp(-(((meanHue - 275) / 25) ** 2))
+  const interaction = -2 * Math.sqrt(chromaRatio(adjustedChroma)) * Math.sin(2 * rotation * radians)
+  const lightnessTerm = (second.l - first.l) / lightnessWeight
+  const chromaTerm = (c2 - c1) / chromaWeight
+  const hueTerm = 2 * Math.sqrt(c1 * c2) * Math.sin(deltaHue * radians / 2) / hueScale
+  return Math.sqrt(lightnessTerm ** 2 + chromaTerm ** 2 + hueTerm ** 2 + interaction * chromaTerm * hueTerm)
+}

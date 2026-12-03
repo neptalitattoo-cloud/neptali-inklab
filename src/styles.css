@@ -109,6 +109,7 @@ h1 { font: 500 clamp(24px, 2.4vw, 32px)/1.1 Georgia, serif; }
 
 .stage {
   position: relative;
+  height: clamp(340px, calc(100vh - 314px), 790px);
   height: clamp(340px, calc(100dvh - 314px), 790px);
   display: grid;
   place-items: center;
@@ -142,7 +143,10 @@ h1 { font: 500 clamp(24px, 2.4vw, 32px)/1.1 Georgia, serif; }
 .segmented { display: flex; background: var(--readout); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
 .segmented button { background: transparent; border-color: transparent; min-width: 48px; padding-inline: 10px; }
 .segmented button[aria-pressed=true] { border-color: var(--line); background: #fff; box-shadow: 0 1px 3px #30240f12; }
+.mode-setting { display: grid; gap: 8px; }
 .mode-buttons button { flex: 1; }
+#mode-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--accent); }
+#mode-warning button { background: var(--accent-soft); }
 .palette-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; padding: 9px 14px; min-height: 49px; border-top: 1px solid var(--line); }
 /* Like a chip legend: one swipeable row, so 10+ colors never push the steps off screen. */
 #palette {
@@ -234,7 +238,10 @@ dialog h2 { font: 500 26px/1.1 Georgia, serif; }
 
 @media (orientation: portrait), (max-width: 760px) {
   .workbench { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .stage { height: clamp(260px, calc(100dvh - 740px), 650px); }
+  .stage {
+    height: clamp(280px, calc(100vh - 740px), 650px);
+    height: clamp(280px, calc(100dvh - 740px), 650px);
+  }
   .stage:has(#motif[hidden]) { height: clamp(240px, calc(100dvh - 735px), 530px); }
   .stepper ol { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .stepper button { grid-template-columns: 27px minmax(0, 1fr); grid-template-areas: "number tick" "name name"; align-content: center; gap: 4px; min-height: 87px; }
@@ -245,8 +252,8 @@ dialog h2 { font: 500 26px/1.1 Georgia, serif; }
 
 @media (min-width: 611px) and (orientation: portrait) {
   #settings { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
-  #continue-to-motif { grid-column: 1 / -1; }
-  .workbench:has(.advanced[open]) .stage { height: clamp(260px, calc(100dvh - 790px), 650px); }
+  #settings .mode-setting, #continue-to-motif { grid-column: 1 / -1; }
+  .workbench:has(.advanced[open]) .stage { height: clamp(280px, calc(100dvh - 790px), 650px); }
   .advanced-body {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -265,8 +272,9 @@ dialog h2 { font: 500 26px/1.1 Georgia, serif; }
   .top-actions { flex-wrap: wrap-reverse; gap: 8px; }
   .completion { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; }
   .workspace-head { padding: 9px; }
-  .stepper ol { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .stepper button { min-height: 72px; }
+  .stepper button { position: relative; display: flex; justify-content: center; min-height: 48px; }
+  .step-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .step-check { position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; font-size: 11px; }
 }
 
 .palette-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 10px; font-weight: 600; white-space: nowrap; }
@@ -287,7 +295,10 @@ main {
   .topbar-inner { padding-top: 8px; padding-bottom: 8px; }
   .brand-mark { width: 38px; height: 38px; font-size: 19px; }
   .brand strong { font-size: 20px; }
-  .stage { height: clamp(280px, min(100vw - 20px, calc(100dvh - 330px)), 520px); }
+  .stage {
+    height: clamp(280px, min(100vw - 20px, calc(100vh - 330px)), 520px);
+    height: clamp(280px, min(100vw - 20px, calc(100dvh - 330px)), 520px);
+  }
   .stage:has(#motif[hidden]) { height: clamp(220px, calc(100dvh - 560px), 360px); }
   .workbench:has(.advanced[open]) .stage { height: clamp(280px, min(100vw - 20px, calc(100dvh - 330px)), 520px); }
   .palette-bar { padding: 8px 9px; }
@@ -299,12 +310,17 @@ main {
 /* Phones in landscape (e.g. 844×390, 915×412): canvas fills the height, steps beside it. */
 @media (orientation: landscape) and (max-height: 520px) {
   .workbench { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); gap: 10px; }
-  .stage, .stage:has(#motif[hidden]), .workbench:has(.advanced[open]) .stage { height: max(240px, calc(100dvh - 24px)); }
+  .stage {
+    height: max(280px, calc(100vh - 24px));
+    height: max(280px, calc(100dvh - 24px));
+  }
+  .stage:has(#motif[hidden]), .workbench:has(.advanced[open]) .stage { height: max(280px, calc(100dvh - 24px)); }
   .workspace-head { min-height: 0; padding: 7px 10px; }
   .completion { padding: 8px 10px; }
   .stepper { position: static; }
   .stepper ol { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .stepper button { grid-template-columns: 1fr; grid-template-areas: "number" "name"; justify-items: center; text-align: center; min-height: 64px; padding: 4px 2px; font-size: 13px; }
-  .stepper button { position: relative; }
-  .step-check { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; font-size: 11px; }
+  .stepper button { position: relative; padding-top: 8px; }
+  .step-name { overflow-wrap: anywhere; }
+  .step-check { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; font-size: 11px; }
 }

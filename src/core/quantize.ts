@@ -1,5 +1,5 @@
-import { hexToRgb, labDistanceSquared, labToHex, lightness, neutralHex, rgbToLab } from './color-space'
-import { visitNeighbors } from './grid'
+import { deltaE2000, hexToRgb, labDistanceSquared, labToHex, lightness, neutralHex, rgbToLab } from './color-space'
+import { borderMask, visitNeighbors } from './grid'
 import type { Lab, PaletteEntry } from './model'
 
 export interface Raster {
@@ -13,6 +13,8 @@ export interface Quantized {
   indices: Int8Array
   palette: PaletteEntry[]
 }
+
+export const VISIBLE_ALPHA = 128
 
 export function grayAnchors(limit: number): number[] {
   return Array.from({ length: limit }, (_, i) => (10 * i) / (limit - 1))
@@ -33,7 +35,7 @@ export function quantizeGray({ data, width, height }: Raster, limit: number, smo
   if (!smoothing) {
     for (let i = 0; i < size; i++) {
       const offset = i * 4
-      if (data[offset + 3]) indices[i] = grayIndex(lightness(data[offset], data[offset + 1], data[offset + 2]), limit)
+      if (data[offset + 3] >= VISIBLE_ALPHA) indices[i] = grayIndex(lightness(data[offset], data[offset + 1], data[offset + 2]), limit)
     }
     return { indices, palette }
   }
@@ -41,7 +43,7 @@ export function quantizeGray({ data, width, height }: Raster, limit: number, smo
   const levels = new Float64Array(size).fill(-1)
   for (let i = 0; i < size; i++) {
     const offset = i * 4
-    if (data[offset + 3]) levels[i] = lightness(data[offset], data[offset + 1], data[offset + 2])
+    if (data[offset + 3] >= VISIBLE_ALPHA) levels[i] = lightness(data[offset], data[offset + 1], data[offset + 2])
   }
 
   // A cross median with a 12 L* range gate preserves hard edges and the alpha boundary.
@@ -71,29 +73,11 @@ export function isPaper(r: number, g: number, b: number): boolean {
   return lab.l >= PAPER_LIGHTNESS && Math.hypot(lab.a, lab.b) < PAPER_CHROMA
 }
 
-function paperMask({ data, width, height }: Raster): Uint8Array {
-  const size = width * height
-  const mask = new Uint8Array(size)
-  const queue = new Uint32Array(size)
-  let tail = 0
-  function enqueue(i: number) {
-    if (mask[i]) return
+export function paperMask({ data, width, height }: Raster): Uint8Array {
+  return borderMask(width, height, (i) => {
     const j = i * 4
-    if (data[j + 3] && !isPaper(data[j], data[j + 1], data[j + 2])) return
-    mask[i] = 1
-    queue[tail++] = i
-  }
-  // Flood near-white, neutral paper (and transparent pixels) connected to the outside.
-  for (let x = 0; x < width; x++) {
-    enqueue(x)
-    enqueue((height - 1) * width + x)
-  }
-  for (let y = 1; y < height - 1; y++) {
-    enqueue(y * width)
-    enqueue(y * width + width - 1)
-  }
-  for (let head = 0; head < tail; head++) visitNeighbors(queue[head], width, size, enqueue)
-  return mask
+    return data[j + 3] < VISIBLE_ALPHA || isPaper(data[j], data[j + 1], data[j + 2])
+  })
 }
 
 const CHANNELS = ['l', 'a', 'b'] as const
@@ -152,18 +136,45 @@ function medianCut(points: ColorPoint[], limit: number): Lab[] {
 const colorEntry = (hex: string): Extract<PaletteEntry, { kind: 'color' }> =>
   ({ kind: 'color', hex, lab: rgbToLab(...hexToRgb(hex)) })
 
-export function quantizeColor(raster: Raster, limit: number, ignoreWhite: boolean): Quantized {
+function mergeColors(entries: ReturnType<typeof colorEntry>[], counts: Uint32Array) {
+  const representatives: number[] = []
+  const remap = entries.map(() => -1)
+  // Keep the color that covered the most pixels. The original index breaks ties.
+  const byWeight = entries.map((_, i) => i).filter((i) => counts[i])
+    .sort((a, b) => counts[b] - counts[a] || a - b)
+  for (const index of byWeight) {
+    let closest = index
+    let bestDistance = 3
+    for (const other of representatives) {
+      const distance = deltaE2000(entries[index].lab, entries[other].lab)
+      if (distance < bestDistance) {
+        closest = other
+        bestDistance = distance
+      }
+    }
+    if (closest === index) representatives.push(index)
+    remap[index] = closest
+  }
+  representatives.sort((a, b) => a - b)
+  const ranks = new Map(representatives.map((index, rank) => [index, rank]))
+  return { palette: representatives.map((index) => entries[index]), remap: remap.map((index) => ranks.get(index) ?? -1) }
+}
+
+export function quantizeColor(raster: Raster, limit: number, ignoreWhite: boolean, include?: Uint8Array): Quantized {
   const { data, width, height } = raster
   const size = width * height
   const paper = ignoreWhite ? paperMask(raster) : undefined
   const indices = new Int8Array(size).fill(-1)
-  const exact = new Set<number>()
+  const exact = new Map<number, number>()
   const bins = new Uint32Array(BUCKETS * 4)
   for (let i = 0; i < size; i++) {
     const offset = i * 4
-    if (!data[offset + 3] || paper?.[i]) continue
+    if (data[offset + 3] < VISIBLE_ALPHA || paper?.[i] || (include && !include[i])) continue
     const r = data[offset], g = data[offset + 1], b = data[offset + 2]
-    if (exact.size <= limit) exact.add((r << 16) | (g << 8) | b)
+    if (exact.size <= limit) {
+      const rgb = (r << 16) | (g << 8) | b
+      exact.set(rgb, (exact.get(rgb) ?? 0) + 1)
+    }
     const j = bucket(r, g, b) * 4
     bins[j]++
     bins[j + 1] += r
@@ -171,14 +182,17 @@ export function quantizeColor(raster: Raster, limit: number, ignoreWhite: boolea
     bins[j + 3] += b
   }
 
-  // A drawing already within the cap keeps its exact colors, including adjacent RGB values.
+  // A drawing already within the cap starts with exact colors.
   if (exact.size <= limit) {
-    const colors = [...exact].sort((a, b) => a - b)
-    const indexByRgb = new Map(colors.map((rgb, i) => [rgb, i]))
-    const palette = colors.map((rgb) => colorEntry('#' + rgb.toString(16).padStart(6, '0').toUpperCase()))
+    const colors = [...exact.keys()].sort((a, b) => a - b)
+    const entries = colors.map((rgb) => colorEntry('#' + rgb.toString(16).padStart(6, '0').toUpperCase()))
+    const { palette, remap } = mergeColors(entries, Uint32Array.from(colors, (rgb) => exact.get(rgb)!))
+    const indexByRgb = new Map(colors.map((rgb, i) => [rgb, remap[i]]))
     for (let i = 0; i < size; i++) {
       const j = i * 4
-      if (data[j + 3] && !paper?.[i]) indices[i] = indexByRgb.get((data[j] << 16) | (data[j + 1] << 8) | data[j + 2])!
+      if (data[j + 3] >= VISIBLE_ALPHA && !paper?.[i] && (!include || include[i])) {
+        indices[i] = indexByRgb.get((data[j] << 16) | (data[j + 1] << 8) | data[j + 2])!
+      }
     }
     return { indices, palette }
   }
@@ -197,8 +211,8 @@ export function quantizeColor(raster: Raster, limit: number, ignoreWhite: boolea
   // medianCut sorts its boxes in place; give it a copy so points[i] still matches occupied[i].
   const entries = [...new Set(medianCut(points.slice(), limit).map(labToHex))].sort().map(colorEntry)
   const byBucket = new Int8Array(BUCKETS)
-  const used = new Uint8Array(entries.length)
-  for (const [i, { lab }] of points.entries()) {
+  const counts = new Uint32Array(entries.length)
+  for (const [i, { lab, count }] of points.entries()) {
     let nearest = 0, bestDistance = Infinity
     for (const [index, entry] of entries.entries()) {
       const distance = labDistanceSquared(lab, entry.lab)
@@ -208,13 +222,14 @@ export function quantizeColor(raster: Raster, limit: number, ignoreWhite: boolea
       }
     }
     byBucket[occupied[i]] = nearest
-    used[nearest] = 1
+    counts[nearest] += count
   }
-  const palette = entries.filter((_, i) => used[i])
-  const remap = entries.map((entry) => palette.indexOf(entry))
+  const { palette, remap } = mergeColors(entries, counts)
   for (let i = 0; i < size; i++) {
     const j = i * 4
-    if (data[j + 3] && !paper?.[i]) indices[i] = remap[byBucket[bucket(data[j], data[j + 1], data[j + 2])]]
+    if (data[j + 3] >= VISIBLE_ALPHA && !paper?.[i] && (!include || include[i])) {
+      indices[i] = remap[byBucket[bucket(data[j], data[j + 1], data[j + 2])]]
+    }
   }
   return { indices, palette }
 }

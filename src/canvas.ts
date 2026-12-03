@@ -54,8 +54,9 @@ export class MotifCanvas {
   }
 
   private resize() {
-    this.cssWidth = this.canvas.clientWidth
-    this.cssHeight = this.canvas.clientHeight
+    const { width: cssWidth, height: cssHeight } = this.canvas.getBoundingClientRect()
+    this.cssWidth = cssWidth
+    this.cssHeight = cssHeight
     this.dpr = Math.min(window.devicePixelRatio || 1, 2)
     const width = Math.round(this.cssWidth * this.dpr)
     const height = Math.round(this.cssHeight * this.dpr)

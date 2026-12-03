@@ -77,13 +77,24 @@
           </div>
 
           <section id="step-panel-1" class="step-panel" aria-label="Cargar dibujo">
-            <p class="instruction">Elige una foto o dibujo (PNG o JPEG)</p>
+            <p class="instruction">Elige una foto o dibujo (PNG, JPEG o WebP)</p>
+            <div class="mode-setting" id="mode-setting">
+              <div class="segmented mode-buttons" role="group" aria-label="Grises o color">
+                <button id="mode-auto" type="button" aria-pressed="true">Automático</button>
+                <button id="mode-gray" type="button" aria-pressed="false">Grises</button>
+                <button id="mode-color" type="button" aria-pressed="false">Color</button>
+              </div>
+              <p id="mode-detected" class="helper" role="status"></p>
+              <div id="mode-warning" hidden>
+                <span id="mode-warning-text" role="status"></span>
+                <button id="use-detected-mode" type="button"></button>
+              </div>
+            </div>
             <div class="button-row">
               <button id="import-button" class="primary" type="button" disabled>Elegir imagen</button>
               <button id="example-button" type="button" disabled>Cargar ejemplo</button>
               <button id="example-color-button" type="button" disabled>Ejemplo a color</button>
             </div>
-            <p class="helper">En modo Automático, la app detecta si tu imagen es a color o en grises. «Cargar ejemplo» abre la payasa; «Ejemplo a color», el osito.</p>
             <label for="width-cm">Ancho del tatuaje (cm)</label>
             <div class="width-setting">
               <input id="width-cm" type="number" value="7" min="0.01" step="any" inputmode="decimal" aria-describedby="width-help" required>
@@ -93,16 +104,10 @@
 
           <section id="step-panel-2" class="step-panel" aria-label="Elegir grises o color" hidden>
             <fieldset id="settings" disabled>
-              <div class="segmented mode-buttons" role="group" aria-label="Grises o color">
-                <button id="mode-auto" type="button" aria-pressed="true">Automático</button>
-                <button id="mode-gray" type="button" aria-pressed="false">Grises</button>
-                <button id="mode-color" type="button" aria-pressed="false">Color</button>
-              </div>
-              <p id="mode-detected" class="helper" role="status"></p>
               <div class="tone-setting">
                 <label id="gray-setting">Cuántos tonos <select id="gray-limit"></select></label>
                 <label id="color-setting" hidden>Cuántos colores <select id="color-limit"></select></label>
-                <p class="helper">Menos tonos = zonas más grandes y simples</p>
+                <p id="limit-help" class="helper"></p>
               </div>
               <button id="continue-to-motif" class="primary" type="button">Elegir una zona <span aria-hidden="true">→</span></button>
             </fieldset>
@@ -176,7 +181,7 @@
           </details>
         </aside>
       </div>
-      <input id="image-input" type="file" accept="image/png,image/jpeg" hidden>
+      <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
     </main>
 
     <dialog id="cap-dialog" aria-labelledby="cap-title">

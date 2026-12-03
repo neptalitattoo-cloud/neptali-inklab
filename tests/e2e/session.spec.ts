@@ -5,13 +5,15 @@ import type { Page, TestInfo } from '@playwright/test'
 import { PNG } from 'pngjs'
 
 const test = base.extend({
-  context: async ({ context, browserName, playwright, headless, launchOptions }, use) => {
+  context: async ({ context, browserName, playwright, headless, launchOptions, viewport, isMobile, hasTouch, deviceScaleFactor, baseURL }, use) => {
     if (browserName !== 'webkit') {
       await use(context)
       return
     }
     // WebKit's ephemeral context cannot store Blobs in IndexedDB on Linux.
-    const persistent = await playwright.webkit.launchPersistentContext('', { ...launchOptions, headless })
+    const persistent = await playwright.webkit.launchPersistentContext('', {
+      ...launchOptions, headless, viewport, isMobile, hasTouch, deviceScaleFactor, baseURL,
+    })
     try {
       await use(persistent)
     } finally {
@@ -69,23 +71,14 @@ async function trackDiscardedCanvases(page: Page) {
 
 async function tapMotif(page: Page, x: number, y: number, width = 640, height = 640) {
   const canvas = page.locator('#motif')
-  await canvas.scrollIntoViewIfNeeded()
-  // Wait until scrolling/layout has settled (phones scroll to the zone panel after a selection).
-  let bounds = await canvas.boundingBox()
-  for (let tries = 0; tries < 20; tries++) {
-    await page.waitForTimeout(50)
-    const next = await canvas.boundingBox()
-    const settled = !!bounds && !!next && Math.abs(next.y - bounds.y) < 0.5 && Math.abs(next.x - bounds.x) < 0.5
-    bounds = next
-    if (settled) break
-  }
-  if (!bounds) throw new Error('No se encontró el lienzo.')
-  const padding = bounds.width < 500 ? 22 : 36
-  const scale = Math.min((bounds.width - 2 * padding) / width, (bounds.height - 2 * padding) / height)
-  await page.touchscreen.tap(
-    bounds.x + bounds.width / 2 + (x - width / 2) * scale,
-    bounds.y + bounds.height / 2 + (y - height / 2) * scale,
-  )
+  await expect(canvas).toBeVisible()
+  const { width: cssWidth, height: cssHeight } = await canvas.evaluate((element) => {
+    const { width, height } = element.getBoundingClientRect()
+    return { width, height }
+  })
+  const padding = cssWidth < 500 ? 22 : 36
+  const scale = Math.min((cssWidth - 2 * padding) / width, (cssHeight - 2 * padding) / height)
+  await canvas.tap({ position: { x: cssWidth / 2 + (x - width / 2) * scale, y: cssHeight / 2 + (y - height / 2) * scale } })
 }
 
 async function screenshot(page: Page, info: TestInfo, frame: string) {
@@ -217,9 +210,10 @@ test('PNG y sombras independientes con el mismo cap, recarga y proyecto nuevo', 
 test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ page }, info) => {
   await open(page)
   const checklist = page.getByRole('navigation', { name: 'Guía de cinco pasos' })
-  await expect(checklist.locator('button')).toHaveText([
-    '1 Cargar dibujo', '2 Elegir grises o color', '3 Tocar una zona', '4 Asignar cap/tinta', '5 Marcar terminado',
-  ], { useInnerText: true })
+  await expect(checklist.getByRole('button')).toHaveCount(5)
+  for (const [i, name] of ['Cargar dibujo', 'Elegir grises o color', 'Tocar una zona', 'Asignar cap/tinta', 'Marcar terminado'].entries()) {
+    await expect(step(page, i + 1)).toHaveAccessibleName(new RegExp(`^${i + 1} ${name}$`))
+  }
   await expect(step(page, 1)).toHaveAttribute('aria-current', 'step')
   await expect(advanced(page)).toHaveJSProperty('open', false)
   await expect(cleanup(page)).toBeHidden()
@@ -266,8 +260,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await tapMotif(page, 498, 577, 864, 1152)
   await expect(id(page)).toHaveText(/^F-\d+$/)
   const cheek = (await id(page).textContent())!
-  // On a ~370 px phone canvas one tap covers several source pixels, so any tone is accepted there.
-  await expect(page.locator('#fragment-tone')).toHaveText(phone(info) ? /^gris \d+(,5)? de 10$/ : /^gris (0|2,5) de 10$/)
+  await expect(page.locator('#fragment-tone')).toHaveText(/^gris (0|2,5) de 10$/)
   await expect(step(page, 4)).toHaveAttribute('aria-current', 'step')
   await expect(step(page, 3).locator('.step-check')).toBeVisible()
   await reachable(page.getByRole('button', { name: 'Nuevo cap' }), info)
@@ -299,17 +292,11 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
 
   await tapMotif(page, 616, 358, 864, 1152)
   await expect(id(page)).not.toHaveText(cheek)
-  await expect(page.locator('#fragment-tone')).toHaveText(phone(info) ? /^gris \d+(,5)? de 10$/ : /^gris (7,5|10) de 10$/)
+  await expect(page.locator('#fragment-tone')).toHaveText(/^gris (7,5|10) de 10$/)
   await expect(status(page)).toHaveText('Pendiente')
   await expect(cap(page)).toHaveValue('')
   await expect(completion(page)).toHaveText(`Terminadas 1 de ${cleanedCount} zonas`)
-  // On a ~370 px phone canvas, sub-pixel touch rounding can land on a neighbouring zone (1 css px ≈ 3.5 image px):
-  // probe a few nearby points until the cheek zone is selected again.
-  const probes = phone(info) ? [[0, 0], [-4, 0], [4, 0], [0, -4], [0, 4], [-8, -8], [8, 8]] : [[0, 0]]
-  for (const [dx, dy] of probes) {
-    await tapMotif(page, 498 + dx, 577 + dy, 864, 1152)
-    if ((await id(page).textContent()) === cheek) break
-  }
+  await tapMotif(page, 498, 577, 864, 1152)
   await expect(id(page)).toHaveText(cheek)
   await saved(page)
 
@@ -413,15 +400,12 @@ test('el ejemplo en color carga el osito y separa tintas propias de las recomend
 // The reported bug: a color image uploaded with the default settings came out as a gray map.
 test('subir una imagen a color en Automático da un mapa a color (orden, % y zona por chip)', async ({ page }, info) => {
   await open(page)
-  await step(page, 2).tap()
   await expect(page.getByRole('button', { name: 'Automático' })).toHaveAttribute('aria-pressed', 'true')
-  await step(page, 1).tap()
   await page.locator('#image-input').setInputFiles(path.resolve('src/assets/osito_color.jpg'))
   await expect(page.locator('#file-detail')).toHaveText('osito_color.jpg · 512 × 512 px')
   await expect(page.locator('#palette-count')).toHaveText('10 colores en uso · orden de aplicación, de oscuro a claro')
-  await expect(page.locator('#mode-detected')).toHaveText(/^Modo: Color \(detectado automáticamente\) · \d+ % de la imagen con color · fondo de papel ignorado$/)
+  await expect(page.locator('#mode-detected')).toHaveText(/^Modo: Color \(detectado automáticamente\) · \d+ % del dibujo con color · fondo de papel ignorado$/)
   await expect(page.getByRole('button', { name: 'Automático' })).toHaveAttribute('aria-pressed', 'true')
-  // Like Tinta Exacta's radio group: Automático stays selected and the detected mode is announced.
   await expect(page.getByRole('button', { name: 'Color', exact: true })).toHaveAttribute('aria-pressed', 'false')
   await expect(page.getByRole('button', { name: 'Grises', exact: true })).toHaveAttribute('aria-pressed', 'false')
   await expect(page.getByLabel('Cuántos colores')).toHaveValue('10')
@@ -443,7 +427,7 @@ test('subir una imagen a color en Automático da un mapa a color (orden, % y zon
   await saved(page)
   await screenshot(page, info, '08-subida-color-automatica')
 
-  // A gray design in Automático stays gray; choosing Grises by hand turns detection off.
+  // A manual choice overrides the detected mode until the user applies the suggestion.
   page.on('dialog', (dialog) => void dialog.accept())
   await page.getByRole('button', { name: 'Nuevo proyecto' }).tap()
   await page.locator('#image-input').setInputFiles(path.resolve('src/assets/payasa_chicana.jpg'))
@@ -452,8 +436,10 @@ test('subir una imagen a color en Automático da un mapa a color (orden, % y zon
   await page.getByRole('button', { name: 'Color', exact: true }).tap()
   await expect(page.getByRole('button', { name: 'Automático' })).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('#palette-count')).toContainText('colores en uso')
-  await page.getByRole('button', { name: 'Automático' }).tap()
+  await expect(page.locator('#mode-warning')).toContainText('Parece en grises')
+  await page.getByRole('button', { name: 'Usar Grises' }).tap()
   await expect(page.locator('#palette-count')).toHaveText('5 tonos en uso')
+  await expect(page.getByRole('button', { name: 'Grises', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('se adapta a la pantalla: sin desplazamiento horizontal y botones táctiles grandes', async ({ page }, info) => {
@@ -467,7 +453,7 @@ test('se adapta a la pantalla: sin desplazamiento horizontal y botones táctiles
       expect(box!.height, name).toBeGreaterThanOrEqual(44)
     }
   }
-  await big(['Elegir imagen', 'Cargar ejemplo', 'Ejemplo a color'])
+  await big(['Automático', 'Grises', 'Color', 'Elegir imagen', 'Cargar ejemplo', 'Ejemplo a color'])
   await page.getByRole('button', { name: 'Ejemplo a color' }).tap()
   await expect(page.locator('#palette-count')).toContainText('colores en uso')
   expect(await fits()).toBe(true)
@@ -475,7 +461,10 @@ test('se adapta a la pantalla: sin desplazamiento horizontal y botones táctiles
   const canvas = await page.locator('#motif').boundingBox()
   const viewport = page.viewportSize()!
   expect(canvas!.width).toBeLessThanOrEqual(viewport.width)
-  expect(canvas!.height).toBeGreaterThan(Math.min(240, viewport.height * 0.55))
+  expect(canvas!.height).toBeGreaterThanOrEqual(280)
+  expect(viewport).toEqual(info.project.use.viewport)
+  expect(await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))
+    .toEqual([viewport.width, viewport.height, info.project.use.deviceScaleFactor])
   await screenshot(page, info, '09-pantalla')
 })
 
@@ -598,6 +587,7 @@ test('recupera un mapa antiguo con la limpieza desactivada y mantiene su progres
   await page.locator('#image-input').setInputFiles(speckFile())
   await expect(completion(page)).toHaveText('Terminadas 0 de 2 zonas')
   await tapMotif(page, 32.5, 32.5, 64, 64)
+  await expect(id(page)).toHaveText('F-0002')
   await step(page, 5).tap()
   await page.getByRole('button', { name: 'Terminado', exact: true }).tap()
   await saved(page)
