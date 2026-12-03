@@ -1,5 +1,4 @@
 import { calculateCap, validateFill } from './core/caps'
-import { CATALOG } from './core/catalog'
 import type { Cap, Ingredient, Ink } from './core/model'
 import { element, errorText, formats, setText } from './ui'
 
@@ -35,7 +34,7 @@ export function connectCapForm(onSave: (cap: NewCap, ink?: Ink) => void) {
     }
   })
 
-  let inventory: readonly Ink[] = CATALOG
+  let inventory: readonly Ink[] = []
 
   const update = () => {
     element('cap-error').hidden = true
@@ -121,7 +120,7 @@ export function connectCapForm(onSave: (cap: NewCap, ink?: Ink) => void) {
 
   return (inks: Ink[]) => {
     form.reset()
-    inventory = [...CATALOG, ...inks]
+    inventory = inks
     choice.replaceChildren(
       new Option('Elige una tinta', ''),
       ...inventory.map((ink) => {

@@ -104,6 +104,20 @@ for (const item of OWNED_ITEMS) {
 export const OWNED_BOTTLES = OWNED_ITEMS.filter((item) => item.role !== 'diluyente')
 export const OWNED_SOLUTIONS = OWNED_ITEMS.filter((item) => item.role === 'diluyente')
 
+export function inventoryItems(extras: readonly InventoryItem[]): InventoryItem[] {
+  const items = new Map(OWNED_ITEMS.map((item) => [item.id, item]))
+  for (const item of extras) {
+    if (item.origin !== 'wishlist' && !items.has(item.id)) items.set(item.id, item)
+  }
+  return [...items.values()]
+}
+
+export function findInventoryItems(items: readonly InventoryItem[], query: string): InventoryItem[] {
+  const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const term = normalize(query.trim())
+  return items.filter(({ name, brand, sku }) => normalize(`${brand} ${name} ${sku ?? ''}`).includes(term))
+}
+
 const unionBlack = OWNED_BOTTLES.find((item) => /union black/i.test(item.name))!
 const shading = OWNED_SOLUTIONS.find((item) => /shading solution/i.test(item.name))!
 
@@ -113,7 +127,12 @@ export const MIX_PRESETS: MixPreset[] = [
   { id: 'mix-claro', name: 'Lavado claro (mezcla)', blackId: unionBlack.id, solutionId: shading.id, blackParts: 1, solutionParts: 3 },
 ]
 
-export function mixLabel(mix: MixPreset, items: InventoryItem[] = OWNED_ITEMS): string {
+export function availableMixes(items: readonly InventoryItem[]): MixPreset[] {
+  const ids = new Set(items.filter(({ origin }) => origin !== 'wishlist').map(({ id }) => id))
+  return MIX_PRESETS.filter(({ blackId, solutionId }) => ids.has(blackId) && ids.has(solutionId))
+}
+
+export function mixLabel(mix: MixPreset, items: readonly InventoryItem[] = OWNED_ITEMS): string {
   const black = items.find((item) => item.id === mix.blackId)
   const solution = items.find((item) => item.id === mix.solutionId)
   return `${mix.name} · ${black?.name ?? 'negro'} ${mix.blackParts} : ${solution?.name ?? 'diluyente'} ${mix.solutionParts}`

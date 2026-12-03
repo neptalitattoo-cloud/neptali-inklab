@@ -55,8 +55,11 @@
             <span id="processing" class="processing" role="status" hidden>Preparando el mapa…</span>
           </div>
           <div id="palette-bar" class="palette-bar" hidden>
-            <strong id="palette-count"></strong>
-            <ul id="palette" aria-label="Tonos o colores del mapa"></ul>
+            <h2>Capas del mapa</h2>
+            <strong id="palette-count" role="status"></strong>
+            <p class="helper">Orden de aplicación, de oscuro a claro</p>
+            <p id="palette-accents" class="helper" hidden></p>
+            <ul id="palette" aria-label="Capas en orden de aplicación"></ul>
           </div>
         </section>
 
@@ -77,7 +80,8 @@
           </div>
 
           <section id="step-panel-1" class="step-panel" aria-label="Cargar dibujo">
-            <p class="instruction">Elige una foto o dibujo (PNG, JPEG o WebP)</p>
+            <h2>Imagen del proyecto</h2>
+            <p class="helper" id="image-formats">Admite PNG, JPEG y WebP.</p>
             <div class="mode-setting" id="mode-setting">
               <div class="segmented mode-buttons" role="group" aria-label="Grises o color">
                 <button id="mode-auto" type="button" aria-pressed="true">Automático</button>
@@ -90,10 +94,10 @@
                 <button id="use-detected-mode" type="button"></button>
               </div>
             </div>
-            <div class="button-row">
+            <div class="button-row image-actions">
               <button id="import-button" class="primary" type="button" disabled>Elegir imagen</button>
-              <button id="example-button" type="button" disabled>Cargar ejemplo</button>
-              <button id="example-color-button" type="button" disabled>Ejemplo a color</button>
+              <button id="example-button" type="button" aria-describedby="example-gray-name" disabled>Cargar ejemplo <small id="example-gray-name" aria-hidden="true">Payasa · grises</small></button>
+              <button id="example-color-button" type="button" aria-describedby="example-color-name" disabled>Ejemplo a color <small id="example-color-name" aria-hidden="true">Osito · color</small></button>
             </div>
             <p id="replacement-mode-help" class="helper" hidden>Al reemplazar el dibujo, el nuevo proyecto empieza en Automático.</p>
             <label for="width-cm">Ancho del tatuaje (cm)</label>
@@ -104,11 +108,13 @@
           </section>
 
           <section id="step-panel-2" class="step-panel" aria-label="Elegir grises o color" hidden>
+            <h2>Configurar capas</h2>
             <fieldset id="settings" disabled>
               <div class="tone-setting">
                 <label id="gray-setting">Cuántos tonos <select id="gray-limit"></select></label>
                 <label id="color-setting" hidden>Cuántos colores <select id="color-limit"></select></label>
                 <p id="limit-help" class="helper"></p>
+                <button id="reset-layer-limit" type="button" hidden>Volver a la cantidad automática</button>
               </div>
               <button id="continue-to-motif" class="primary" type="button">Elegir una zona <span aria-hidden="true">→</span></button>
             </fieldset>
@@ -179,6 +185,27 @@
                 <button id="zoom-in" type="button" aria-label="Aumentar zoom">+</button>
               </div>
             </div>
+          </details>
+
+          <details id="inventory-panel" class="advanced inventory-panel">
+            <summary><span>Mis tintas</span><span id="inventory-count" class="helper" role="status"></span></summary>
+            <fieldset id="inventory-settings" class="advanced-body" disabled>
+              <label class="standalone">Buscar por SKU o nombre
+                <input id="inventory-search" type="search" placeholder="p. ej. RADEVO30-BARRED" spellcheck="false" autocomplete="off">
+              </label>
+              <p class="helper">Marca las tintas y los diluyentes que tienes a mano.</p>
+              <p id="inventory-empty" class="helper" role="status" hidden>No hay coincidencias. Puedes añadir una tinta con su ficha.</p>
+              <ul id="inventory-list" class="inventory-list" aria-label="Disponibilidad de mis tintas"></ul>
+              <div class="button-row">
+                <button id="inventory-add" type="button">Añadir tinta por SKU</button>
+                <button id="inventory-import" type="button">Importar ficha</button>
+              </div>
+              <p id="inventory-feedback" class="helper" role="status" hidden></p>
+              <details class="wishlist-box">
+                <summary>Por comprar</summary>
+                <ul id="wishlist-catalog" aria-label="Tintas recomendadas para comprar"></ul>
+              </details>
+            </fieldset>
           </details>
         </aside>
       </div>

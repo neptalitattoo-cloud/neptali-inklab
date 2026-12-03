@@ -125,6 +125,21 @@ describe('IndexedDB', () => {
     expect(await new ProjectStore('inventory-extras').loadInventory()).toEqual([item])
   })
 
+  it('conserva la disponibilidad al recargar o borrar el proyecto, y permite reactivar por SKU', async () => {
+    const name = 'inventory-availability'
+    const store = new ProjectStore(name)
+    const ink = 'ink-radevo30-barred'
+    expect(await store.loadUnavailableInks()).toEqual(new Set())
+    await store.save(fixture())
+    await store.saveUnavailableInks(new Set([ink]))
+    await store.save(null)
+    const reopened = new ProjectStore(name)
+    expect(await reopened.load()).toBeUndefined()
+    expect(await reopened.loadUnavailableInks()).toEqual(new Set([ink]))
+    await reopened.saveUnavailableInks(new Set())
+    expect(await new ProjectStore(name).loadUnavailableInks()).toEqual(new Set())
+  })
+
   it('completa el registro vacío al abrir un proyecto anterior', async () => {
     const project = fixture()
     const { log: _log, ...legacy } = project

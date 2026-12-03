@@ -5,6 +5,7 @@ import type { Camera, Project, Settings } from './core/model'
 import type { InventoryItem } from './core/inventory'
 
 type StoredImage = { name: string; type: string; bytes: ArrayBuffer }
+type StoredAvailability = { unavailableIds: string[] }
 type StoredProject = Omit<Project, 'settings' | 'camera' | 'original'> & {
   original: Project['original'] | StoredImage
   camera?: Camera
@@ -14,7 +15,7 @@ type StoredProject = Omit<Project, 'settings' | 'camera' | 'original'> & {
 interface InkLabDB extends DBSchema {
   projects: { key: 'active'; value: StoredProject }
   camera: { key: 'active'; value: Camera }
-  inventory: { key: 'extras'; value: InventoryItem[] }
+  inventory: { key: 'extras' | 'availability'; value: InventoryItem[] | StoredAvailability }
 }
 
 export class ProjectStore {
@@ -95,11 +96,23 @@ export class ProjectStore {
 
   async loadInventory(): Promise<InventoryItem[]> {
     await this.lastWrite.catch(() => {})
-    return (await (await this.db).get('inventory', 'extras')) ?? []
+    const stored = await (await this.db).get('inventory', 'extras')
+    return Array.isArray(stored) ? stored : []
   }
 
   saveInventory(items: InventoryItem[]): Promise<unknown> {
     return this.enqueueWrite((db) => db.put('inventory', items, 'extras'))
+  }
+
+  async loadUnavailableInks(): Promise<Set<string>> {
+    await this.lastWrite.catch(() => {})
+    const stored = await (await this.db).get('inventory', 'availability')
+    return new Set(stored && !Array.isArray(stored) ? stored.unavailableIds : [])
+  }
+
+  saveUnavailableInks(ids: ReadonlySet<string>): Promise<unknown> {
+    const unavailableIds = [...ids]
+    return this.enqueueWrite((db) => db.put('inventory', { unavailableIds }, 'availability'))
   }
 
   private enqueueWrite(write: (db: IDBPDatabase<InkLabDB>) => Promise<unknown>) {

@@ -1,6 +1,6 @@
 import { deltaE2000, hexToRgb, rgbToLab } from './color-space'
 import {
-  APPROX_DISCLAIMER, MIX_PRESETS, OWNED_BOTTLES, WISHLIST, mixLabel, type InventoryItem,
+  APPROX_DISCLAIMER, OWNED_ITEMS, WISHLIST, availableMixes, mixLabel, type InventoryItem,
 } from './inventory'
 import type { PaletteEntry } from './model'
 
@@ -17,33 +17,35 @@ export interface Recommendation {
 const COLOR_FIT_LIMIT = 12
 const DISTANT_COLOR_LIMIT = 20
 
-export function ownedColors(extra: InventoryItem[] = []): InventoryItem[] {
-  return [...OWNED_BOTTLES, ...extra].filter((item) => item.origin !== 'wishlist' && item.role === 'color' && item.approxHex)
+export function ownedColors(items: readonly InventoryItem[] = OWNED_ITEMS): InventoryItem[] {
+  return items.filter((item) => item.origin !== 'wishlist' && item.role === 'color' && item.approxHex)
 }
 
-export function recommendOwned(entry: PaletteEntry, extra: InventoryItem[] = []): Recommendation[] {
-  if (entry.kind === 'gris') return recommendGray(entry.value)
-  return recommendOwnedColor(entry.hex, extra)
+export function recommendOwned(entry: PaletteEntry, items: readonly InventoryItem[] = OWNED_ITEMS): Recommendation[] {
+  if (entry.kind === 'gris') return recommendGray(entry.value, items)
+  return recommendOwnedColor(entry.hex, items)
 }
 
-export function recommendGray(value: number): Recommendation[] {
+export function recommendGray(value: number, items: readonly InventoryItem[] = OWNED_ITEMS): Recommendation[] {
   const bottle = (name: RegExp, detail: string): Recommendation | undefined => {
-    const item = OWNED_BOTTLES.find((ink) => name.test(ink.name))
+    const item = items.find((ink) => ink.origin !== 'wishlist' && ink.role !== 'diluyente' && name.test(ink.name))
     if (!item) return
     return { id: item.id, label: item.name, detail: `${item.size ?? ''} · ${item.sku ?? ''}`.trim(), kind: 'bote', group: 'owned' }
   }
-  const mix = (id: string, detail: string): Recommendation => {
-    const preset = MIX_PRESETS.find((item) => item.id === id)!
-    return { id: preset.id, label: mixLabel(preset), detail, kind: 'mezcla', group: 'owned' }
+  const mixes = availableMixes(items)
+  const mix = (id: string): Recommendation | undefined => {
+    const preset = mixes.find((item) => item.id === id)
+    if (!preset) return
+    return { id: preset.id, label: mixLabel(preset, items), detail: 'Lavado preparado con tus tintas', kind: 'mezcla', group: 'owned' }
   }
   const union = bottle(/union black/i, 'Negro más reciente')
   const eclipse = bottle(/eclipse black/i, 'Negro · 260 ml')
   const flow = bottle(/heavy flow/i, 'Quantum Gold Label')
   const mixW = bottle(/mixing white/i, 'Blanco para mezclar')
   const bitchin = bottle(/bitchin white/i, 'Blanco Quantum')
-  const claro = mix('mix-claro', 'Mezcla, no es un bote comprado')
-  const medio = mix('mix-medio', 'Mezcla, no es un bote comprado')
-  const oscuro = mix('mix-oscuro', 'Mezcla, no es un bote comprado')
+  const claro = mix('mix-claro')
+  const medio = mix('mix-medio')
+  const oscuro = mix('mix-oscuro')
   const picks: Recommendation[] = []
   if (value <= 2) picks.push(...[mixW, bitchin, claro].filter((x): x is Recommendation => !!x))
   else if (value <= 5) picks.push(...[claro, medio, mixW, flow].filter((x): x is Recommendation => !!x))
@@ -60,8 +62,8 @@ export function colorScore(targetHex: string, item: InventoryItem): number {
   return deltaE2000(a, b)
 }
 
-export function recommendOwnedColor(targetHex: string, extra: InventoryItem[] = []): Recommendation[] {
-  const ranked = ownedColors(extra)
+export function recommendOwnedColor(targetHex: string, items: readonly InventoryItem[] = OWNED_ITEMS): Recommendation[] {
+  const ranked = ownedColors(items)
     .map((item) => ({ item, score: colorScore(targetHex, item) }))
     .sort((a, b) => a.score - b.score)
   return ranked.slice(0, 3).map(({ item, score }) => ({
@@ -75,18 +77,18 @@ export function recommendOwnedColor(targetHex: string, extra: InventoryItem[] = 
   }))
 }
 
-export function bestOwnedColorFit(targetHex: string, extra: InventoryItem[] = []): number {
-  const scores = ownedColors(extra).map((item) => colorScore(targetHex, item))
+export function bestOwnedColorFit(targetHex: string, items: readonly InventoryItem[] = OWNED_ITEMS): number {
+  const scores = ownedColors(items).map((item) => colorScore(targetHex, item))
   return scores.length ? Math.min(...scores) : Infinity
 }
 
-export function ownedFits(entry: PaletteEntry, extra: InventoryItem[] = []): boolean {
+export function ownedFits(entry: PaletteEntry, items: readonly InventoryItem[] = OWNED_ITEMS): boolean {
   if (entry.kind === 'gris') return true
-  return bestOwnedColorFit(entry.hex, extra) <= COLOR_FIT_LIMIT
+  return bestOwnedColorFit(entry.hex, items) <= COLOR_FIT_LIMIT
 }
 
-export function recommendWishlist(entry: PaletteEntry, extra: InventoryItem[] = []): Recommendation[] {
-  if (entry.kind === 'gris' || ownedFits(entry, extra)) return []
+export function recommendWishlist(entry: PaletteEntry, items: readonly InventoryItem[] = OWNED_ITEMS): Recommendation[] {
+  if (entry.kind === 'gris' || ownedFits(entry, items)) return []
   return WISHLIST
     .filter((item) => item.role === 'color' && item.approxHex)
     .map((item) => ({ item, score: colorScore(entry.hex, item) }))

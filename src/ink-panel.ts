@@ -1,25 +1,26 @@
 import { inkFromItem } from './core/catalog'
 import {
   APPROX_DISCLAIMER,
-  MIX_PRESETS,
-  OWNED_BOTTLES,
   RESERVA_ID,
   RESERVA_LABEL,
   appendLog,
+  availableMixes,
   byBrand,
+  findInventoryItems,
   formatWhen,
   idFromSku,
   itemLabel,
   mixLabel,
   roleFromName,
+  WISHLIST,
   type InventoryItem,
 } from './core/inventory'
 import type { InkAssignment, PaletteEntry, Project, SessionLogEntry } from './core/model'
 import { recommendOwned, recommendWishlist, type Recommendation } from './core/recommend'
 import { element, setText } from './ui'
 
-export function usableBottles(extras: InventoryItem[]): InventoryItem[] {
-  return [...OWNED_BOTTLES, ...extras.filter((item) => item.origin !== 'wishlist' && item.role !== 'diluyente')]
+export function usableBottles(items: readonly InventoryItem[]): InventoryItem[] {
+  return items.filter((item) => item.origin !== 'wishlist' && item.role !== 'diluyente')
 }
 
 export function assignmentValue(assignment?: InkAssignment): string {
@@ -30,16 +31,16 @@ export function assignmentValue(assignment?: InkAssignment): string {
   return ''
 }
 
-export function parseAssignment(value: string, extras: InventoryItem[], at = new Date().toISOString()): InkAssignment | undefined {
+export function parseAssignment(value: string, items: readonly InventoryItem[], at = new Date().toISOString()): InkAssignment | undefined {
   if (!value) return
   if (value === RESERVA_ID) return { kind: 'reserva', label: RESERVA_LABEL, at }
   if (value.startsWith('mix:')) {
-    const mix = MIX_PRESETS.find((item) => item.id === value.slice(4))
+    const mix = availableMixes(items).find((item) => item.id === value.slice(4))
     if (!mix) return
-    return { kind: 'mezcla', mixId: mix.id, label: mixLabel(mix), origin: 'owned', at }
+    return { kind: 'mezcla', mixId: mix.id, label: mixLabel(mix, items), origin: 'owned', at }
   }
   if (value.startsWith('item:')) {
-    const item = usableBottles(extras).find((ink) => ink.id === value.slice(5))
+    const item = usableBottles(items).find((ink) => ink.id === value.slice(5))
     if (!item) return
     return { kind: 'bote', itemId: item.id, label: itemLabel(item), origin: item.origin, at }
   }
@@ -51,9 +52,9 @@ function option(label: string, value: string, disabled = false) {
   return node
 }
 
-export function fillInkSelect(select: HTMLSelectElement, extras: InventoryItem[], value: string) {
+export function fillInkSelect(select: HTMLSelectElement, inventory: readonly InventoryItem[], assignment?: InkAssignment) {
   const groups: HTMLOptGroupElement[] = []
-  for (const [brand, items] of byBrand(usableBottles(extras))) {
+  for (const [brand, items] of byBrand(usableBottles(inventory))) {
     const group = document.createElement('optgroup')
     group.label = brand
     for (const item of items) {
@@ -64,29 +65,92 @@ export function fillInkSelect(select: HTMLSelectElement, extras: InventoryItem[]
   }
   const mixes = document.createElement('optgroup')
   mixes.label = 'Mezclas (no son botes comprados)'
-  for (const mix of MIX_PRESETS) mixes.append(option(mixLabel(mix), 'mix:' + mix.id))
-  select.replaceChildren(option('Sin asignar', ''), option(RESERVA_LABEL, RESERVA_ID), mixes, ...groups)
+  for (const mix of availableMixes(inventory)) mixes.append(option(mixLabel(mix, inventory), 'mix:' + mix.id))
+  if (mixes.childElementCount) groups.unshift(mixes)
+  select.replaceChildren(option('Sin asignar', ''), option(RESERVA_LABEL, RESERVA_ID), ...groups)
+  const value = assignmentValue(assignment)
   select.value = value
-  if (select.value !== value) select.value = ''
+  if (assignment && select.value !== value) {
+    select.add(option(assignment.label + ' · no disponible', value, true))
+    select.value = value
+  }
 }
 
-function recButton(rec: Recommendation, owned: boolean) {
-  const button = document.createElement(owned ? 'button' : 'div')
-  if (owned) {
-    button.setAttribute('type', 'button')
-    button.dataset.pick = rec.kind === 'mezcla' ? 'mix:' + rec.id : 'item:' + rec.id
+function renderInkLabel(container: HTMLElement, label: string, hex?: string) {
+  if (hex) {
+    const swatch = document.createElement('span')
+    swatch.className = 'swatch'
+    swatch.style.backgroundColor = hex
+    swatch.setAttribute('aria-hidden', 'true')
+    container.append(swatch)
   }
-  button.className = owned ? 'suggestion' : 'wishlist-item'
-  const swatch = rec.approxHex ? `<span class="suggestion-swatch" style="background:${rec.approxHex}"></span>` : ''
-  const origin = owned ? '' : '<span class="origin-tag">Tinta nueva recomendada</span>'
-  const link = rec.searchUrl
-    ? `<a href="${rec.searchUrl}" target="_blank" rel="noopener noreferrer">Buscar en Killer Ink ↗</a>`
-    : ''
-  button.innerHTML = `${swatch}<strong>${rec.label}</strong> <span class="helper">${rec.detail}</span>${origin}${link}`
+  const name = document.createElement('strong')
+  name.textContent = label
+  container.append(name)
+}
+
+function renderWish(label: string, hex?: string, url?: string, detail?: string) {
+  const item = document.createElement('li')
+  item.className = 'wishlist-item'
+  const title = document.createElement('span')
+  title.className = 'ink-item-name'
+  renderInkLabel(title, label, hex)
+  item.append(title)
+  if (detail) {
+    const description = document.createElement('span')
+    description.className = 'helper'
+    description.textContent = detail
+    item.append(description)
+  }
+  if (url) {
+    const link = document.createElement('a')
+    link.href = url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    link.textContent = 'Buscar en Killer Ink ↗'
+    item.append(link)
+  }
+  return item
+}
+
+export function renderWishlistCatalog() {
+  element('wishlist-catalog').replaceChildren(...WISHLIST.map((ink) => renderWish(itemLabel(ink), ink.approxHex, ink.searchUrl)))
+}
+
+export function renderInventoryList(items: readonly InventoryItem[], unavailable: ReadonlySet<string>, query: string) {
+  const matches = findInventoryItems(items, query)
+  element('inventory-empty').hidden = matches.length > 0
+  element('inventory-list').replaceChildren(...matches.map((item) => {
+    const row = document.createElement('li')
+    const label = document.createElement('label')
+    label.className = 'check inventory-item'
+    const checkbox = document.createElement('input')
+    checkbox.type = 'checkbox'
+    checkbox.value = item.id
+    checkbox.checked = !unavailable.has(item.id)
+    const name = document.createElement('span')
+    name.className = 'ink-item-name'
+    renderInkLabel(name, itemLabel(item), item.approxHex)
+    label.append(checkbox, name)
+    row.append(label)
+    return row
+  }))
+}
+
+function renderSuggestion(rec: Recommendation) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'suggestion'
+  button.dataset.pick = rec.kind === 'mezcla' ? 'mix:' + rec.id : 'item:' + rec.id
+  renderInkLabel(button, rec.label, rec.approxHex)
+  const detail = document.createElement('span')
+  detail.className = 'helper'
+  detail.textContent = rec.detail
+  button.append(detail)
   return button
 }
 
-export function renderRecommendations(entry: PaletteEntry | undefined, extras: InventoryItem[]) {
+export function renderRecommendations(entry: PaletteEntry | undefined, inventory: readonly InventoryItem[]) {
   const list = element('ink-suggestions')
   const box = element('wishlist-box')
   if (!entry) {
@@ -95,12 +159,12 @@ export function renderRecommendations(entry: PaletteEntry | undefined, extras: I
     element('wishlist-list').replaceChildren()
     return
   }
-  const owned = recommendOwned(entry, extras)
+  const owned = recommendOwned(entry, inventory)
   list.hidden = owned.length === 0
-  list.replaceChildren(...owned.map((rec) => recButton(rec, true)))
-  const wishes = recommendWishlist(entry, extras)
+  list.replaceChildren(...owned.map(renderSuggestion))
+  const wishes = recommendWishlist(entry, inventory)
   box.hidden = wishes.length === 0
-  element('wishlist-list').replaceChildren(...wishes.map((rec) => recButton(rec, false)))
+  element('wishlist-list').replaceChildren(...wishes.map((rec) => renderWish(rec.label, rec.approxHex, rec.searchUrl, rec.detail)))
 }
 
 export function renderSessionLog(log: SessionLogEntry[]) {
