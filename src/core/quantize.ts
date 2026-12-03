@@ -62,6 +62,15 @@ export function quantizeGray({ data, width, height }: Raster, limit: number, smo
   return { indices, palette }
 }
 
+// Photographed paper is rarely #FFFFFF: accept very light, almost neutral pixels (L* ≥ 88, C*ab < 6).
+const PAPER_LIGHTNESS = 88
+const PAPER_CHROMA = 6
+export function isPaper(r: number, g: number, b: number): boolean {
+  if (r === 255 && g === 255 && b === 255) return true
+  const lab = rgbToLab(r, g, b)
+  return lab.l >= PAPER_LIGHTNESS && Math.hypot(lab.a, lab.b) < PAPER_CHROMA
+}
+
 function paperMask({ data, width, height }: Raster): Uint8Array {
   const size = width * height
   const mask = new Uint8Array(size)
@@ -70,11 +79,11 @@ function paperMask({ data, width, height }: Raster): Uint8Array {
   function enqueue(i: number) {
     if (mask[i]) return
     const j = i * 4
-    if (data[j + 3] && (data[j] !== 255 || data[j + 1] !== 255 || data[j + 2] !== 255)) return
+    if (data[j + 3] && !isPaper(data[j], data[j + 1], data[j + 2])) return
     mask[i] = 1
     queue[tail++] = i
   }
-  // Flood only pure white (and transparent pixels) connected to the outside.
+  // Flood near-white, neutral paper (and transparent pixels) connected to the outside.
   for (let x = 0; x < width; x++) {
     enqueue(x)
     enqueue((height - 1) * width + x)
@@ -185,7 +194,8 @@ export function quantizeColor(raster: Raster, limit: number, ignoreWhite: boolea
     points.push({ lab, count })
     occupied.push(i)
   }
-  const entries = [...new Set(medianCut(points, limit).map(labToHex))].sort().map(colorEntry)
+  // medianCut sorts its boxes in place; give it a copy so points[i] still matches occupied[i].
+  const entries = [...new Set(medianCut(points.slice(), limit).map(labToHex))].sort().map(colorEntry)
   const byBucket = new Int8Array(BUCKETS)
   const used = new Uint8Array(entries.length)
   for (const [i, { lab }] of points.entries()) {

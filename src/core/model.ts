@@ -128,7 +128,7 @@ export interface Project {
 
 export const DEFAULT_SETTINGS: Settings = {
   grayLimit: 5,
-  colorLimit: 8,
+  colorLimit: 10,
   smoothing: false,
   ignoreWhite: false,
   minAreaMm2: 0.25,

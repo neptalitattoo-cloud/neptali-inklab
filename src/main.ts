@@ -11,10 +11,12 @@ import {
   DEFAULT_CAMERA, DEFAULT_SETTINGS, GRAY_LIMITS, getProgress, PROJECT_VERSION, replaceMap, resizeProject, setProgress,
 } from './core/model'
 import type { Camera, Cap, Ink, Mode, Project, Settings, Status } from './core/model'
-import { openImage, processImage, releaseCanvas } from './image'
+import { detectCanvasMode, openImage, processImage, releaseCanvas } from './image'
 import {
   assignmentValue, fillInkSelect, fromForm, parseAssignment, recordAssignment, renderRecommendations, renderSessionLog,
 } from './ink-panel'
+import { applicationOrder } from './core/order'
+import { recommendOwned } from './core/recommend'
 import { ProjectStore } from './persistence'
 import { areaLabel, element, errorText, formats, setText } from './ui'
 
@@ -37,6 +39,23 @@ let project: Project | undefined
 let original: HTMLCanvasElement | undefined
 let mapCanvas: HTMLCanvasElement | undefined
 let draft = { mode: 'grises' as Mode, settings: DEFAULT_SETTINGS, widthCm: 7 }
+// Automático (por defecto, como en Tinta Exacta): cada imagen nueva decide Color o Grises.
+const AUTO_KEY = 'neptali-inklab:modo-automatico'
+let autoMode = readAutoMode()
+let detectedNote = ''
+
+function readAutoMode() {
+  try { return localStorage.getItem(AUTO_KEY) !== '0' } catch { return true }
+}
+function setAutoMode(value: boolean) {
+  autoMode = value
+  try { localStorage.setItem(AUTO_KEY, value ? '1' : '0') } catch { /* modo privado */ }
+}
+function detectionText(mode: Mode, share?: number, paperIgnored = false) {
+  const name = mode === 'color' ? 'Color' : 'Grises'
+  const detail = share === undefined ? '' : ' · ' + Math.round(share * 100) + ' % de la imagen con color'
+  return 'Modo: ' + name + ' (detectado automáticamente)' + detail + (paperIgnored ? ' · fondo de papel ignorado' : '')
+}
 let busy = true
 let saveRevision = 0
 let guideStep = 1
@@ -136,8 +155,12 @@ function renderSettings() {
   minArea.value = String(settings.minAreaMm2)
   smoothing.disabled = busy || mode !== 'grises'
   ignoreWhite.disabled = busy || mode !== 'color'
-  element('mode-gray').setAttribute('aria-pressed', String(mode === 'grises'))
-  element('mode-color').setAttribute('aria-pressed', String(mode === 'color'))
+  element('mode-auto').setAttribute('aria-pressed', String(autoMode))
+  element('mode-gray').setAttribute('aria-pressed', String(!autoMode && mode === 'grises'))
+  element('mode-color').setAttribute('aria-pressed', String(!autoMode && mode === 'color'))
+  setText('mode-detected', autoMode
+    ? (project ? detectedNote || detectionText(mode) : 'Al subir una imagen se elige Color o Grises automáticamente.')
+    : '')
   element('gray-setting').hidden = mode !== 'grises'
   element('color-setting').hidden = mode !== 'color'
   element('continue-to-motif').hidden = !project
@@ -145,25 +168,45 @@ function renderSettings() {
 }
 
 let lastPaletteMap: Project['map'] | undefined
+let lastPaletteExtras: InventoryItem[] | undefined
 
 function renderPalette(snapshot: Project) {
-  if (snapshot.map === lastPaletteMap) return
+  // The suggested ink depends on "Mis tintas" too, so redraw when either changes.
+  if (snapshot.map === lastPaletteMap && extras === lastPaletteExtras) return
   lastPaletteMap = snapshot.map
-  const { palette, fragments } = snapshot.map
-  const occupied = new Set(fragments.map(({ paletteIndex }) => paletteIndex))
-  const options = palette.filter((_, index) => occupied.has(index))
+  lastPaletteExtras = extras
+  const order = applicationOrder(snapshot.map)
   const gray = snapshot.mode === 'grises'
-  const label = options.length === 1 ? (gray ? 'tono' : 'color') : (gray ? 'tonos' : 'colores')
-  setText('palette-count', options.length + ' ' + label + ' en uso')
-  element('palette').replaceChildren(...options.map((entry) => {
+  const label = order.length === 1 ? (gray ? 'tono' : 'color') : (gray ? 'tonos' : 'colores')
+  setText('palette-count', order.length + ' ' + label + ' en uso' + (gray ? '' : ' · orden de aplicación, de oscuro a claro'))
+  element('palette').replaceChildren(...order.map((row, index) => {
     const item = document.createElement('li')
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'palette-chip'
+    button.dataset.fragment = row.largestId
     const swatch = document.createElement('span')
     swatch.className = 'swatch'
-    swatch.style.backgroundColor = entry.hex
-    item.append(swatch, entry.kind === 'gris' ? formats.value.format(entry.value) : entry.hex)
+    swatch.style.backgroundColor = row.entry.hex
+    const name = row.entry.kind === 'gris' ? formats.value.format(row.entry.value) : row.entry.hex
+    const ink = gray ? undefined : recommendOwned(row.entry, extras)[0]?.label
+    button.append(swatch, (gray ? '' : (index + 1) + '. ') + name)
+    if (!gray) {
+      const detail = document.createElement('small')
+      detail.textContent = ' · ' + formats.value.format(Math.round(row.share * 1000) / 10) + ' %' + (ink ? ' · ' + ink : '')
+      button.append(detail)
+    }
+    button.setAttribute('aria-label', (gray ? 'Tono ' : 'Paso ' + (index + 1) + ', color ') + name +
+      ', ' + formats.value.format(Math.round(row.share * 1000) / 10) + ' % del diseño' + (ink ? ', tinta sugerida ' + ink : ''))
+    item.append(button)
     return item
   }))
 }
+
+element('palette').addEventListener('click', (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-fragment]')
+  if (button?.dataset.fragment) selectZone(button.dataset.fragment)
+})
 
 function renderSession(snapshot: Project) {
   const { caps, map, selectedId } = snapshot
@@ -260,7 +303,7 @@ function render() {
     element(id).hidden = !loaded
   }
   element('processing').hidden = !busy
-  for (const id of ['import-button', 'example-button', 'new-project', 'open-cap', 'open-ink', 'import-ink', 'show-map', 'show-original', 'zoom-reset']) {
+  for (const id of ['import-button', 'example-button', 'example-color-button', 'new-project', 'open-cap', 'open-ink', 'import-ink', 'show-map', 'show-original', 'zoom-reset']) {
     element<HTMLButtonElement>(id).disabled = busy
   }
   renderSettings()
@@ -304,8 +347,11 @@ async function loadImage(name: string, getBlob: () => Promise<Blob>) {
   if (busy || !confirmReplacement()) return
   await runProcessing(async () => {
     const blob = await getBlob()
-    const { mode, settings, widthCm } = project ?? draft
-    const result = await openImage(blob, mode, settings, widthCm)
+    const { widthCm } = project ?? draft
+    const result = await openImage(blob, autoMode ? 'auto' : (project ?? draft).mode, (project ?? draft).settings, widthCm)
+    const { mode, settings } = result
+    detectedNote = result.detection ? detectionText(mode, result.detection.colorShare, result.settings.ignoreWhite) : ''
+    draft = { ...draft, mode }
     releaseCanvas(original)
     releaseCanvas(mapCanvas)
     original = result.original
@@ -350,6 +396,7 @@ element('new-project').addEventListener('click', () => {
   releaseCanvas(mapCanvas)
   project = original = mapCanvas = undefined
   draft = { mode: 'grises', settings: DEFAULT_SETTINGS, widthCm: 7 }
+  detectedNote = ''
   guideStep = 1
   mapReviewed = advanced.open = false
   showError()
@@ -357,8 +404,7 @@ element('new-project').addEventListener('click', () => {
   render()
 })
 element('import-button').addEventListener('click', () => imageInput.click())
-element('example-button').addEventListener('click', () => {
-  const color = (project ?? draft).mode === 'color'
+function loadExample(color: boolean) {
   const name = color ? 'osito_color.jpg' : 'payasa_chicana.jpg'
   const url = color ? ositoUrl : payasaUrl
   return void loadImage(name, async () => {
@@ -366,7 +412,9 @@ element('example-button').addEventListener('click', () => {
     if (!response.ok) throw new Error('No se pudo cargar el ejemplo.')
     return response.blob()
   })
-})
+}
+element('example-button').addEventListener('click', () => loadExample(!autoMode && (project ?? draft).mode === 'color'))
+element('example-color-button').addEventListener('click', () => loadExample(true))
 imageInput.addEventListener('change', () => {
   const file = imageInput.files?.[0]
   imageInput.value = ''
@@ -389,11 +437,25 @@ widthInput.addEventListener('change', () => {
   if (project && !project.settings.minAreaMm2) commit(resizeProject(project, widthCm))
   else void changeMap(current.mode, current.settings, widthCm)
 })
+element('mode-auto').addEventListener('click', () => {
+  setAutoMode(true)
+  if (!project || !original) return render()
+  const detection = detectCanvasMode(original)
+  const paperIgnored = detection.mode === 'color' && detection.paperBackground
+  const settings = paperIgnored ? { ...project.settings, ignoreWhite: true } : project.settings
+  detectedNote = detectionText(detection.mode, detection.colorShare, paperIgnored)
+  if (project.mode !== detection.mode || settings !== project.settings) void changeMap(detection.mode, settings)
+  else render()
+})
 element('mode-gray').addEventListener('click', () => {
+  setAutoMode(false)
   if ((project ?? draft).mode !== 'grises') void changeMap('grises', (project ?? draft).settings)
+  else render()
 })
 element('mode-color').addEventListener('click', () => {
+  setAutoMode(false)
   if ((project ?? draft).mode !== 'color') void changeMap('color', (project ?? draft).settings)
+  else render()
 })
 grayLimit.addEventListener('change', () => {
   const limit = Number(grayLimit.value)

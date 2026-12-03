@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test --project=vertical --project=horizontal",
-    "e2e:webkit": "playwright test --project=webkit-vertical --project=webkit-horizontal"
+    "e2e:webkit": "playwright test --project=webkit-vertical --project=webkit-horizontal",
+    "e2e:all": "playwright test"
   },
   "dependencies": {
     "idb": "^8.0.4"

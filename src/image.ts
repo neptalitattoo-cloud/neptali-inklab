@@ -1,3 +1,4 @@
+import { detectMode, type ModeDetection } from './core/detect'
 import type { FragmentMap, Mode, Settings } from './core/model'
 import type { MapRequest, MapResponse } from './process.worker'
 
@@ -55,11 +56,22 @@ async function decodeImage(blob: Blob): Promise<HTMLCanvasElement> {
   }
 }
 
-export async function openImage(blob: Blob, mode: Mode, settings: Settings, widthCm: number, savedMap?: FragmentMap) {
+export function detectCanvasMode(canvas: HTMLCanvasElement): ModeDetection {
+  const { width, height } = canvas
+  return detectMode(canvas.getContext('2d')!.getImageData(0, 0, width, height))
+}
+
+export async function openImage(
+  blob: Blob, requested: Mode | 'auto', settings: Settings, widthCm: number, savedMap?: FragmentMap,
+) {
   const original = await decodeImage(blob)
   try {
-    const result = await processImage(original, mode, settings, widthCm, savedMap)
-    return { original, ...result }
+    const detection = requested === 'auto' ? detectCanvasMode(original) : undefined
+    const mode: Mode = detection?.mode ?? (requested === 'auto' ? 'grises' : requested)
+    // Like a photo on paper in Tinta Exacta: in Automático, a color design on white ignores the paper.
+    const used = detection?.mode === 'color' && detection.paperBackground ? { ...settings, ignoreWhite: true } : settings
+    const result = await processImage(original, mode, used, widthCm, savedMap)
+    return { original, mode, detection, settings: used, ...result }
   } catch (error) {
     releaseCanvas(original)
     throw error

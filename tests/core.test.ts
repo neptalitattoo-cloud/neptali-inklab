@@ -263,9 +263,11 @@ describe('Color', () => {
       expect(entry.kind).toBe('color')
       if (entry.kind === 'color') expect(labDistanceSquared(entry.lab, rgbToLab(0, 0, 0))).toBeGreaterThan(0)
     }
+    // Default "Cuántos colores" is 10, as in Tinta Exacta.
     const result = buildMap(source, 'color', DEFAULT_SETTINGS, 2)
-    expect(result.palette).toHaveLength(8)
-    expect(new Set(result.fragments.map(({ paletteIndex }) => paletteIndex)).size).toBeLessThanOrEqual(8)
+    expect(DEFAULT_SETTINGS.colorLimit).toBe(10)
+    expect(result.palette).toHaveLength(10)
+    expect(new Set(result.fragments.map(({ paletteIndex }) => paletteIndex)).size).toBeLessThanOrEqual(10)
   })
 
   it('conserva el blanco encerrado y excluye el papel exterior y alfa cero', () => {
