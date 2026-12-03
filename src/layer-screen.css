@@ -103,6 +103,7 @@ html.layer-screen-open { overflow: hidden; overscroll-behavior: none; }
 #layer-ink-reference { margin-top: 6px; }
 #layer-list-box summary, #layer-session-log-box summary { min-height: 44px; padding: 10px 0; }
 #layer-list button { width: 100%; text-align: start; }
+#layer-list button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
 #layer-session-log li { border-top: 1px solid var(--line); padding-block: 6px; }
 #layer-session-log li summary { color: var(--muted); font-size: .875rem; }
 #layer-session-log li p { font-size: .875rem; }

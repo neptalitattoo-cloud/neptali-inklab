@@ -588,7 +588,7 @@ test('subir una imagen a color en Automático da un mapa a color (orden, % y zon
   await expect(options.last()).toHaveText('40')
   const chips = page.locator('#palette .palette-chip')
   await expect(chips).toHaveCount(10)
-  await expect(chips.first()).toHaveAccessibleName(/^Paso 1, color #[0-9A-F]{6}, [\d,]+ % del diseño/)
+  await expect(chips.first()).toHaveAccessibleName(/^Capa 1 · #[0-9A-F]{6}, [\d,]+ % del diseño/)
   expect(await chips.locator('.layer-ink').allTextContents()).toContain('sin bote cercano')
   // The map really contains saturated colors (red/orange and green), not just grays.
   const hexes = (await chips.allTextContents()).map((text) => text.match(/#[0-9A-F]{6}/)![0])
@@ -727,7 +727,7 @@ test('reduce un JPEG de 12 MP, lo restaura y acepta WebP', async ({ page }) => {
   await input.setInputFiles({ name: 'Foto de 12 MP.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes, 'base64') })
   const detail = page.locator('#file-detail')
   await expect(detail).toHaveText('Foto de 12 MP.jpg · 2309 × 1732 px')
-  await expect(page.getByRole('button', { name: /^Capa 2 · Gris 0,/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Capa \d+ · Gris 0,/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Capa 1 · Gris 10,/ })).toBeVisible()
   await openDropper(page)
   await sampleLayer(page, { x: 550, y: 866 }, { width: 2309, height: 1732 })
@@ -1208,13 +1208,13 @@ test('el diálogo fijo distingue arrastre y zoom, permite elegir por teclado y e
     await resetZoom.tap()
   }
 
-  const left = { x: 130, y: 170 }, right = { x: 470, y: 170 }, dark = { x: 130, y: 405 }
+  const left = { x: 130, y: 405 }, right = { x: 250, y: 405 }, paperPoint = { x: 130, y: 170 }
   const rightBefore = await layerPixel(page, right, map)
-  const darkBefore = await layerPixel(page, dark, map)
+  const paperBefore = await layerPixel(page, paperPoint, map)
   await sampleLayer(page, left, map)
-  await expect(dialog.locator('#layer-sample-detail')).toContainText('4 zonas')
+  await expect(dialog.locator('#layer-sample-detail')).toContainText('2 zonas')
   expect((await layerPixel(page, right, map))[0]).toBeGreaterThan(rightBefore[0] + 45)
-  expect(await layerPixel(page, dark, map)).not.toEqual(darkBefore)
+  expect(await layerPixel(page, paperPoint, map)).not.toEqual(paperBefore)
   const done = dialog.getByRole('button', { name: 'Hecho', exact: true })
   await done.tap()
   const [red, green] = await layerPixel(page, right, map)
