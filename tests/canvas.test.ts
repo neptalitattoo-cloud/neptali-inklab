@@ -80,4 +80,83 @@ describe('Gestos del lienzo', () => {
     expect(gesture('gestureend', 2)).toBe(false)
     expect(onCamera).toHaveBeenCalledExactlyOnceWith({ zoom: 2, x: 0.5, y: 0.5 })
   })
+
+  it('la mesa de dibujo no gira ni guarda ángulo aunque el trackpad gire', () => {
+    const { element, onCamera } = fixture()
+    const gesture = (type: string, scale: number, rotation: number) =>
+      element.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { scale, rotation }))
+    gesture('gesturestart', 1, 0)
+    gesture('gesturechange', 1.5, 40)
+    gesture('gestureend', 1.5, 40)
+    expect(onCamera).toHaveBeenCalledExactlyOnceWith({ zoom: 1.5, x: 0.5, y: 0.5 })
+  })
+})
+
+describe('Giro en la pantalla del cuentagotas', () => {
+  // The dropper screen echoes each reported camera back through update(), as layer-screen.ts does.
+  function dropper() {
+    const base = fixture()
+    let project = base.project
+    const onCamera = vi.fn((camera: Project['camera']) => {
+      project = { ...project, camera }
+      canvas.update(project)
+    })
+    const onSelect = vi.fn()
+    const element = new TestCanvas()
+    const canvas = new MotifCanvas(element as unknown as HTMLCanvasElement, onSelect, onCamera, () => {})
+    canvas.update(project)
+    return { ...base, canvas, element, onCamera, onSelect, last: () => onCamera.mock.calls.at(-1)![0] }
+  }
+  const pointer = (type: string, pointerId: number, clientX: number, clientY: number) =>
+    Object.assign(new Event(type, { cancelable: true }), { pointerId, pointerType: 'touch', isPrimary: pointerId === 1, button: 0, clientX, clientY })
+  const around = (degrees: number, radius = 60) => {
+    const r = degrees * Math.PI / 180
+    return [[1, 150 - radius * Math.cos(r), 150 - radius * Math.sin(r)], [2, 150 + radius * Math.cos(r), 150 + radius * Math.sin(r)]] as const
+  }
+
+  it('el gesto de Safari sigue aplicándose fotograma a fotograma y gira tras el umbral', () => {
+    const { element, drawFrame, last } = dropper()
+    const gesture = (type: string, scale: number, rotation: number) =>
+      element.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { scale, rotation }))
+    gesture('gesturestart', 1, 0)
+    gesture('gesturechange', 1.2, 4)
+    drawFrame()
+    expect(last()).toMatchObject({ zoom: 1.2, angle: 0 })
+    gesture('gesturechange', 1.5, 15)
+    drawFrame()
+    // Past the threshold the rotation starts from where it is, without a jump.
+    expect(last()).toMatchObject({ zoom: 1.5, angle: 0 })
+    gesture('gesturechange', 1.5, 60)
+    drawFrame()
+    expect(last().angle).toBeCloseTo(45, 9)
+    gesture('gestureend', 1.5, 60)
+    expect(last().angle).toBeCloseTo(45, 9)
+  })
+
+  it('dos dedos giran la imagen alrededor de su punto medio y no seleccionan', () => {
+    const { element, drawFrame, last, onSelect, onCamera } = dropper()
+    for (const [id, x, y] of around(0)) element.dispatchEvent(pointer('pointerdown', id, x, y))
+    // One finger moves first: the segment turns 7.5°, below the threshold, so nothing rotates.
+    const [first, second] = around(15)
+    element.dispatchEvent(pointer('pointermove', ...first))
+    drawFrame()
+    expect(onCamera).not.toHaveBeenCalled()
+    // The second finger makes it 15°: the pinch becomes a rotation from here, without a jump.
+    element.dispatchEvent(pointer('pointermove', ...second))
+    drawFrame()
+    expect(onCamera).not.toHaveBeenCalled()
+    for (const [id, x, y] of around(52)) element.dispatchEvent(pointer('pointermove', id, x, y))
+    drawFrame()
+    expect(last().angle).toBeCloseTo(37, 9)
+    for (const [id, x, y] of around(52)) element.dispatchEvent(pointer('pointerup', id, x, y))
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(last().angle).toBeCloseTo(37, 9)
+  })
+
+  it('rotate() gira alrededor del centro y conserva el zoom', () => {
+    const { canvas, last } = dropper()
+    canvas.zoom(1.5)
+    canvas.rotate(-15)
+    expect(last()).toEqual({ zoom: 1.5, x: 0.5, y: 0.5, angle: 345 })
+  })
 })

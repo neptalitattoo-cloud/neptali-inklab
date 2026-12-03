@@ -154,7 +154,8 @@ export function rotateBy(view: View, degrees: number): View {
 export function gestureView(stage: Stage, start: View, from: Point, to: Point, ratio: number, degrees: number): View {
   const image = toImage(stage, start, from)
   const angle = normalizeAngle(start.angle + degrees)
-  const zoom = clampZoom(viewScale(stage, start) * ratio / fitScale(stage, angle))
+  const refit = angle === start.angle ? 1 : fitScale(stage, start.angle) / fitScale(stage, angle)
+  const zoom = clampZoom(start.zoom * ratio * refit)
   return clampView(placeAt(stage, { ...start, zoom, angle }, image, to))
 }
 

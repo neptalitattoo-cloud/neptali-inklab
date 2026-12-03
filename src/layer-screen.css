@@ -43,9 +43,46 @@ html.layer-screen-open { overflow: hidden; overscroll-behavior: none; }
 
 .layer-toolbar-title { display: flex; align-items: center; gap: 12px; }
 .layer-toolbar button, .layer-inspector button, .layer-inspector select { min-height: 44px; }
-.layer-toolbar .zoom-tools { display: flex; gap: 4px; padding: 0; align-items: center; }
+.layer-toolbar .zoom-tools { display: flex; gap: 4px; padding: 0; margin-top: 0; align-items: center; }
 .layer-toolbar .zoom-tools button { min-width: 44px; }
 .layer-toolbar .zoom-tools #layer-zoom-reset { min-width: 64px; }
+
+.layer-view-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.layer-toolbar .rotate-tools { display: flex; gap: 4px; align-items: center; }
+.layer-toolbar .rotate-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 44px;
+  padding-inline: 4px;
+  line-height: 1;
+}
+.rotate-tools button span { font-size: 1.15rem; }
+.rotate-tools button small { font-size: .68rem; font-weight: 700; }
+.layer-toolbar .rotate-tools #layer-rotate-reset { min-width: 56px; font-variant-numeric: tabular-nums; }
+/* Hold to compare: no long-press callout, magnifier, text selection or browser gesture. */
+.hold-original {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+  white-space: nowrap;
+}
+.hold-original[aria-pressed=true] { color: #fff; background: var(--accent); border-color: var(--accent); }
+.layer-map-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #282322d9;
+  color: #fff;
+  font-size: .8rem;
+  font-weight: 650;
+  pointer-events: none;
+}
+#layer-screen.showing-original #layer-motif { cursor: default; }
 
 .layer-map {
   position: relative;
@@ -140,6 +177,20 @@ html.layer-screen-open { overflow: hidden; overscroll-behavior: none; }
   .layer-toolbar .segmented button { padding-inline: 5px; }
   .layer-toolbar .zoom-tools button { padding-inline: 5px; }
   #close-layer-screen { padding-inline: 7px; }
+  /* Phones in portrait: rotation and «original» get their own row. */
+  .layer-view-tools { flex: 1 1 100%; justify-content: space-between; gap: 4px; }
+  .hold-original { padding-inline: 8px; }
+}
+
+@media (max-width: 370px) {
+  /* Visually «original»; the accessible name stays «Ver original». */
+  .hold-original .hold-verb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* Phones in landscape: keep a single toolbar row to leave height for the map. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .layer-toolbar { gap: 4px 8px; padding-block: 4px; }
+  .layer-toolbar h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 @media (max-width: 350px) {
