@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { hexToRgb, labToHex, rgbToLab } from '../src/core/color-space'
-import { formatWhen, OWNED_ITEMS, type InventoryItem } from '../src/core/inventory'
+import { formatWhen, OWNED_ITEMS, RESERVA_LABEL, type InventoryItem } from '../src/core/inventory'
 import { DEFAULT_CAMERA, DEFAULT_SETTINGS, PROJECT_VERSION, type Project } from '../src/core/model'
 import { applicationOrder, canUndoLayer, layerProgress, setLayerDone } from '../src/core/order'
 import { recommendLayerInks } from '../src/core/recommend'
@@ -21,7 +21,15 @@ function fixture(): Project {
 const [red, blue] = ['RADEVO30-BARRED', 'RADEVO30-NICBLU'].map((sku) => OWNED_ITEMS.find((item) => item.sku === sku)!)
 const black = OWNED_ITEMS.find(({ name }) => /Union Black/.test(name))!
 const white = OWNED_ITEMS.find(({ name }) => /Mixing White/.test(name))!
-const solution = OWNED_ITEMS.find(({ role }) => role === 'diluyente')!
+const solution = OWNED_ITEMS.find(({ name }) => /Shading Solution/.test(name))!
+
+const color = (hex: string) => ({ kind: 'color' as const, hex, lab: rgbToLab(...hexToRgb(hex)) })
+const colorInk = (id: string, approxHex: string): InventoryItem => ({ ...red, id, name: id, approxHex })
+function between(first: InventoryItem, second: InventoryItem, ratio = .5) {
+  const a = color(first.approxHex!).lab, b = color(second.approxHex!).lab
+  const lab = { l: a.l * ratio + b.l * (1 - ratio), a: a.a * ratio + b.a * (1 - ratio), b: a.b * ratio + b.b * (1 - ratio) }
+  return { kind: 'color' as const, hex: labToHex(lab), lab }
+}
 
 describe('Cuentagotas y tintas', () => {
   it('muestrea zonas separadas con la misma capa e ignora huecos y puntos fuera del mapa', () => {
@@ -48,40 +56,70 @@ describe('Cuentagotas y tintas', () => {
 
   it('ordena por ΔE00 solo los botes disponibles con referencia y ofrece hasta dos alternativas', () => {
     const wishlist: InventoryItem = { ...red, id: 'pedido', origin: 'wishlist' }
-    const hex = red.approxHex!
-    const entry = { kind: 'color' as const, hex, lab: rgbToLab(...hexToRgb(hex)) }
+    const entry = color(red.approxHex!)
     const exact = recommendLayerInks(entry, [red, blue, black, white, wishlist])
-    expect(exact.bottles).toHaveLength(3)
-    expect(exact.bottles[0]).toMatchObject({ label: red.name, score: 0 })
-    expect(exact.mix).toBeUndefined()
-    const { bottles } = recommendLayerInks(entry, [blue, black, white, wishlist, solution])
-    expect(bottles.map(({ score }) => score)).toEqual([...bottles].map(({ score }) => score).sort((a, b) => a - b))
-    expect(bottles.flatMap(({ components }) => components.map(({ id }) => id))).toEqual(expect.arrayContaining([blue.id, black.id, white.id]))
-    expect(recommendLayerInks(entry, [wishlist, solution])).toEqual({ bottles: [], mix: undefined })
+    expect(exact.matches).toHaveLength(3)
+    expect(exact.matches[0]).toMatchObject({ label: red.name, score: 0 })
+    expect(exact.matches.some(({ approximate }) => approximate)).toBe(false)
+    const scores = exact.matches.map(({ score }) => score!)
+    expect(scores).toEqual([...scores].sort((a, b) => a - b))
+    expect(recommendLayerInks(entry, [wishlist, solution])).toEqual({ matches: [], distant: true, neutral: false })
   })
 
-  it('propone una mezcla aproximada en Lab con partes de dos tintas propias si hace falta', () => {
+  it('sugiere lavados y tintas neutras para grises y colores de croma bajo', () => {
     const gray = { kind: 'gris' as const, hex: '#777777', value: 5 }
-    const { bottles, mix } = recommendLayerInks(gray, [black, white])
-    expect(bottles[0].score).toBeGreaterThan(12)
-    expect(mix?.score).toBeCloseTo(0)
-    expect(mix).toMatchObject({ approximate: true, hex: labToHex({ l: 50, a: 0, b: 0 }) })
-    expect(mix?.label).toMatch(/1:1, aproximado/)
-    expect(mix?.components).toEqual(expect.arrayContaining([{ id: black.id, parts: 1 }, { id: white.id, parts: 1 }]))
-    expect(recommendLayerInks(gray, [black, { ...white, origin: 'wishlist' }, solution]).mix).toBeUndefined()
+    const items = [red, blue, black, white, solution]
+    for (const entry of [gray, { ...color('#807C78'), lab: { l: 50, a: 3, b: 7 } }]) {
+      const { matches, neutral } = recommendLayerInks(entry, items)
+      expect(neutral).toBe(true)
+      expect(matches.map(({ label }) => label)).toEqual([
+        expect.stringContaining('Lavado claro'), expect.stringContaining('Lavado medio'), white.name,
+      ])
+      expect(matches[0].components).toEqual([{ id: black.id, parts: 1 }, { id: solution.id, parts: 3 }])
+      expect(matches.every(({ score, approximate }) => score === undefined && !approximate)).toBe(true)
+    }
+    expect(recommendLayerInks(gray, [black, white]).matches.map(({ label }) => label)).toEqual([white.name])
+    expect(recommendLayerInks({ ...gray, value: 0, hex: '#FFFFFF' }, items).matches[0])
+      .toMatchObject({ label: RESERVA_LABEL, components: [] })
+  })
+
+  it('limita las mezclas a tonos vecinos y exige una mejora de al menos 3 ΔE00', () => {
+    const orange = colorInk('Naranja', '#FF9700')
+    const green = colorInk('Verde', '#25AE38')
+    const accepted = recommendLayerInks(between(red, orange), [red, orange])
+    const [best, mix] = accepted.matches
+    expect(mix).toMatchObject({ approximate: true, score: 0 })
+    expect(mix.label).toContain('1:1, aproximado')
+    expect(best.score! - mix.score!).toBeGreaterThanOrEqual(3)
+
+    const rejected = recommendLayerInks(between(red, green), [red, green])
+    expect(rejected).toEqual({ matches: [], distant: true, neutral: false })
+    const close = recommendLayerInks(between(red, orange, .9), [red, orange])
+    expect(close.matches[0].score).toBeGreaterThan(3)
+    expect(close.matches.some(({ approximate }) => approximate)).toBe(false)
+  })
+
+  it('admite blanco, negro o diluyente con referencia como ajuste de una tinta de color', () => {
+    for (const neutral of [black, white, { ...solution, approxHex: '#FDFDFD' }]) {
+      const withReference = { ...neutral, approxHex: neutral.approxHex ?? (neutral.role === 'negro' ? '#000000' : '#FFFFFF') }
+      const { matches } = recommendLayerInks(between(red, withReference), [red, withReference])
+      expect(matches.find(({ approximate }) => approximate)?.components.map(({ id }) => id)).toEqual([red.id, neutral.id])
+    }
   })
 })
 
 describe('Progreso por capa', () => {
-  it('calcula el total, avanza en el orden de aplicación y vuelve a las capas pendientes', () => {
+  it('excluye el papel del contador y de las sugerencias, aunque esté marcado en un proyecto anterior', () => {
     let project = fixture()
     const layers = applicationOrder(project.map)
     const [dark, light] = layers
-    expect(layerProgress(layers, project.progress)).toEqual({ done: new Set(), total: 2, next: dark })
-    project = setLayerDone(project, light, 2, true)
-    expect(layerProgress(layers, project.progress, light.index)).toEqual({ done: new Set([light.index]), total: 2, next: dark })
+    expect(layerProgress(layers, project.progress)).toEqual({ done: new Set(), total: 1, next: dark })
+    expect(setLayerDone(project, light, 2, true)).toBe(project)
+    project.progress[light.zoneIds[0]] = { status: 'hecho', beforeLayerCheck: 'pendiente' }
+    expect(layerProgress(layers, project.progress, light.index)).toEqual({ done: new Set(), total: 1, next: dark })
     project = setLayerDone(project, dark, 1, true)
-    expect(layerProgress(layers, project.progress, dark.index)).toEqual({ done: new Set([light.index, dark.index]), total: 2, next: undefined })
+    expect(layerProgress(layers, project.progress, dark.index)).toEqual({ done: new Set([dark.index]), total: 1, next: undefined })
+    expect(setLayerDone(project, light, 2, false).progress[light.zoneIds[0]]).toBeUndefined()
     expect(layerProgress([], {})).toEqual({ done: new Set(), total: 0, next: undefined })
   })
 
@@ -108,7 +146,7 @@ describe('Progreso por capa', () => {
     const store = new ProjectStore('progreso-capas')
     await store.save(setLayerDone(project, dark, 1, true, savedInk, at))
     const restored = (await new ProjectStore('progreso-capas').load())!
-    expect(restored.log).toEqual([{ action: 'hecho', layer: 1, hex: dark.entry.hex, zoneIds: dark.zoneIds, ink: savedInk, at }])
+    expect(restored.log).toEqual([{ action: 'hecho', layer: 1, hex: dark.entry.hex, grayValue: 10, zoneIds: dark.zoneIds, ink: savedInk, at }])
     expect(formatWhen(restored.log[0].at)).toContain('15:15')
     expect(layerProgress([dark], restored.progress).done.size).toBe(1)
     expect(canUndoLayer(dark, restored.progress)).toBe(true)

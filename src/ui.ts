@@ -10,6 +10,10 @@ export const formats = {
   scale: new Intl.NumberFormat('es-AT', { maximumFractionDigits: 4 }),
 }
 
+export function layerName(order: number, hex: string, grayValue?: number | null) {
+  return `Capa ${order} · ${grayValue == null ? hex : `Gris ${formats.value.format(grayValue)}`}`
+}
+
 export function areaLabel(areaMm2: number) {
   return (areaMm2 > 0 && areaMm2 < 0.01 ? '< 0,01' : formats.value.format(areaMm2)) + ' mm²'
 }

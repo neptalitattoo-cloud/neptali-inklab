@@ -1,5 +1,5 @@
 import { rgbToLab, hexToRgb } from './color-space'
-import { getProgress } from './model'
+import { getProgress, isPaperLayer } from './model'
 import type { FragmentMap, LayerInk, PaletteEntry, Progress, Project, Status } from './model'
 
 export interface PaletteRow {
@@ -47,12 +47,13 @@ export function layerStatus(layer: PaletteRow, progress: Readonly<Record<string,
 }
 
 export function layerProgress(layers: readonly PaletteRow[], progress: Project['progress'], selected?: number) {
+  const active = layers.filter(({ entry }) => !isPaperLayer(entry))
   const done = new Set<number>()
-  for (const layer of layers) if (layerStatus(layer, progress) === 'hecho') done.add(layer.index)
-  const start = layers.findIndex(({ index }) => index === selected) + 1
-  const next = layers.slice(start).find(({ index }) => !done.has(index)) ??
-    layers.slice(0, start).find(({ index }) => !done.has(index))
-  return { done, total: layers.length, next }
+  for (const layer of active) if (layerStatus(layer, progress) === 'hecho') done.add(layer.index)
+  const start = active.findIndex(({ index }) => index === selected)
+  const next = active.slice(start + 1).find(({ index }) => !done.has(index)) ??
+    (start > 0 ? active.slice(0, start).find(({ index }) => !done.has(index)) : undefined)
+  return { done, total: active.length, next }
 }
 
 export function canUndoLayer(layer: PaletteRow, progress: Project['progress']) {
@@ -60,7 +61,7 @@ export function canUndoLayer(layer: PaletteRow, progress: Project['progress']) {
 }
 
 export function setLayerDone(project: Project, layer: PaletteRow, order: number, done: boolean, ink?: LayerInk, at = new Date().toISOString()): Project {
-  if (done ? layerStatus(layer, project.progress) === 'hecho' : !canUndoLayer(layer, project.progress)) return project
+  if (done ? isPaperLayer(layer.entry) || layerStatus(layer, project.progress) === 'hecho' : !canUndoLayer(layer, project.progress)) return project
   const progress = { ...project.progress }
   for (const id of layer.zoneIds) {
     const { status, beforeLayerCheck, ...work } = getProgress(project, id)
@@ -74,6 +75,9 @@ export function setLayerDone(project: Project, layer: PaletteRow, order: number,
   }
   return {
     ...project, progress,
-    log: [...project.log, { action: done ? 'hecho' : 'deshecho', layer: order, hex: layer.entry.hex, zoneIds: layer.zoneIds, ink, at }],
+    log: [...project.log, {
+      action: done ? 'hecho' : 'deshecho', layer: order, hex: layer.entry.hex,
+      grayValue: layer.entry.kind === 'gris' ? layer.entry.value : null, zoneIds: layer.zoneIds, ink, at,
+    }],
   }
 }

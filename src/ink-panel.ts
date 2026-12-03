@@ -17,7 +17,7 @@ import {
 } from './core/inventory'
 import type { InkAssignment, PaletteEntry, Project, SessionLogEntry } from './core/model'
 import { recommendOwned, recommendWishlist, type Recommendation } from './core/recommend'
-import { element, setText } from './ui'
+import { element, layerName, setText } from './ui'
 
 export function usableBottles(items: readonly InventoryItem[]): InventoryItem[] {
   return items.filter((item) => item.origin !== 'wishlist' && item.role !== 'diluyente')
@@ -141,7 +141,7 @@ function renderSuggestion(rec: Recommendation) {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'suggestion'
-  button.dataset.pick = rec.kind === 'mezcla' ? 'mix:' + rec.id : 'item:' + rec.id
+  button.dataset.pick = rec.kind === 'reserva' ? RESERVA_ID : rec.kind === 'mezcla' ? 'mix:' + rec.id : 'item:' + rec.id
   renderInkLabel(button, rec.label, rec.approxHex)
   const detail = document.createElement('span')
   detail.className = 'helper'
@@ -167,13 +167,17 @@ export function renderRecommendations(entry: PaletteEntry | undefined, inventory
   element('wishlist-list').replaceChildren(...wishes.map((rec) => renderWish(rec.label, rec.approxHex, rec.searchUrl, rec.detail)))
 }
 
-export function renderSessionLog(log: SessionLogEntry[], target = element('session-log')) {
+export function renderSessionLog(log: SessionLogEntry[], palette: readonly PaletteEntry[], target = element('session-log')) {
   const items = log.slice(-12).reverse().map((entry) => {
     const item = document.createElement('li')
     item.className = 'log-item'
     if (entry.action) {
       const { layer, hex, zoneIds, ink, action } = entry
-      item.textContent = `Capa ${layer} · ${hex} · ${action === 'hecho' ? 'Hecha' : 'Marca deshecha'} · `
+      const previousGray = entry.grayValue === undefined
+        ? palette.find((tone) => tone.kind === 'gris' && tone.hex === hex)
+        : undefined
+      const grayValue = previousGray?.kind === 'gris' ? previousGray.value : entry.grayValue
+      item.textContent = `${layerName(layer, hex, grayValue)} · ${action === 'hecho' ? 'Hecha' : 'Marca deshecha'} · `
       if (action === 'hecho') item.append(`${ink?.label ?? 'Sin tinta registrada'} · `)
     } else {
       item.textContent = `${entry.zona} · ${entry.tinta} · `

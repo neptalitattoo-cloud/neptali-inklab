@@ -12,6 +12,7 @@ html.layer-screen-open { overflow: hidden; overscroll-behavior: none; }
   border: 0;
   border-radius: 0;
   overflow: hidden;
+  touch-action: none;
   color: var(--ink);
   background: var(--card);
   box-shadow: none;
@@ -80,25 +81,28 @@ html.layer-screen-open { overflow: hidden; overscroll-behavior: none; }
   grid-row: 3;
   overflow: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: 0 12px;
   overflow-wrap: anywhere;
 }
 .layer-inspector-scroll h3 { margin: 0 0 6px; font-size: .9rem; }
 .layer-inspector-scroll ol { display: grid; gap: 6px; padding: 0; list-style: none; }
-.layer-inspector-scroll label { margin-top: 8px; }
+.layer-inspector-scroll label { margin: 0 0 8px; }
+.layer-inspector-scroll select { width: 100%; }
 #layer-ink-matches li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   gap: 8px;
   padding: 6px 8px;
   background: var(--readout);
   border-radius: 7px;
 }
+#layer-ink-matches li:has(.swatch) { grid-template-columns: auto minmax(0, 1fr); }
 #layer-ink-matches li .swatch { margin-top: 2px; }
 #layer-ink-matches .helper { display: block; }
 #layer-ink-reference { margin-top: 6px; }
-#layer-session-log-box summary { min-height: 44px; padding: 10px 0; }
+#layer-list-box summary, #layer-session-log-box summary { min-height: 44px; padding: 10px 0; }
+#layer-list button { width: 100%; text-align: start; }
 #layer-session-log li { border-top: 1px solid var(--line); padding-block: 6px; }
 #layer-session-log li summary { color: var(--muted); font-size: .875rem; }
 #layer-session-log li p { font-size: .875rem; }
@@ -116,6 +120,7 @@ html.layer-screen-open { overflow: hidden; overscroll-behavior: none; }
   background: var(--card);
 }
 .layer-inspector-footer > div { flex: 1 1 140px; min-width: 0; }
+#layer-used-summary { flex-basis: 100%; overflow-wrap: anywhere; }
 #layer-error { flex-basis: 100%; color: var(--accent); }
 
 @media (orientation: portrait) {

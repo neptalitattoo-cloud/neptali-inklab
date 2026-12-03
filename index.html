@@ -148,7 +148,7 @@
 
           <section id="step-panel-4" class="step-panel" aria-label="Asignar cap/tinta" hidden>
             <p class="instruction">Elige la tinta de esta zona</p>
-            <label class="standalone" id="ink-pick-label" for="ink-pick">Mis tintas
+            <label class="standalone" id="ink-pick-label" for="ink-pick">Tinta de la zona
               <select id="ink-pick"></select>
             </label>
             <p id="approx-note" class="helper">Colores aproximados por el nombre, no medidos en laboratorio. El cap es opcional.</p>
@@ -217,7 +217,7 @@
       <div id="layer-screen">
         <header class="layer-toolbar">
           <div class="layer-toolbar-title">
-            <button id="close-layer-screen" type="button" aria-label="Cerrar pantalla completa" autofocus><span aria-hidden="true">←</span> Salir</button>
+            <button id="close-layer-screen" type="button" autofocus><span aria-hidden="true">←</span> Salir</button>
             <h2 id="layer-screen-title">Cuentagotas</h2>
           </div>
           <div class="segmented" role="group" aria-label="Vista del mapa">
@@ -241,17 +241,21 @@
               <p id="layer-sample-detail" class="helper"></p>
             </div>
           </div>
-          <p id="layer-prompt">Toca una zona del mapa para elegir su capa.</p>
+          <p id="layer-prompt">Toca una zona del mapa o elige una capa de la lista.</p>
           <div class="layer-inspector-scroll">
             <div id="layer-ink-options" hidden>
-              <h3>Tintas que tienes a mano</h3>
-              <p id="layer-no-inks" class="helper" hidden>No hay tintas con referencia de color disponibles en Mis tintas.</p>
-              <ol id="layer-ink-matches"></ol>
-              <p id="layer-ink-reference" class="helper" hidden>Referencias digitales aproximadas. Un ΔE00 menor indica más parecido.</p>
               <label id="layer-ink-used-field" class="standalone" hidden>Tinta o mezcla usada
                 <select id="layer-ink-used"></select>
               </label>
+              <h3>Tintas que tienes a mano</h3>
+              <p id="layer-no-inks" class="helper" hidden></p>
+              <ol id="layer-ink-matches"></ol>
+              <p id="layer-ink-reference" class="helper" hidden>Referencias digitales aproximadas. Un ΔE00 menor indica más parecido.</p>
             </div>
+            <details id="layer-list-box">
+              <summary>Elegir capa</summary>
+              <ol id="layer-list" aria-label="Capas en orden de aplicación"></ol>
+            </details>
             <details id="layer-session-log-box">
               <summary>Registro de esta sesión <span class="helper">(hora de Viena)</span></summary>
               <ol id="layer-session-log"></ol>
@@ -265,6 +269,8 @@
             </div>
             <button id="layer-done" type="button" class="primary" hidden><span aria-hidden="true">✓</span> Hecho</button>
             <button id="layer-undo" type="button" hidden>Deshacer</button>
+            <button id="layer-next-button" type="button" aria-describedby="layer-next" hidden>Siguiente capa</button>
+            <p id="layer-used-summary" class="helper" role="status" hidden></p>
             <p id="layer-error" class="helper" role="alert" hidden></p>
           </div>
         </aside>

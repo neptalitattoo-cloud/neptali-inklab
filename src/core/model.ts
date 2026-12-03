@@ -97,6 +97,7 @@ export interface LayerLogEntry {
   action: 'hecho' | 'deshecho'
   layer: number
   hex: string
+  grayValue?: number | null
   zoneIds: string[]
   ink?: LayerInk
   at: string
@@ -166,6 +167,10 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export const getProgress = (project: Project, id: string): Progress =>
   project.progress[id] ?? { status: 'pendiente' }
+
+export function isPaperLayer(entry: PaletteEntry): boolean {
+  return entry.kind === 'gris' && entry.value === 0
+}
 
 export function setProgress(project: Project, id: string, update: Partial<Progress>): Project {
   if (id !== project.selectedId) return project

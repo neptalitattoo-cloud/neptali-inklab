@@ -9,7 +9,7 @@ import { COLOR_SHARE_THRESHOLD } from './core/detect'
 import { mergeInventory, parseCatalogFile } from './core/import-catalog'
 import { findInventoryItems, inventoryItems, RESERVA_ID, type InventoryItem } from './core/inventory'
 import {
-  DEFAULT_CAMERA, DEFAULT_SETTINGS, GRAY_LIMITS, getProgress, PROJECT_VERSION, replaceMap, resizeProject, setProgress,
+  DEFAULT_CAMERA, DEFAULT_SETTINGS, GRAY_LIMITS, getProgress, isPaperLayer, PROJECT_VERSION, replaceMap, resizeProject, setProgress,
 } from './core/model'
 import type { Camera, Cap, Ink, Mode, ModeSource, Project, Settings, Status } from './core/model'
 import { openImage, processImage, releaseCanvas } from './image'
@@ -21,13 +21,15 @@ import { applicationOrder, layerStatus } from './core/order'
 import { ownedFits, recommendOwned } from './core/recommend'
 import { ProjectStore } from './persistence'
 import { connectLayerScreen } from './layer-screen'
-import { areaLabel, element, errorText, formats, setText } from './ui'
+import { areaLabel, element, errorText, formats, layerName, setText } from './ui'
 
 const store = new ProjectStore()
 let extras: InventoryItem[] = []
 let inventory = inventoryItems(extras)
 let unavailable = new Set<string>()
 let availableInks = inventory
+let extrasRead = false
+let availabilityRead = false
 const inventorySearch = element<HTMLInputElement>('inventory-search')
 const fieldset = element<HTMLFieldSetElement>('settings')
 const modeSetting = element('mode-setting')
@@ -75,7 +77,11 @@ const canvas = new MotifCanvas(canvasElement, (fragment) => {
   revealAfterCanvasClick = !busy && !!fragment
   selectZone(fragment?.id ?? null)
 }, changeCamera)
-const layerScreen = connectLayerScreen(commit)
+const layerScreen = connectLayerScreen(commit, (open) => {
+  canvas.setPaused(open)
+  if (open) canvas.finishWheel()
+  else renderCanvas()
+})
 
 function showError(message = '') {
   setText('app-error', message)
@@ -245,7 +251,9 @@ function renderPalette(snapshot: Project) {
   for (const [index, layer] of layers.entries()) {
     const status = layerStatus(layer, snapshot.progress)
     statuses[index].dataset.status = status
-    statuses[index].textContent = status === 'hecho' ? 'Hecha' : status === 'en curso' ? 'En curso' : 'Pendiente'
+    statuses[index].textContent = isPaperLayer(layer.entry) ? 'Reserva'
+      : status === 'hecho' ? 'Hecha' : status === 'en curso' ? 'En curso' : 'Pendiente'
+    if (isPaperLayer(layer.entry)) delete statuses[index].dataset.status
   }
 }
 
@@ -265,12 +273,12 @@ function renderLayerRows(mode: Mode) {
     swatch.className = 'swatch'
     swatch.setAttribute('aria-hidden', 'true')
     swatch.style.backgroundColor = row.entry.hex
-    const name = row.entry.kind === 'gris' ? formats.value.format(row.entry.value) : row.entry.hex
+    const name = layerName(index + 1, row.entry.hex, row.entry.kind === 'gris' ? row.entry.value : null)
     const ink = row.entry.kind === 'color' && ownedFits(row.entry, availableInks) ? recommendOwned(row.entry, availableInks)[0]?.label : undefined
     const fit = row.entry.kind === 'color' ? (ink ? 'bote ' + ink : 'sin bote cercano') : ''
     const title = document.createElement('span')
     title.className = 'layer-title'
-    title.append(swatch, row.entry.kind === 'gris' ? `Gris ${name}` : `${index + 1}. ${name}`)
+    title.append(swatch, name)
     const detail = document.createElement('small')
     const share = formats.value.format(Math.round(row.share * 1000) / 10) + ' %'
     const zones = row.zones === 1 ? '1 zona' : `${row.zones} zonas`
@@ -279,8 +287,7 @@ function renderLayerRows(mode: Mode) {
     status.className = 'status-chip layer-status'
     detail.textContent = `${share} · ${zones}`
     button.append(title, detail)
-    const prefix = gray ? (row.entry.kind === 'gris' ? 'Tono ' : 'Color recuperado ') : 'Paso ' + (index + 1) + ', color '
-    button.setAttribute('aria-label', `${prefix}${name}, ${share} del diseño, ${zones}` + (fit ? ', ' + fit : ''))
+    button.setAttribute('aria-label', `${name}, ${share} del diseño, ${zones}` + (fit ? ', ' + fit : ''))
     button.setAttribute('aria-describedby', status.id)
     if (fit) {
       const suggestion = document.createElement('small')
@@ -330,7 +337,7 @@ function renderSession(snapshot: Project) {
     : 'No hay zonas para tocar. Revisa el fondo en Más opciones.')
   if (renderedLog !== snapshot.log) {
     renderedLog = snapshot.log
-    renderSessionLog(snapshot.log)
+    renderSessionLog(snapshot.log, map.palette)
     element<HTMLDetailsElement>('session-log-box').open = snapshot.log.length > 0
   }
   if (!fragment) {
@@ -687,7 +694,16 @@ const openCap = connectCapForm((data, ink) => {
 })
 element('open-cap').addEventListener('click', () => { if (project) openCap(catalogInks()) })
 
+const extrasReadError = 'No se pudieron leer las tintas añadidas. Vuelve a cargar la página para poder guardar cambios en el catálogo.'
+const availabilityReadError = 'No se pudo leer la disponibilidad. Vuelve a cargar la página para poder cambiarla.'
+
+function inventoryFeedback(message: string) {
+  setText('inventory-feedback', message)
+  element('inventory-feedback').hidden = !message
+}
+
 function persistExtras(items: InventoryItem[]) {
+  if (!extrasRead) throw new Error(extrasReadError)
   extras = items
   inventory = inventoryItems(extras)
   refreshInventory()
@@ -706,6 +722,11 @@ function filterInventory() {
 }
 
 function setInkAvailability(id: string, available: boolean) {
+  if (!availabilityRead) {
+    inventoryFeedback(availabilityReadError)
+    filterInventory()
+    return
+  }
   if (available === !unavailable.has(id)) return
   if (available) unavailable.delete(id)
   else unavailable.add(id)
@@ -714,7 +735,10 @@ function setInkAvailability(id: string, available: boolean) {
   render()
 }
 
-inventorySearch.addEventListener('input', filterInventory)
+inventorySearch.addEventListener('input', () => {
+  if (extrasRead && availabilityRead) inventoryFeedback('')
+  filterInventory()
+})
 element('inventory-list').addEventListener('change', (event) => {
   if (event.target instanceof HTMLInputElement) setInkAvailability(event.target.value, event.target.checked)
 })
@@ -732,8 +756,17 @@ element('inventory-add').addEventListener('click', () => {
   const matches = query ? findInventoryItems(inventory, query) : []
   const match = matches.find(({ sku }) => sku?.toLowerCase() === query.toLowerCase()) ?? (matches.length === 1 ? matches[0] : undefined)
   if (match) {
-    setInkAvailability(match.id, true)
-    filterInventory()
+    if (!availabilityRead) inventoryFeedback(availabilityReadError)
+    else if (!unavailable.has(match.id)) inventoryFeedback(`${match.name} ya está disponible.`)
+    else {
+      setInkAvailability(match.id, true)
+      filterInventory()
+      inventoryFeedback(`${match.name} se marcó como disponible.`)
+    }
+  } else if (matches.length > 1) {
+    inventoryFeedback('Hay varias coincidencias. Escribe el SKU exacto o marca la tinta en la lista.')
+  } else if (!extrasRead) {
+    inventoryFeedback(extrasReadError)
   } else {
     openInkForm(/^[a-z0-9][a-z0-9._/-]{0,39}$/i.test(query) ? query : '')
   }
@@ -744,12 +777,14 @@ element('ink-form').addEventListener('submit', (event) => {
   event.preventDefault()
   try {
     const item = fromForm()
-    if (inventory.some(({ id }) => id === item.id)) {
-      setInkAvailability(item.id, true)
-      filterInventory()
-    } else {
-      persistExtras(mergeInventory(extras, [item]))
+    const existing = inventory.find(({ id }) => id === item.id)
+    if (existing) {
+      throw new Error(item.sku
+        ? `El SKU ${item.sku} ya pertenece a ${existing.name}. Busca esa tinta en Mis tintas.`
+        : `Ya hay una ficha para ${existing.name}. Escribe un SKU distinto para añadir otra presentación.`)
     }
+    persistExtras(mergeInventory(extras, [item]))
+    inventoryFeedback(`${item.name} se añadió a Mis tintas.`)
     inkDialog.close()
   } catch (error) {
     const message = element('ink-form-error')
@@ -766,8 +801,8 @@ element<HTMLInputElement>('catalog-file').addEventListener('change', async (even
   if (!file) return
   const result = parseCatalogFile(file.name, await file.text())
   const added = result.items.filter((item) => item.origin !== 'wishlist')
-  if (added.length) persistExtras(mergeInventory(extras, added))
-  const message = added.length
+  if (added.length && extrasRead) persistExtras(mergeInventory(extras, added))
+  const message = added.length && !extrasRead ? extrasReadError : added.length
     ? 'Importadas ' + added.length + (added.length === 1 ? ' tinta' : ' tintas') + (result.errors.length ? '. ' + result.errors[0] : '.')
     : (result.errors[0] || 'No se encontraron tintas en el archivo.')
   for (const id of ['import-feedback', 'inventory-feedback']) {
@@ -778,15 +813,25 @@ element<HTMLInputElement>('catalog-file').addEventListener('change', async (even
 })
 
 async function restore() {
+  const [storedInks, storedAvailability, savedProject] = await Promise.allSettled([
+    store.loadInventory(), store.loadUnavailableInks(), store.load(),
+  ])
+  if (storedInks.status === 'fulfilled') {
+    extrasRead = true
+    extras = storedInks.value
+  }
+  if (storedAvailability.status === 'fulfilled') {
+    availabilityRead = true
+    unavailable = storedAvailability.value
+  }
+  inventory = inventoryItems(extras)
+  refreshInventory()
+  filterInventory()
+  const inventoryErrors = [extrasRead ? '' : extrasReadError, availabilityRead ? '' : availabilityReadError].filter(Boolean).join(' ')
+  if (inventoryErrors) inventoryFeedback(inventoryErrors)
   try {
-    const [storedInks, storedAvailability, snapshot] = await Promise.all([
-      store.loadInventory(), store.loadUnavailableInks(), store.load(),
-    ])
-    extras = storedInks
-    unavailable = storedAvailability
-    inventory = inventoryItems(extras)
-    refreshInventory()
-    filterInventory()
+    if (savedProject.status === 'rejected') throw savedProject.reason
+    const snapshot = savedProject.value
     if (snapshot) {
       const { mode, settings, widthCm, map } = snapshot
       const result = await openImage(snapshot.original.blob, { mode, settings, widthCm, savedMap: map })

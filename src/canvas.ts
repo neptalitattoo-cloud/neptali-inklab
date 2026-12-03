@@ -22,6 +22,8 @@ export class MotifCanvas {
   private pinch?: { distance: number; camera: Camera; mid: Point }
   private wheelTimer?: ReturnType<typeof setTimeout>
   private gesture?: { camera: Camera; mid: Point }
+  private frame?: number
+  private paused = false
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -49,6 +51,7 @@ export class MotifCanvas {
   }
 
   update(project?: Project, original?: HTMLCanvasElement, map?: HTMLCanvasElement) {
+    if (this.paused) return
     const previous = this.project
     this.project = project
     this.original = original
@@ -74,6 +77,11 @@ export class MotifCanvas {
     this.onCamera(zoom === 1 ? DEFAULT_CAMERA : { ...this.camera, zoom })
   }
 
+  setPaused(paused: boolean) {
+    this.paused = paused
+    if (paused) this.cancelDraw()
+  }
+
   finishWheel() {
     if (this.wheelTimer === undefined) return
     clearTimeout(this.wheelTimer)
@@ -82,6 +90,7 @@ export class MotifCanvas {
   }
 
   private resize() {
+    if (this.paused) return
     const { width: cssWidth, height: cssHeight } = this.canvas.getBoundingClientRect()
     this.cssWidth = cssWidth
     this.cssHeight = cssHeight
@@ -151,6 +160,8 @@ export class MotifCanvas {
   }
 
   private draw() {
+    this.cancelDraw()
+    if (this.paused) return
     const { context: ctx, dpr, project } = this
     const raster = project?.view === 'original' ? this.original : this.map
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -174,6 +185,23 @@ export class MotifCanvas {
     ctx.drawImage(this.overlay, x, y, width * scale, height * scale)
     const selected = project.selectedId && fragments.find((fragment) => fragment.id === project.selectedId)
     if (selected) this.drawLabel(selected, x, y, scale, project.progress[selected.id]?.status === 'hecho')
+  }
+
+  private cancelDraw() {
+    if (this.frame === undefined) return
+    cancelAnimationFrame(this.frame)
+    this.frame = undefined
+  }
+
+  private scheduleCameraDraw() {
+    if (this.paused || this.frame !== undefined) return
+    this.frame = requestAnimationFrame(() => {
+      this.frame = undefined
+      // The layer screen redraws through its camera callback. The main canvas
+      // commits its camera only when the gesture ends.
+      if (this.paintLayers) this.reportCamera()
+      else this.draw()
+    })
   }
 
   private drawLabel(fragment: Fragment, x: number, y: number, scale: number, done: boolean) {
@@ -254,7 +282,7 @@ export class MotifCanvas {
       const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.cssHeight : 1
       this.camera = this.pan(this.camera, -event.deltaX * step, -event.deltaY * step)
     }
-    this.draw()
+    this.scheduleCameraDraw()
     clearTimeout(this.wheelTimer)
     this.wheelTimer = setTimeout(() => this.finishWheel(), WHEEL_IDLE_MS)
   }
@@ -277,7 +305,7 @@ export class MotifCanvas {
     if (!this.gesture || this.pointers.size || !Number.isFinite(event.scale) || event.scale <= 0) return
     const { camera, mid } = this.gesture
     this.camera = this.zoomAround(camera, camera.zoom * event.scale, mid.x, mid.y)
-    this.draw()
+    this.scheduleCameraDraw()
   }
 
   private endGesture(event: Event) {
@@ -333,7 +361,7 @@ export class MotifCanvas {
       const { camera, mid } = this.pinch
       const zoomed = this.zoomAround(camera, camera.zoom * distance / this.pinch.distance, mid.x, mid.y)
       this.camera = this.pan(zoomed, (a.x + b.x) / 2 - mid.x, (a.y + b.y) / 2 - mid.y)
-      this.draw()
+      this.scheduleCameraDraw()
       return
     }
     const { drag, project } = this
@@ -342,7 +370,7 @@ export class MotifCanvas {
     if (Math.hypot(dx, dy) > 7) drag.moved = true
     if (!drag.moved || drag.camera.zoom === 1) return
     this.camera = this.pan(drag.camera, dx, dy)
-    this.draw()
+    this.scheduleCameraDraw()
   }
 
   private end(event: PointerEvent) {

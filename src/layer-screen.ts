@@ -1,22 +1,22 @@
 import './layer-screen.css'
 import { MotifCanvas } from './canvas'
-import type { InventoryItem } from './core/inventory'
-import { DEFAULT_CAMERA } from './core/model'
+import { RESERVA_LABEL, type InventoryItem } from './core/inventory'
+import { DEFAULT_CAMERA, isPaperLayer } from './core/model'
 import type { Camera, LayerInk, Mode, Project } from './core/model'
 import { canUndoLayer, layerProgress, setLayerDone, type PaletteRow } from './core/order'
-import { recommendLayerInks } from './core/recommend'
+import { layerInkExtras, recommendLayerInks } from './core/recommend'
 import { mapPixels } from './core/segment'
 import { rasterCanvas, releaseCanvas } from './image'
 import { renderSessionLog, usableBottles } from './ink-panel'
 import { LayerMasks } from './layer-masks'
-import { element, errorText, formats, setText } from './ui'
+import { element, errorText, formats, layerName, setText } from './ui'
 
 type SafariFullscreen = {
   webkitFullscreenElement?: Element
   webkitExitFullscreen?: () => void
 }
 
-export function connectLayerScreen(commit: (snapshot: Project) => void) {
+export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle: (open: boolean) => void) {
   const openButton = element<HTMLButtonElement>('open-layer-screen')
   const dialog = element<HTMLDialogElement>('layer-dialog')
   const screen = element('layer-screen') as HTMLElement & { webkitRequestFullscreen?: () => void }
@@ -28,10 +28,12 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
   const zoomOut = element<HTMLButtonElement>('layer-zoom-out')
   const doneButton = element<HTMLButtonElement>('layer-done')
   const undoButton = element<HTMLButtonElement>('layer-undo')
+  const nextButton = element<HTMLButtonElement>('layer-next-button')
   const usedInk = element<HTMLSelectElement>('layer-ink-used')
   const inkList = element('layer-ink-matches')
   const sample = element('layer-swatch').parentElement!
   const log = element('layer-session-log')
+  const layerList = element('layer-list')
   let project: Project | undefined
   let raster: HTMLCanvasElement | undefined
   let layers: PaletteRow[] = []
@@ -41,12 +43,27 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
   let gray: HTMLCanvasElement | undefined
   let masks: LayerMasks | undefined
   let chosen: PaletteRow | undefined
+  let suggestedNext: PaletteRow | undefined
   let inkChoices: LayerInk[] = []
   let native = false
 
   const canvas = new MotifCanvas(element<HTMLCanvasElement>('layer-motif'), (fragment) => {
-    choose(layers.find(({ index }) => index === fragment?.paletteIndex))
+    if (fragment) choose(layers.find(({ index }) => index === fragment.paletteIndex))
   }, changeCamera, (context) => masks?.draw(context))
+
+  function nameOf(layer: PaletteRow) {
+    const { entry } = layer
+    return layerName(layers.indexOf(layer) + 1, entry.hex, entry.kind === 'gris' ? entry.value : null)
+  }
+
+  function lastUsedInk(layer: PaletteRow) {
+    const log = project?.log ?? []
+    for (let i = log.length - 1; i >= 0; i--) {
+      const entry = log[i]
+      if (entry.action === 'hecho' && entry.hex === layer.entry.hex &&
+          entry.zoneIds.length === layer.zoneIds.length && entry.zoneIds.every((id, i) => layer.zoneIds[i] === id)) return entry.ink
+    }
+  }
 
   function fail(error: unknown) {
     setText('layer-error', errorText(error))
@@ -69,12 +86,12 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
     }
   }
 
-  function changeCamera(next: Camera) {
+  function changeCamera(next: Camera, redraw = true) {
     camera = { ...next }
     setText('layer-zoom-reset', Math.round(camera.zoom * 100) + ' %')
     zoomOut.disabled = camera.zoom <= 1
     zoomIn.disabled = camera.zoom >= 8
-    draw()
+    if (redraw) draw()
   }
 
   function changeView(next: Mode) {
@@ -85,29 +102,34 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
   }
 
   function renderMatches() {
-    const { bottles, mix } = chosen ? recommendLayerInks(chosen.entry, inks) : { bottles: [], mix: undefined }
-    const matches = mix ? [bottles[0], mix, ...bottles.slice(1)] : bottles
-    const otherChoices: LayerInk[] = chosen ? usableBottles(inks)
-      .filter(({ id }) => !bottles.some(({ components }) => components[0].id === id))
-      .map(({ id, name }) => ({ label: name, components: [{ id, parts: 1 }] })) : []
+    const { matches, distant, neutral } = chosen ? recommendLayerInks(chosen.entry, inks)
+      : { matches: [], distant: false, neutral: false }
+    const otherChoices = [
+      ...layerInkExtras(inks),
+      ...usableBottles(inks).map(({ id, name }) => ({ label: name, components: [{ id, parts: 1 }] })),
+    ].filter((ink) => !matches.some((match) => sameInk(ink, match)))
     inkChoices = [...matches, ...otherChoices]
     element('layer-no-inks').hidden = !!matches.length
-    element('layer-ink-reference').hidden = !matches.length
+    setText('layer-no-inks', distant ? 'Sin tinta cercana.' : 'No hay tintas neutras ni lavados disponibles en Mis tintas.')
+    element('layer-ink-reference').hidden = neutral || !matches.length
     inkList.replaceChildren(...matches.map((ink, i) => {
       const item = document.createElement('li')
-      const swatch = document.createElement('span')
-      swatch.className = 'swatch'
-      swatch.setAttribute('aria-hidden', 'true')
-      swatch.style.backgroundColor = ink.hex
+      if (ink.hex) {
+        const swatch = document.createElement('span')
+        swatch.className = 'swatch'
+        swatch.setAttribute('aria-hidden', 'true')
+        swatch.style.backgroundColor = ink.hex
+        item.append(swatch)
+      }
       const info = document.createElement('div')
       const name = document.createElement('strong')
       name.textContent = ink.label
       const detail = document.createElement('small')
       detail.className = 'helper'
       const type = ink.approximate ? 'Mezcla aproximada' : i === 0 ? 'Tinta más parecida' : 'Alternativa'
-      detail.textContent = `${type} · ΔE00 ${formats.value.format(ink.score)}`
+      detail.textContent = ink.score === undefined ? ink.detail ?? '' : `${type} · ΔE00 ${formats.value.format(ink.score)}`
       info.append(name, detail)
-      item.append(swatch, info)
+      item.append(info)
       return item
     }))
     const optionGroup = (label: string, choices: LayerInk[], offset: number) => {
@@ -118,39 +140,62 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
     }
     usedInk.replaceChildren(new Option('Sin tinta registrada', ''))
     if (matches.length) usedInk.append(optionGroup('Sugerencias', matches, 0))
-    if (otherChoices.length) usedInk.append(optionGroup('Otras tintas disponibles', otherChoices, matches.length))
-    const best = matches.reduce((index, ink, i) => ink.score < matches[index].score ? i : index, 0)
-    usedInk.value = matches.length ? String(best) : ''
+    if (otherChoices.length) usedInk.append(optionGroup('Otras opciones disponibles', otherChoices, matches.length))
+    const previous = chosen && lastUsedInk(chosen)
+    const previousIndex = previous ? inkChoices.findIndex((ink) => sameInk(ink, previous)) : -1
+    usedInk.value = previousIndex < 0 ? '' : String(previousIndex)
+  }
+
+  function sameInk(a: LayerInk, b: LayerInk) {
+    return a.label === b.label && a.components.length === b.components.length &&
+      a.components.every(({ id, parts }, i) => id === b.components[i].id && parts === b.components[i].parts)
+  }
+
+  function usedInkLabel() {
+    if (!project || !chosen) return
+    const paper = isPaperLayer(chosen.entry)
+    const ink = paper ? RESERVA_LABEL : doneButton.hidden ? lastUsedInk(chosen)?.label
+      : usedInk.value ? inkChoices[Number(usedInk.value)]?.label : undefined
+    element('layer-used-summary').hidden = false
+    setText('layer-used-summary', ink ?? 'Sin tinta registrada')
   }
 
   function showProgress() {
     if (!project) return
     const { done, total, next } = layerProgress(layers, project.progress, chosen?.index)
     const chosenDone = !!chosen && done.has(chosen.index)
-    masks?.mark(done)
+    const paper = !!chosen && isPaperLayer(chosen.entry)
+    suggestedNext = next
+    masks?.update(chosen?.index, done)
     setText('layer-progress', `${done.size} de ${total} ${total === 1 ? 'capa hecha' : 'capas hechas'}`)
-    setText('layer-next', total && done.size === total ? '¡Diseño completo!' : next
-      ? `Sugerida: capa ${layers.indexOf(next) + 1} · ${next.entry.hex}` : '')
-    doneButton.hidden = !chosen || chosenDone
+    setText('layer-next', layers.length && done.size === total ? '¡Diseño completo!' : next ? nameOf(next) : '')
+    nextButton.hidden = !next
+    doneButton.hidden = !chosen || chosenDone || paper
     undoButton.hidden = !chosen || !canUndoLayer(chosen, project.progress)
-    element('layer-ink-used-field').hidden = !chosen || chosenDone || !inkChoices.length
+    element('layer-ink-used-field').hidden = doneButton.hidden
     element('layer-sample-done').hidden = !chosenDone
+    element('layer-used-summary').hidden = !chosen
+    usedInkLabel()
   }
 
   function choose(layer: PaletteRow | undefined) {
+    if (layer === chosen) return
     chosen = layer
     sample.hidden = element('layer-ink-options').hidden = !layer
     element('layer-prompt').hidden = !!layer
     if (layer) {
       const { entry, zones } = layer
       const value = entry.kind === 'gris' ? entry.value : (100 - entry.lab.l) / 10
-      setText('layer-sample-title', `Capa ${layers.indexOf(layer) + 1} · ${entry.hex}`)
-      setText('layer-sample-detail', `Gris ${formats.value.format(value)} de 10 · ${zones} ${zones === 1 ? 'zona' : 'zonas'}`)
+      setText('layer-sample-title', nameOf(layer))
+      const tone = entry.kind === 'color' ? `Gris ${formats.value.format(value)} de 10` : entry.hex
+      setText('layer-sample-detail', `${tone} · ${zones} ${zones === 1 ? 'zona' : 'zonas'}`)
       element('layer-swatch').style.backgroundColor = entry.hex
+    }
+    for (const [i, button] of layerList.querySelectorAll('button').entries()) {
+      button.setAttribute('aria-pressed', String(layers[i] === chosen))
     }
     renderMatches()
     try {
-      masks?.select(layer?.index)
       showProgress()
       draw()
     } catch (error) {
@@ -165,7 +210,9 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
     const next = setLayerDone(project, chosen, layers.indexOf(chosen) + 1, done, ink)
     if (next === project) return
     commit(next)
-    const control = done ? undoButton : doneButton
+    if (!done) renderMatches()
+    usedInkLabel()
+    const control = done ? (nextButton.hidden ? undoButton : nextButton) : (doneButton.hidden ? exitButton : doneButton)
     control.focus({ preventScroll: true })
   }
 
@@ -183,6 +230,8 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
     if (!project || !raster || dialog.open) return
     element('layer-error').hidden = true
     dialog.showModal()
+    onToggle(true)
+    document.addEventListener('gesturestart', preventPageZoom, { passive: false })
     document.documentElement.classList.add('layer-screen-open')
     if (screen.requestFullscreen && doc.fullscreenEnabled) {
       void screen.requestFullscreen().then(() => { if (!dialog.open) leaveNativeFullscreen() }).catch(() => {})
@@ -191,15 +240,27 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
     }
     try {
       masks = new LayerMasks(project.map)
-      camera = DEFAULT_CAMERA
-      view = project.mode
-      renderSessionLog(project.log, log)
+      chosen = undefined
+      sample.hidden = element('layer-ink-options').hidden = true
+      element('layer-prompt').hidden = false
+      element('layer-list-box').hidden = !layers.length
+      renderSessionLog(project.log, project.map.palette, log)
+      layerList.replaceChildren(...layers.map((layer) => {
+        const row = document.createElement('li')
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = nameOf(layer)
+        button.setAttribute('aria-pressed', 'false')
+        button.addEventListener('click', () => choose(layer))
+        row.append(button)
+        return row
+      }))
       element('layer-prompt').textContent = layers.length
-        ? 'Toca una zona del mapa para elegir su capa.'
+        ? 'Toca una zona del mapa o elige una capa de la lista.'
         : 'No hay zonas para seleccionar. Revisa la configuración de capas.'
-      changeCamera(DEFAULT_CAMERA)
+      showProgress()
+      changeCamera(DEFAULT_CAMERA, false)
       changeView(project.mode)
-      choose(undefined)
     } catch (error) {
       fail(error)
     }
@@ -210,13 +271,19 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
     native = false
     leaveNativeFullscreen()
     dialog.close()
+    document.removeEventListener('gesturestart', preventPageZoom)
     document.documentElement.classList.remove('layer-screen-open')
     canvas.update()
     masks?.release()
     masks = undefined
     releaseCanvas(gray)
     gray = undefined
+    onToggle(false)
     openButton.focus({ preventScroll: true })
+  }
+
+  function preventPageZoom(event: Event) {
+    event.preventDefault()
   }
 
   function fullscreenChanged() {
@@ -243,6 +310,12 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
   element('layer-zoom-reset').addEventListener('click', () => changeCamera(DEFAULT_CAMERA))
   doneButton.addEventListener('click', () => mark(true))
   undoButton.addEventListener('click', () => mark(false))
+  usedInk.addEventListener('change', usedInkLabel)
+  nextButton.addEventListener('click', () => {
+    choose(suggestedNext)
+    const control = nextButton.hidden ? doneButton : nextButton
+    control.focus({ preventScroll: true })
+  })
 
   return {
     update(snapshot: Project | undefined, image: HTMLCanvasElement | undefined, rows: PaletteRow[], available: InventoryItem[], busy: boolean) {
@@ -258,7 +331,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
       if (!dialog.open || !project) return
       try {
         if (previousInks !== inks) renderMatches()
-        if (project.log !== previous?.log) renderSessionLog(project.log, log)
+        if (project.log !== previous?.log) renderSessionLog(project.log, project.map.palette, log)
         showProgress()
         draw()
       } catch (error) {
