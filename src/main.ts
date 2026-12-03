@@ -113,6 +113,13 @@ function selectZone(selectedId: string | null) {
   guideStep = stepForZone(next)
   if (selectedId === project.selectedId) render()
   else commit(next)
+  if (selectedId && matchMedia('(max-width: 610px), (orientation: landscape) and (max-height: 520px)').matches) {
+    const card = element('fragment-card')
+    const control = guideStep === 4 ? element('ink-pick') : statusButtons[0]
+    if (card.getBoundingClientRect().top < 60 || control.getBoundingClientRect().bottom > innerHeight) {
+      card.scrollIntoView({ block: 'start' })
+    }
+  }
 }
 
 function capDescription(cap: Cap) {
@@ -190,8 +197,12 @@ function renderPalette(snapshot: Project) {
   lastPaletteExtras = extras
   const order = applicationOrder(snapshot.map)
   const gray = snapshot.mode === 'grises'
-  const label = order.length === 1 ? (gray ? 'tono' : 'color') : (gray ? 'tonos' : 'colores')
-  setText('palette-count', order.length + ' ' + label + ' en uso' + (gray ? '' : ' · orden de aplicación, de oscuro a claro'))
+  const accentCount = gray ? order.filter(({ entry }) => entry.kind === 'color').length : 0
+  const tones = order.length - accentCount
+  const label = tones === 1 ? (gray ? 'tono' : 'color') : (gray ? 'tonos' : 'colores')
+  const accentLabel = accentCount === 1 ? ' · 1 color recuperado' : ` · ${accentCount} colores recuperados`
+  setText('palette-count', tones + ' ' + label + ' en uso' +
+    (accentCount ? accentLabel : gray ? '' : ' · orden de aplicación, de oscuro a claro'))
   element('palette').replaceChildren(...order.map((row, index) => {
     const item = document.createElement('li')
     const button = document.createElement('button')
@@ -202,14 +213,15 @@ function renderPalette(snapshot: Project) {
     swatch.className = 'swatch'
     swatch.style.backgroundColor = row.entry.hex
     const name = row.entry.kind === 'gris' ? formats.value.format(row.entry.value) : row.entry.hex
-    const ink = gray ? undefined : recommendOwned(row.entry, extras)[0]?.label
+    const ink = row.entry.kind === 'gris' ? undefined : recommendOwned(row.entry, extras)[0]?.label
     button.append(swatch, (gray ? '' : (index + 1) + '. ') + name)
     if (!gray) {
       const detail = document.createElement('small')
       detail.textContent = ' · ' + formats.value.format(Math.round(row.share * 1000) / 10) + ' %' + (ink ? ' · ' + ink : '')
       button.append(detail)
     }
-    button.setAttribute('aria-label', (gray ? 'Tono ' : 'Paso ' + (index + 1) + ', color ') + name +
+    const prefix = gray ? (row.entry.kind === 'gris' ? 'Tono ' : 'Color recuperado ') : 'Paso ' + (index + 1) + ', color '
+    button.setAttribute('aria-label', prefix + name +
       ', ' + formats.value.format(Math.round(row.share * 1000) / 10) + ' % del diseño' + (ink ? ', tinta sugerida ' + ink : ''))
     item.append(button)
     return item
@@ -316,6 +328,7 @@ function renderCanvas() {
 function render() {
   const loaded = !!project
   element('welcome').hidden = loaded
+  element('replacement-mode-help').hidden = !loaded
   for (const id of ['view-tools', 'motif', 'zoom-tools', 'palette-bar', 'completion', 'scale']) {
     element(id).hidden = !loaded
   }
@@ -453,7 +466,9 @@ widthInput.addEventListener('change', () => {
   const widthCm = widthInput.valueAsNumber
   const current = project ?? draft
   if (widthCm === current.widthCm) return
-  if (project && !project.settings.minAreaMm2) commit(resizeProject(project, widthCm))
+  const mayHaveAccents = project?.modeSource === 'auto' && project.mode === 'grises' &&
+    (project.detection?.colorShare ?? 0) > 0
+  if (project && !project.settings.minAreaMm2 && !mayHaveAccents) commit(resizeProject(project, widthCm))
   else void changeMap(current.mode, current.settings, widthCm)
 })
 function selectMode(selection: Mode | 'auto') {

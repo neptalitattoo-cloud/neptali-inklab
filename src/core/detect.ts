@@ -12,6 +12,13 @@ const MIN_ACCENT_MM2 = 1
 const PAPER_EDGE_SHARE = 0.6
 const MIN_PAPER_LIGHTNESS = 80
 const PAPER_TOLERANCE = 12
+const NEUTRAL = { l: 100, a: 0, b: 0 }
+
+function balancedChroma(lab: Lab, paper: Lab) {
+  // The cast fades with lightness. Subtracting the full paper tint would color black ink.
+  const strength = Math.min(1, lab.l / paper.l)
+  return { a: lab.a - paper.a * strength, b: lab.b - paper.b * strength }
+}
 
 export function detectionThumbnail(raster: Raster): Raster {
   const scale = THUMBNAIL_LIMIT / Math.max(raster.width, raster.height)
@@ -102,16 +109,15 @@ export function detectMode({ data, width, height }: Raster, widthCm = 7, aspect 
     : undefined
   const matchesPaper = (lab: Lab) => !!paper && lab.l >= MIN_PAPER_LIGHTNESS &&
     Math.hypot(lab.l - paper.l, lab.a - paper.a, lab.b - paper.b) < PAPER_TOLERANCE
-  const background = borderMask(width, height, (i) => !labs[i] || matchesPaper(labs[i]!))
-  const balanced = paper && edge.filter(matchesPaper).length / edgePixels >= PAPER_EDGE_SHARE ? paper : { a: 0, b: 0 }
+  const balanced = paper && edge.filter(matchesPaper).length / edgePixels >= PAPER_EDGE_SHARE ? paper : NEUTRAL
+  const background = borderMask(width, height, (i) => !labs[i] || (balanced !== NEUTRAL && matchesPaper(labs[i]!)))
   const hues: number[] = []
   const chromatic = new Uint8Array(size)
   let counted = 0
   for (const [i, lab] of labs.entries()) {
     if (!lab || background[i]) continue
     counted++
-    const a = lab.a - balanced.a
-    const b = lab.b - balanced.b
+    const { a, b } = balancedChroma(lab, balanced)
     if (Math.hypot(a, b) <= CHROMA_THRESHOLD) continue
     chromatic[i] = 1
     hues.push(Math.atan2(b, a) * 180 / Math.PI)
@@ -127,10 +133,10 @@ export function detectMode({ data, width, height }: Raster, widthCm = 7, aspect 
   const mm2 = pixelArea(widthCm, width) * aspect * width / height
   const accents = colorShare >= ACCENT_SHARE_THRESHOLD && colorShare < COLOR_SHARE_THRESHOLD &&
     retainAccentSpots(chromatic, width, MIN_ACCENT_MM2 / mm2) ? chromatic : undefined
-  return { ...detection, accents, balance: { a: balanced.a, b: balanced.b } }
+  return { ...detection, accents, balance: balanced }
 }
 
-export function expandAccents(raster: Raster, thumbnail: Raster, accents: Uint8Array, balance: Pick<Lab, 'a' | 'b'>) {
+export function expandAccents(raster: Raster, thumbnail: Raster, accents: Uint8Array, balance: Lab) {
   const { data, width, height } = raster
   if (width === thumbnail.width && height === thumbnail.height) return accents
   const mask = new Uint8Array(width * height)
@@ -141,8 +147,8 @@ export function expandAccents(raster: Raster, thumbnail: Raster, accents: Uint8A
       const i = y * width + x
       const offset = i * 4
       if (data[offset + 3] < VISIBLE_ALPHA) continue
-      const { a, b } = rgbToLab(data[offset], data[offset + 1], data[offset + 2])
-      if (Math.hypot(a - balance.a, b - balance.b) > CHROMA_THRESHOLD) mask[i] = 1
+      const { a, b } = balancedChroma(rgbToLab(data[offset], data[offset + 1], data[offset + 2]), balance)
+      if (Math.hypot(a, b) > CHROMA_THRESHOLD) mask[i] = 1
     }
   }
   return mask

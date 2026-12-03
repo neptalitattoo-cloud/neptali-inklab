@@ -74,7 +74,7 @@ small { font-size: 1rem; }
 .save-state[data-state=error]::before { background: #b94b38; }
 
 main { max-width: 1536px; margin: auto; padding: 16px clamp(14px, 2.5vw, 36px); }
-.workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(350px, 36%); gap: 18px; align-items: start; }
+.workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(350px, 36%); gap: 18px; align-items: start; overflow-anchor: none; }
 .workspace, .completion, .stepper, .step-panel, .advanced, dialog {
   background: var(--card);
   border: 1px solid var(--line);
@@ -189,7 +189,7 @@ label { font-weight: 600; }
 .tone-setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: center; }
 .tone-setting label, .settings-grid label, .standalone, .ingredient-row label { display: grid; gap: 4px; align-content: start; }
 
-.zone-card { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 5px 8px; padding: 11px 12px; background: var(--readout); border: 1px solid var(--line); border-radius: 9px; }
+.zone-card { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 5px 8px; padding: 11px 12px; background: var(--readout); border: 1px solid var(--line); border-radius: 9px; scroll-margin-top: 60px; }
 .zone-card p { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; }
 .status-chip { background: #e8e1d6; color: #4f463a; padding: 3px 8px; border-radius: 12px; font-weight: 650; }
 .status-chip[data-status=hecho] { background: #d7eadc; color: var(--green); }
@@ -272,7 +272,7 @@ dialog h2 { font: 500 26px/1.1 Georgia, serif; }
   .top-actions { flex-wrap: wrap-reverse; gap: 8px; }
   .completion { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; }
   .workspace-head { padding: 9px; }
-  .stepper button { position: relative; display: flex; justify-content: center; min-height: 48px; }
+  .stepper button { position: relative; display: flex; min-height: 48px; }
   .step-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .step-check { position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; font-size: 11px; }
 }
@@ -321,6 +321,7 @@ main {
   .stepper ol { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .stepper button { grid-template-columns: 1fr; grid-template-areas: "number" "name"; justify-items: center; text-align: center; min-height: 64px; padding: 4px 2px; font-size: 13px; }
   .stepper button { position: relative; padding-top: 8px; }
+  .step-number { justify-self: start; }
   .step-name { overflow-wrap: anywhere; }
   .step-check { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; font-size: 11px; }
 }

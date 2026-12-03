@@ -53,7 +53,7 @@ describe('Grises', () => {
   it('conserva los tres parches bloqueados y el canal alfa', () => {
     const source = raster(96, 42, (x, y) => {
       if (x < 4 || x >= 92 || y < 4 || y >= 38) return gray(122, 0)
-      return gray(x < 32 ? 255 : x < 64 ? 119 : 0, y === 5 ? 122 : 255)
+      return gray(x < 32 ? 255 : x < 64 ? 119 : 0, y === 5 ? 128 : 255)
     })
     const untouched = source.data.slice()
     const result = buildMap(source, 'grises', { ...DEFAULT_SETTINGS, grayLimit: 3, smoothing: true }, 7)
