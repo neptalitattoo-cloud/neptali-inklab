@@ -22,10 +22,12 @@ Abre `http://localhost:5173`. Con **Automático**, **Cargar ejemplo** abre la [p
 ## Trabajar con el cuentagotas
 
 1. Abre **Pantalla completa · Cuentagotas**. Amplía con dos dedos, el gesto de zoom del trackpad, **Ctrl** o **⌘** con la rueda, o los botones **−** y **+**. Arrastra para desplazar el mapa ampliado. Usa **Salir** o **Escape** para volver a la mesa de dibujo. En iPhone, la vista ocupa el área visible del navegador mediante una ventana fija.
-2. Toca una zona o despliega **Elegir capa** para seleccionar una capa con el teclado o VoiceOver. Se resaltan todas sus zonas, con contorno y un velo claro en las capas oscuras. Alterna **Color** y **Grises** para ver el mismo mapa con la misma selección y las mismas marcas. Para cambiar el tipo o el número de capas, vuelve a **Configurar capas**.
-3. Para grises y colores de croma bajo (C* < 8), las sugerencias usan negros, blancos y lavados de negro con diluyente. En **Gris 0** aparece primero **Reserva de piel**. Para las demás capas, el cuentagotas compara los botes por ΔE00. Puede estimar una mezcla entre tonos separados por menos de 60° o con negro, blanco o diluyente con referencia de color. La muestra si mejora el mejor bote disponible en al menos 3 ΔE00. Si el mejor bote supera 20 ΔE00 y falta una mezcla que lo mejore lo suficiente, aparece **Sin tinta cercana**. [Detalle del catálogo](docs/CATALOGO.md).
-4. En **Tinta o mezcla usada**, elige lo que aplicaste, incluido un lavado o una reserva. El campo empieza en **Sin tinta registrada** o recupera la última elección disponible de esa capa. Confirma la elección junto a **Hecho**. Al pulsarlo, el mapa marca la capa en rojo translúcido y el foco pasa a **Siguiente capa** si queda otra pendiente. Pulsa ese botón para seleccionarla. Al terminar aparece **¡Diseño completo!**. **Deshacer** recupera los estados anteriores de la capa.
-5. Abre **Registro de esta sesión** para consultar la capa, sus zonas, la tinta o mezcla anotada y la hora local de Viena. El registro incluye las marcas deshechas. IndexedDB conserva las marcas, el registro y la opción de deshacer al recargar.
+2. Gira el mapa libremente: con dos dedos (el giro empieza cuando los dedos giran más de 10°, así un pellizco no lo tuerce), con el gesto de giro del trackpad en Safari, con **Mayús** y la rueda, con las teclas **[** y **]** (15°) o con los botones **↺ 15** / **↻ 15** y **↶ 90** / **↷ 90**. El botón central muestra el ángulo, por ejemplo **45°**, y lo pone a **0°** al pulsarlo. A **100 %** la imagen girada cabe entera. El zoom con dos dedos se hace alrededor del punto medio de los dedos. La selección, el resaltado y las marcas rojas giran con la imagen. El giro y el zoom se conservan al cambiar entre **Color** y **Grises** y vuelven a 0° y 100 % al abrir de nuevo la pantalla completa.
+3. Mantén pulsado **Ver original** (o mantén **Espacio** o **Intro** con el botón enfocado) para ver la imagen subida, sin mapa ni marcas, con el mismo zoom, giro y encuadre. Al soltar vuelve el mapa. Mientras se ve el original, tocar el lienzo no selecciona capas ni marca nada.
+4. Toca una zona o despliega **Elegir capa** para seleccionar una capa con el teclado o VoiceOver. Se resaltan todas sus zonas, con contorno y un velo claro en las capas oscuras. Alterna **Color** y **Grises** para ver el mismo mapa con la misma selección y las mismas marcas. Para cambiar el tipo o el número de capas, vuelve a **Configurar capas**.
+5. Para grises y colores de croma bajo (C* < 8), las sugerencias usan negros, blancos y lavados de negro con diluyente. En **Gris 0** aparece primero **Reserva de piel**. Para las demás capas, el cuentagotas compara los botes por ΔE00. Puede estimar una mezcla entre tonos separados por menos de 60° o con negro, blanco o diluyente con referencia de color. La muestra si mejora el mejor bote disponible en al menos 3 ΔE00. Si el mejor bote supera 20 ΔE00 y falta una mezcla que lo mejore lo suficiente, aparece **Sin tinta cercana**. [Detalle del catálogo](docs/CATALOGO.md).
+6. En **Tinta o mezcla usada**, elige lo que aplicaste, incluido un lavado o una reserva. El campo empieza en **Sin tinta registrada** o recupera la última elección disponible de esa capa. Confirma la elección junto a **Hecho**. Al pulsarlo, el mapa marca la capa en rojo translúcido y el foco pasa a **Siguiente capa** si queda otra pendiente. Pulsa ese botón para seleccionarla. Al terminar aparece **¡Diseño completo!**. **Deshacer** recupera los estados anteriores de la capa.
+7. Abre **Registro de esta sesión** para consultar la capa, sus zonas, la tinta o mezcla anotada y la hora local de Viena. El registro incluye las marcas deshechas. IndexedDB conserva las marcas, el registro y la opción de deshacer al recargar.
 
 ## Trabajar por zonas y caps
 
@@ -66,6 +68,8 @@ El navegador guarda el proyecto por origen. Al cambiar de dirección o puerto, a
 
 1. Carga la **payasa** y abre el cuentagotas. Selecciona **Capa 2 · Gris 7,5** desde **Elegir capa** o tocando el mapa. Comprueba el contorno, el velo y los lavados sugeridos. Elige un lavado en **Tinta o mezcla usada** y vuelve a tocar la misma capa. Comprueba que la elección sigue junto a **Hecho**. Marca la capa, cambia la vista a **Color** y pulsa **Siguiente capa**. Sal, recarga y comprueba la marca roja y el nombre de la capa en el registro. Selecciónala y pulsa **Deshacer**. Selecciona **Gris 0** para comprobar que se muestra como reserva y queda fuera del total.
 2. Carga el **osito** y busca `RADEVO30-BARRED` en **Mis tintas**. Desmarca el bote y vuelve a activarlo con **Añadir tinta por SKU**. Repite la acción para ver el aviso de que ya está disponible. En el cuentagotas, elige una capa de color y comprueba que las mezclas sugeridas se indican como aproximadas. Prueba el zoom sobre el mapa y un pellizco sobre la barra o el inspector. En Safari, comprueba que las barras del navegador quedan accesibles.
+3. En el cuentagotas, gira el mapa con dos dedos unos 40° y comprueba que la página no se amplía, que el ángulo de la barra cambia y que un pellizco sin girar solo cambia el zoom. Pulsa **↷ 90**, toca una zona y comprueba que se elige la capa que hay bajo el dedo. Marca **Hecho** y comprueba que la marca roja aparece girada sobre esa zona. Cambia a **Grises** y vuelve a **Color**: el ángulo y el zoom se mantienen. En el ordenador, prueba **[**, **]** y **Mayús** con la rueda. Pulsa el ángulo para volver a **0°**.
+4. Mantén pulsado **Ver original** con el dedo durante unos segundos: debe verse el dibujo subido con el mismo giro y zoom, sin lupa, menú contextual ni selección de texto. Al levantar el dedo vuelve el mapa. Repite con el ratón (al salir del botón se suelta) y con **Espacio** con el botón enfocado. Comprueba que al tocar el lienzo mientras se ve el original no cambia la capa elegida. **Escape** y **Salir** siguen cerrando la pantalla.
 
 ```bash
 npm run typecheck
@@ -83,9 +87,18 @@ Para capturar la selección y la marca roja en iPad, iPhone y escritorio, ejecut
 INKLAB_SCREENSHOTS=/workspace/inklab/screenshots-cuentagotas npx playwright test --project=vertical --project=webkit-iphone-vertical --project=escritorio --grep 'cuentagotas con'
 ```
 
+Para el giro y **Ver original** (las pruebas incluyen la barra en iPhone horizontal, 844 × 390):
+
+```bash
+npx vitest run tests/view-transform.test.ts tests/canvas.test.ts
+npx playwright test --project=vertical --project=webkit-iphone-vertical --project=iphone-horizontal --project=escritorio --project=webkit-horizontal -g "cuentagotas|giro|original"
+```
+
+Playwright carece de un gesto táctil de giro: las pruebas giran con los botones, con las teclas y con eventos Pointer sintéticos de dos dedos. En Chromium también envían toques reales mediante CDP. La matemática del encuadre está en `src/view-transform.ts` y se prueba sin navegador.
+
 ## Estado
 
-- **Hecho.** Cuentagotas a pantalla completa con capas en Color y Grises, sugerencias de tintas propias y mezclas, marca roja, deshacer y registro local. La guía por zonas incluye caps y una calculadora que muestra gotas aproximadas cuando se indica la calibración del componente.
+- **Hecho.** Cuentagotas a pantalla completa con capas en Color y Grises, giro libre, **Ver original** de mantener pulsado, sugerencias de tintas propias y mezclas, marca roja, deshacer y registro local. La guía por zonas incluye caps y una calculadora que muestra gotas aproximadas cuando se indica la calibración del componente.
 - **Pendiente.** Validación en un iPad físico, recorte y edición manual, guía de volumen, exportaciones y sugerencias basadas en muestras medidas. [Plan de color](docs/COLOR_PLAN.md). [Catálogo](docs/CATALOGO.md).
 
 ## Limitaciones
@@ -96,3 +109,8 @@ INKLAB_SCREENSHOTS=/workspace/inklab/screenshots-cuentagotas npx playwright test
 - La web carece de manifiesto PWA e icono para la pantalla de inicio. Quedan pendientes la solicitud de almacenamiento persistente y la exportación e importación de proyectos.
 - El flujo de publicación en GitHub Pages carece de verificaciones automáticas con TypeScript, Vitest y Playwright.
 - Los proyectos migrados a IndexedDB v4 requieren una versión de la web compatible con ese esquema.
+- El giro solo existe en la pantalla completa del cuentagotas. No se guarda: al abrirla de nuevo, el mapa vuelve a 0° y 100 %, igual que el zoom. La mesa de dibujo no gira.
+- El giro con dos dedos y la pulsación larga de **Ver original** se han probado con eventos simulados en Chromium y WebKit para Linux. Falta comprobarlos en Safari de un iPhone y un iPad físicos, y el giro con el trackpad en Safari para macOS.
+- En pantallas de 320 a 360 px de ancho, la barra superior ocupa tres o cuatro renglones y el mapa queda más bajo. No hay desplazamiento horizontal.
+- Con zoom alto (escala mayor de 2×), la imagen se dibuja sin suavizado, como antes. Girada, los bordes de las zonas se ven escalonados.
+- **Ver original** funciona con puntero o teclado. Un lector de pantalla que solo envía «clic» no puede mantenerlo pulsado.
