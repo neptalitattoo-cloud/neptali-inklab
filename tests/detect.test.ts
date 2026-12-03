@@ -195,4 +195,19 @@ describe('Orden de aplicación', () => {
       expect(map.fragments.filter((f) => f.paletteIndex === row.index).every((f) => f.pixelCount <= largest.pixelCount)).toBe(true)
     }
   })
+
+  it('desempata por índice de paleta y conserva la primera zona si tienen la misma área', () => {
+    const map = buildMap(raster(5, 1, (x) => x === 1 || x === 3 ? [255, 255, 255, 0] : [70, 70, 70, 255]),
+      'grises', DEFAULT_SETTINGS, 7)
+    map.palette = [
+      { kind: 'color', hex: '#444444', lab: { l: 29, a: 10, b: -5 } },
+      { kind: 'color', hex: '#555555', lab: { l: 29, a: 15, b: -10 } },
+    ]
+    map.fragments[0].paletteIndex = map.fragments[2].paletteIndex = 1
+    map.fragments[1].paletteIndex = 0
+    expect(applicationOrder(map).map(({ index, share, largestId }) => ({ index, share, largestId }))).toEqual([
+      { index: 0, share: 1 / 3, largestId: 'F-0002' },
+      { index: 1, share: 2 / 3, largestId: 'F-0001' },
+    ])
+  })
 })

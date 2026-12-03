@@ -119,7 +119,7 @@ const more = (page: Page) => advanced(page).locator('summary')
 // On phones the guide sits below the canvas: the control must be reachable by scrolling, fully visible.
 const phone = (info: TestInfo) => /iphone|android/.test(info.project.name)
 async function reachable(locator: ReturnType<Page['locator']>, info: TestInfo) {
-  if (phone(info)) await locator.scrollIntoViewIfNeeded()
+  if (phone(info)) await locator.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await expect(locator).toBeInViewport({ ratio: 1 })
 }
 const saved = (page: Page) => expect(page.locator('#save-state')).toHaveText('Guardado en este dispositivo')

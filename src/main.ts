@@ -63,7 +63,11 @@ const modeButtons = {
 }
 const useDetectedMode = element<HTMLButtonElement>('use-detected-mode')
 
-const canvas = new MotifCanvas(canvasElement, selectZone, changeCamera)
+let revealAfterCanvasClick = false
+const canvas = new MotifCanvas(canvasElement, (selectedId) => {
+  revealAfterCanvasClick = !busy && selectedId !== null
+  selectZone(selectedId)
+}, changeCamera)
 
 function showError(message = '') {
   setText('app-error', message)
@@ -113,7 +117,11 @@ function selectZone(selectedId: string | null) {
   guideStep = stepForZone(next)
   if (selectedId === project.selectedId) render()
   else commit(next)
-  if (selectedId && matchMedia('(max-width: 610px), (orientation: landscape) and (max-height: 520px)').matches) {
+}
+
+// Scrolling during pointerup can move a control under the synthesized touch click.
+function revealSelectedZone() {
+  if (project?.selectedId && matchMedia('(max-width: 610px), (orientation: landscape) and (max-height: 520px)').matches) {
     const card = element('fragment-card')
     const control = guideStep === 4 ? element('ink-pick') : statusButtons[0]
     if (card.getBoundingClientRect().top < 60 || control.getBoundingClientRect().bottom > innerHeight) {
@@ -121,6 +129,13 @@ function selectZone(selectedId: string | null) {
     }
   }
 }
+
+canvasElement.addEventListener('pointerdown', () => { revealAfterCanvasClick = false })
+canvasElement.addEventListener('click', () => {
+  if (!revealAfterCanvasClick) return
+  revealAfterCanvasClick = false
+  revealSelectedZone()
+})
 
 function capDescription(cap: Cap) {
   if ('inkId' in cap) {
@@ -230,7 +245,10 @@ function renderPalette(snapshot: Project) {
 
 element('palette').addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-fragment]')
-  if (button?.dataset.fragment) selectZone(button.dataset.fragment)
+  if (button?.dataset.fragment) {
+    selectZone(button.dataset.fragment)
+    revealSelectedZone()
+  }
 })
 
 function renderSession(snapshot: Project) {
@@ -574,6 +592,7 @@ element('next-fragment').addEventListener('click', () => {
     const { id } = fragments[(from + step) % fragments.length]
     if (getProgress(project, id).status === 'pendiente') {
       selectZone(id)
+      revealSelectedZone()
       break
     }
   }

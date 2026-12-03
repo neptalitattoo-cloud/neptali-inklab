@@ -25,6 +25,8 @@ function fixture(): Project {
 describe('IndexedDB', () => {
   it('reabre el proyecto con el Blob, etiquetas, asignaciones y selección exactos', async () => {
     const project = fixture()
+    project.modeSource = 'manual'
+    project.detection = { mode: 'grises', colorShare: 0.02, paperBackground: true }
     await new ProjectStore('round-trip').save(project)
     const restored = await new ProjectStore('round-trip').load()
     expect(restored).toEqual(project)
