@@ -104,6 +104,7 @@ progress::-moz-progress-bar { background: var(--green); border-radius: 6px; }
 .workspace-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 11px 14px; min-height: 68px; }
 .workspace-title { min-width: 0; flex: 1 1 240px; }
 h1 { font: 500 clamp(24px, 2.4vw, 32px)/1.1 Georgia, serif; }
+.step-panel h2, .palette-bar h2 { font: 500 21px/1.2 Georgia, serif; }
 .workspace-head p { color: var(--muted); overflow-wrap: anywhere; }
 .workspace-head p:empty { display: none; }
 
@@ -148,6 +149,8 @@ h1 { font: 500 clamp(24px, 2.4vw, 32px)/1.1 Georgia, serif; }
 #mode-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--accent); }
 #mode-warning button { background: var(--accent-soft); }
 .palette-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; padding: 9px 14px; min-height: 49px; border-top: 1px solid var(--line); }
+.palette-bar p { font-size: .875rem; }
+#palette-count { font-size: .875rem; color: var(--accent); margin-left: auto; }
 /* Like a chip legend: one swipeable row, so 10+ colors never push the steps off screen. */
 #palette {
   list-style: none; display: flex; flex-wrap: nowrap; gap: 5px; padding: 0 0 4px; margin: 0;
@@ -155,8 +158,10 @@ h1 { font: 500 clamp(24px, 2.4vw, 32px)/1.1 Georgia, serif; }
   scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: thin;
 }
 #palette li { scroll-snap-align: start; flex-shrink: 0; }
-#palette li { display: flex; }
-#palette .palette-chip { background: var(--readout); border-color: transparent; }
+#palette li { display: flex; flex-direction: column; min-width: 128px; max-width: 200px; border: 1px solid var(--line); border-radius: 9px; background: var(--readout); }
+#palette .palette-chip { background: transparent; border-color: transparent; text-align: left; flex: 1; }
+.layer-title { display: flex; gap: 6px; align-items: center; }
+.layer-status { align-self: flex-start; margin: 0 7px 7px; font-size: .75rem; }
 .swatch { display: inline-block; width: 19px; height: 19px; border: 1px solid #0004; border-radius: 4px; flex-shrink: 0; }
 
 .guide { min-width: 0; display: grid; gap: 10px; align-content: start; }
@@ -183,11 +188,14 @@ h1 { font: 500 clamp(24px, 2.4vw, 32px)/1.1 Georgia, serif; }
 .step-panel, #settings { display: grid; gap: 10px; }
 .instruction { font-weight: 680; }
 .button-row, .cap-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.image-actions .primary { grid-column: 1 / -1; }
+.image-actions small { display: block; font-size: .8rem; color: var(--muted); font-weight: 500; }
 .helper, .muted { color: var(--muted); }
 .width-setting { display: grid; grid-template-columns: 81px minmax(0, 1fr); align-items: center; gap: 10px; }
 label { font-weight: 600; }
 .tone-setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: center; }
 .tone-setting label, .settings-grid label, .standalone, .ingredient-row label { display: grid; gap: 4px; align-content: start; }
+#reset-layer-limit { grid-column: 1 / -1; justify-self: start; }
 
 .zone-card { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 5px 8px; padding: 11px 12px; background: var(--readout); border: 1px solid var(--line); border-radius: 9px; scroll-margin-top: 60px; }
 .zone-card p { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; }
@@ -199,7 +207,6 @@ label { font-weight: 600; }
 .suggestion-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
 .suggestion-list button { min-height: 48px; padding: 8px 10px; text-align: left; }
 .suggestion-list strong, .wishlist-item strong { display: block; }
-.suggestion-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid #0003; margin-right: 6px; vertical-align: -2px; }
 .wishlist-box, .session-log-box { margin-top: 12px; padding: 12px; border: 1px dashed #b7a48b; border-radius: 9px; background: #fbf7f1; }
 .wishlist-box { border-color: #c4a15d; background: #f8f1e0; }
 .wishlist-box h3, .session-log-box h3 { font: 650 15px/1.3 system-ui, sans-serif; margin: 0 0 6px; }
@@ -207,7 +214,6 @@ label { font-weight: 600; }
 .wishlist-item, .log-item { display: grid; gap: 2px; }
 .wishlist-item a { display: inline-flex; align-items: center; min-height: 44px; }
 #session-log:not(:empty) + #session-log-empty { display: none; }
-.origin-tag { font-size: 12px; color: #6b5e4e; }
 .status-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .status-buttons button { padding-inline: 2px; }
 .status-buttons [aria-pressed=true] { background: var(--accent-soft); border-color: #d9a58f; color: #713320; }
@@ -219,6 +225,19 @@ label { font-weight: 600; }
 .check { display: flex; align-items: center; min-height: 48px; gap: 8px; cursor: pointer; }
 .check input { width: 22px; height: 22px; accent-color: var(--accent); margin: 0; }
 .check:has(input:disabled) { color: var(--muted); cursor: default; }
+.inventory-panel > summary .helper { margin-left: 8px; font-size: .875rem; font-weight: 500; }
+.inventory-panel .advanced-body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: none; gap: 8px; }
+.inventory-panel .advanced-body .standalone { grid-area: auto; }
+.inventory-list { list-style: none; padding: 0 6px; max-height: 268px; overflow-y: auto; background: var(--readout); border-radius: 8px; }
+.inventory-list:empty { display: none; }
+.inventory-list li + li { border-top: 1px solid var(--line); }
+.inventory-item { padding: 4px 8px; }
+.inventory-item input { flex-shrink: 0; }
+.ink-item-name { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.ink-item-name strong { font-weight: 600; }
+.inventory-panel .wishlist-box { margin-top: 0; padding-block: 0; }
+.inventory-panel .wishlist-box summary { padding-inline: 0; }
+.inventory-panel .wishlist-box ul { max-height: 268px; overflow-y: auto; padding-bottom: 8px; }
 .zoom-tools { display: flex; gap: 4px; margin-top: 8px; }
 .zoom-tools button { min-width: 48px; }
 
@@ -239,8 +258,8 @@ dialog h2 { font: 500 26px/1.1 Georgia, serif; }
 @media (orientation: portrait), (max-width: 760px) {
   .workbench { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .stage {
-    height: clamp(280px, calc(100vh - 740px), 650px);
-    height: clamp(280px, calc(100dvh - 740px), 650px);
+    height: clamp(280px, calc(100vh - 900px), 650px);
+    height: clamp(280px, calc(100dvh - 900px), 650px);
   }
   .stage:has(#motif[hidden]) { height: clamp(240px, calc(100dvh - 735px), 530px); }
   .stepper ol { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -277,8 +296,9 @@ dialog h2 { font: 500 26px/1.1 Georgia, serif; }
   .step-check { position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; font-size: 11px; }
 }
 
-.palette-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 10px; font-weight: 600; white-space: nowrap; }
+.palette-chip { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 44px; padding: 6px 8px; font-weight: 600; }
 .palette-chip small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.palette-chip .layer-ink { text-align: left; overflow-wrap: anywhere; }
 #mode-detected:empty { display: none; }
 
 /* Safe areas (iPhone notch / home bar) */
@@ -303,6 +323,7 @@ main {
   .workbench:has(.advanced[open]) .stage { height: clamp(280px, min(100vw - 20px, calc(100dvh - 330px)), 520px); }
   .palette-bar { padding: 8px 9px; }
   .button-row { grid-template-columns: minmax(0, 1fr); }
+  .image-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tone-setting { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .status-buttons button { padding-inline: 0; }
 }

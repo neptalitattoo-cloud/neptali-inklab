@@ -1,7 +1,9 @@
 import { DEFAULT_CAMERA } from './core/model'
 import type { Camera, Fragment, Project } from './core/model'
+import { fragmentAt } from './core/segment'
 import { rasterCanvas } from './image'
 
+type Point = { x: number; y: number }
 type SafariGestureEvent = Event & { scale: number; clientX?: number; clientY?: number }
 const WHEEL_IDLE_MS = 300
 
@@ -16,15 +18,18 @@ export class MotifCanvas {
   private cssHeight = 0
   private dpr = 1
   private drag?: { pointer: number; x: number; y: number; camera: Camera; moved: boolean }
-  private readonly pointers = new Map<number, { x: number; y: number }>()
-  private pinch?: { distance: number; camera: Camera; mid: { x: number; y: number } }
+  private readonly pointers = new Map<number, Point>()
+  private pinch?: { distance: number; camera: Camera; mid: Point }
   private wheelTimer?: ReturnType<typeof setTimeout>
-  private gesture?: { camera: Camera; x: number; y: number }
+  private gesture?: { camera: Camera; mid: Point }
+  private frame?: number
+  private paused = false
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly onSelect: (id: string | null) => void,
+    private readonly onSelect: (fragment: Fragment | undefined) => void,
     private readonly onCamera: (camera: Camera) => void,
+    private readonly paintLayers?: (context: CanvasRenderingContext2D) => void,
   ) {
     this.context = canvas.getContext('2d')!
     new ResizeObserver(() => this.resize()).observe(canvas)
@@ -46,24 +51,35 @@ export class MotifCanvas {
   }
 
   update(project?: Project, original?: HTMLCanvasElement, map?: HTMLCanvasElement) {
+    if (this.paused) return
     const previous = this.project
     this.project = project
     this.original = original
     this.map = map
-    if (previous?.original !== project?.original || previous?.camera !== project?.camera) {
+    const newImage = previous?.original !== project?.original
+    if (newImage) {
+      this.drag = this.pinch = undefined
+      this.pointers.clear()
+    }
+    if (newImage || previous?.camera !== project?.camera) {
       clearTimeout(this.wheelTimer)
       this.wheelTimer = undefined
       this.gesture = undefined
       this.camera = project?.camera ?? DEFAULT_CAMERA
     }
-    if (previous?.map.labels !== project?.map.labels || previous?.progress !== project?.progress ||
-        previous?.selectedId !== project?.selectedId) this.buildOverlay()
+    if (!this.paintLayers && (previous?.map.labels !== project?.map.labels || previous?.progress !== project?.progress ||
+        previous?.selectedId !== project?.selectedId)) this.buildOverlay()
     this.resize()
   }
 
   zoom(step: number) {
     const zoom = Math.max(1, Math.min(8, this.camera.zoom * step))
     this.onCamera(zoom === 1 ? DEFAULT_CAMERA : { ...this.camera, zoom })
+  }
+
+  setPaused(paused: boolean) {
+    this.paused = paused
+    if (paused) this.cancelDraw()
   }
 
   finishWheel() {
@@ -74,6 +90,7 @@ export class MotifCanvas {
   }
 
   private resize() {
+    if (this.paused) return
     const { width: cssWidth, height: cssHeight } = this.canvas.getBoundingClientRect()
     this.cssWidth = cssWidth
     this.cssHeight = cssHeight
@@ -88,7 +105,7 @@ export class MotifCanvas {
   private transform() {
     const width = this.project?.map.width ?? 1
     const height = this.project?.map.height ?? 1
-    const padding = this.cssWidth < 500 ? 22 : 36
+    const padding = this.paintLayers ? 12 : this.cssWidth < 500 ? 22 : 36
     const fit = Math.max(0.01, Math.min((this.cssWidth - padding * 2) / width, (this.cssHeight - padding * 2) / height))
     const scale = fit * this.camera.zoom
     return {
@@ -143,6 +160,8 @@ export class MotifCanvas {
   }
 
   private draw() {
+    this.cancelDraw()
+    if (this.paused) return
     const { context: ctx, dpr, project } = this
     const raster = project?.view === 'original' ? this.original : this.map
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -155,9 +174,34 @@ export class MotifCanvas {
     ctx.fillRect(x, y, width * scale, height * scale)
     ctx.imageSmoothingEnabled = scale < 2
     ctx.drawImage(raster, x, y, width * scale, height * scale)
+    if (this.paintLayers) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(scale, scale)
+      this.paintLayers(ctx)
+      ctx.restore()
+      return
+    }
     ctx.drawImage(this.overlay, x, y, width * scale, height * scale)
     const selected = project.selectedId && fragments.find((fragment) => fragment.id === project.selectedId)
     if (selected) this.drawLabel(selected, x, y, scale, project.progress[selected.id]?.status === 'hecho')
+  }
+
+  private cancelDraw() {
+    if (this.frame === undefined) return
+    cancelAnimationFrame(this.frame)
+    this.frame = undefined
+  }
+
+  private scheduleCameraDraw() {
+    if (this.paused || this.frame !== undefined) return
+    this.frame = requestAnimationFrame(() => {
+      this.frame = undefined
+      // The layer screen redraws through its camera callback. The main canvas
+      // commits its camera only when the gesture ends.
+      if (this.paintLayers) this.reportCamera()
+      else this.draw()
+    })
   }
 
   private drawLabel(fragment: Fragment, x: number, y: number, scale: number, done: boolean) {
@@ -226,12 +270,19 @@ export class MotifCanvas {
 
   private wheel(event: WheelEvent) {
     // Pinch on a trackpad arrives as Ctrl + wheel; a plain wheel keeps scrolling the page.
-    if (!this.project || !(event.ctrlKey || event.metaKey)) return
+    if (!this.project) return
+    const zooming = event.ctrlKey || event.metaKey
+    if (!zooming && (!this.paintLayers || this.camera.zoom === 1)) return
     event.preventDefault()
     if (this.gesture || this.pinch) return
-    const { x, y } = this.local(event)
-    this.camera = this.zoomAround(this.camera, this.camera.zoom * Math.exp(-event.deltaY * 0.0015), x, y)
-    this.draw()
+    if (zooming) {
+      const { x, y } = this.local(event)
+      this.camera = this.zoomAround(this.camera, this.camera.zoom * Math.exp(-event.deltaY * 0.0015), x, y)
+    } else {
+      const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.cssHeight : 1
+      this.camera = this.pan(this.camera, -event.deltaX * step, -event.deltaY * step)
+    }
+    this.scheduleCameraDraw()
     clearTimeout(this.wheelTimer)
     this.wheelTimer = setTimeout(() => this.finishWheel(), WHEEL_IDLE_MS)
   }
@@ -241,19 +292,20 @@ export class MotifCanvas {
     event.preventDefault()
     if (this.pointers.size) return // Touch pinches are handled by pointer events.
     this.finishWheel()
-    const { x, y } = event.clientX !== undefined && event.clientY !== undefined
+    const mid = typeof event.clientX === 'number' && typeof event.clientY === 'number'
       ? this.local({ clientX: event.clientX, clientY: event.clientY })
       : { x: this.cssWidth / 2, y: this.cssHeight / 2 }
-    this.gesture = { camera: this.camera, x, y }
+    this.gesture = { camera: this.camera, mid }
+    if (this.drag) this.drag.moved = true
   }
 
   private changeGesture(event: SafariGestureEvent) {
     if (!this.project) return
     event.preventDefault()
     if (!this.gesture || this.pointers.size || !Number.isFinite(event.scale) || event.scale <= 0) return
-    const { camera, x, y } = this.gesture
-    this.camera = this.zoomAround(camera, camera.zoom * event.scale, x, y)
-    this.draw()
+    const { camera, mid } = this.gesture
+    this.camera = this.zoomAround(camera, camera.zoom * event.scale, mid.x, mid.y)
+    this.scheduleCameraDraw()
   }
 
   private endGesture(event: Event) {
@@ -268,6 +320,12 @@ export class MotifCanvas {
     const saved = this.project?.camera
     const { zoom, x, y } = this.camera
     if (saved && (zoom !== saved.zoom || x !== saved.x || y !== saved.y)) this.onCamera(this.camera)
+  }
+
+  private pan(camera: Camera, dx: number, dy: number) {
+    const { width, height } = this.project!.map
+    const { scale } = this.transformFor(camera)
+    return this.clampCamera({ ...camera, x: camera.x - dx / (width * scale), y: camera.y - dy / (height * scale) })
   }
 
   private endPinch() {
@@ -300,8 +358,10 @@ export class MotifCanvas {
     if (this.pinch && this.pointers.size >= 2) {
       const [a, b] = [...this.pointers.values()]
       const distance = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
-      this.camera = this.zoomAround(this.pinch.camera, this.pinch.camera.zoom * distance / this.pinch.distance, this.pinch.mid.x, this.pinch.mid.y)
-      this.draw()
+      const { camera, mid } = this.pinch
+      const zoomed = this.zoomAround(camera, camera.zoom * distance / this.pinch.distance, mid.x, mid.y)
+      this.camera = this.pan(zoomed, (a.x + b.x) / 2 - mid.x, (a.y + b.y) / 2 - mid.y)
+      this.scheduleCameraDraw()
       return
     }
     const { drag, project } = this
@@ -309,14 +369,8 @@ export class MotifCanvas {
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y
     if (Math.hypot(dx, dy) > 7) drag.moved = true
     if (!drag.moved || drag.camera.zoom === 1) return
-    const { scale } = this.transform()
-    const clamp = (value: number) => Math.min(1, Math.max(0, value))
-    this.camera = {
-      zoom: drag.camera.zoom,
-      x: clamp(drag.camera.x - dx / (project.map.width * scale)),
-      y: clamp(drag.camera.y - dy / (project.map.height * scale)),
-    }
-    this.draw()
+    this.camera = this.pan(drag.camera, dx, dy)
+    this.scheduleCameraDraw()
   }
 
   private end(event: PointerEvent) {
@@ -329,16 +383,11 @@ export class MotifCanvas {
     if (!drag || !project || drag.pointer !== event.pointerId) return
     this.drag = undefined
     if (drag.moved || Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 7) {
-      if (this.camera !== drag.camera) this.onCamera(this.camera)
+      if (!this.gesture) this.reportCamera()
       return
     }
-    const rect = this.canvas.getBoundingClientRect()
+    const point = this.local(event)
     const { x, y, scale } = this.transform()
-    const imageX = Math.floor((event.clientX - rect.left - x) / scale)
-    const imageY = Math.floor((event.clientY - rect.top - y) / scale)
-    const { width, height, labels, fragments } = project.map
-    const inside = imageX >= 0 && imageX < width && imageY >= 0 && imageY < height
-    const label = inside ? labels[imageY * width + imageX] : 0
-    this.onSelect(label ? fragments[label - 1].id : null)
+    this.onSelect(fragmentAt(project.map, (point.x - x) / scale, (point.y - y) / scale))
   }
 }

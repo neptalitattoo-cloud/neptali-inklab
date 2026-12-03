@@ -65,6 +65,12 @@ describe('IndexedDB', () => {
   it('migra los bytes de la versión 3 y separa el mapa del estado respetando la cámara del almacén', async () => {
     const name = 'legacy-v3'
     const project = fixture()
+    project.progress['F-0001'].beforeLayerCheck = 'en curso'
+    project.log = [{
+      action: 'hecho', layer: 1, hex: '#D84C41', zoneIds: ['F-0001'],
+      ink: { label: 'Rojo + Blanco (2:1, aproximado)', components: [{ id: 'rojo', parts: 2 }, { id: 'blanco', parts: 1 }] },
+      at: '2026-12-02T18:00:00.000Z',
+    }]
     const camera = { zoom: 2, x: 0.2, y: 0.7 }
     const bytes = await project.original.blob.arrayBuffer()
     const original = { name: project.original.name, type: project.original.blob.type, bytes }
@@ -88,7 +94,9 @@ describe('IndexedDB', () => {
     const state = await db.get('projects', 'active')
     expect(state).not.toHaveProperty('map')
     expect(state).not.toHaveProperty('original')
-    expect(state).toMatchObject({ progress: project.progress, caps: project.caps, selectedId: project.selectedId })
+    expect(state).toMatchObject({
+      progress: project.progress, caps: project.caps, selectedId: project.selectedId, log: project.log,
+    })
     expect(await db.get('projectAssets', 'active')).toEqual({ original, map: project.map })
     db.close()
   })
@@ -195,6 +203,21 @@ describe('IndexedDB', () => {
     }
     await store.saveInventory([item])
     expect(await new ProjectStore('inventory-extras').loadInventory()).toEqual([item])
+  })
+
+  it('conserva la disponibilidad al recargar o borrar el proyecto, y permite reactivar por SKU', async () => {
+    const name = 'inventory-availability'
+    const store = new ProjectStore(name)
+    const ink = 'ink-radevo30-barred'
+    expect(await store.loadUnavailableInks()).toEqual(new Set())
+    await store.save(fixture())
+    await store.saveUnavailableInks(new Set([ink]))
+    await store.save(null)
+    const reopened = new ProjectStore(name)
+    expect(await reopened.load()).toBeUndefined()
+    expect(await reopened.loadUnavailableInks()).toEqual(new Set([ink]))
+    await reopened.saveUnavailableInks(new Set())
+    expect(await new ProjectStore(name).loadUnavailableInks()).toEqual(new Set())
   })
 
   it('completa el registro vacío al abrir un proyecto anterior', async () => {

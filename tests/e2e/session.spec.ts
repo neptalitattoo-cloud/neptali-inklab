@@ -124,7 +124,7 @@ async function reachable(locator: ReturnType<Page['locator']>, info: TestInfo) {
 }
 const saved = (page: Page) => expect(page.locator('#save-state')).toHaveText('Guardado en este dispositivo')
 
-async function savedMapSize(page: Page, edit?: 'legacy' | 'dimensions') {
+async function savedMapSize(page: Page, edit?: 'legacy' | 'dimensions' | 'version') {
   return page.evaluate(async (edit) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('neptali-inklab')
@@ -138,18 +138,23 @@ async function savedMapSize(page: Page, edit?: 'legacy' | 'dimensions') {
         const readAssets = assets.get('active')
         readAssets.onsuccess = () => {
           const { map, original } = readAssets.result
-          if (edit === 'legacy') {
+          if (edit === 'legacy' || edit === 'version') {
             const projects = tx.objectStore('projects')
             const readState = projects.get('active')
             readState.onsuccess = () => {
               const state = readState.result
-              delete state.settings.minAreaMm2
-              delete state.modeSource
-              delete state.detection
+              if (edit === 'version') state.version = -1
+              else {
+                delete state.settings.minAreaMm2
+                delete state.modeSource
+                delete state.detection
+              }
               projects.put(state, 'active')
             }
-            const { name, bytes, type } = original
-            assets.put({ map, original: { name, blob: new Blob([bytes], { type }) } }, 'active')
+            if (edit === 'legacy') {
+              const { name, bytes, type } = original
+              assets.put({ map, original: { name, blob: new Blob([bytes], { type }) } }, 'active')
+            }
           }
           if (edit === 'dimensions') {
             map.width *= 2
@@ -169,7 +174,7 @@ async function savedMapSize(page: Page, edit?: 'legacy' | 'dimensions') {
 test('PNG y sombras independientes con el mismo cap, recarga y proyecto nuevo', async ({ page }) => {
   await open(page)
   await page.locator('#image-input').setInputFiles(grayFile())
-  await expect(page.locator('#palette-count')).toHaveText('5 tonos en uso')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 5 capas')
   await step(page, 1).tap()
   await expect(page.getByLabel('Ancho del tatuaje (cm)')).toHaveValue('7')
   await step(page, 2).tap()
@@ -242,7 +247,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await screenshot(page, info, '01-inicio')
   await example.tap()
   await expect(page.locator('#file-detail')).toHaveText('payasa_chicana.jpg · 864 × 1152 px')
-  await expect(page.locator('#palette-count')).toHaveText('5 tonos en uso')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 5 capas')
   await expect(step(page, 1).locator('.step-check')).toBeVisible()
   const tick = await step(page, 1).locator('.step-check').boundingBox()
   const number = await step(page, 1).locator('.step-number').boundingBox()
@@ -345,9 +350,10 @@ test('color conserva el punto carbón y restaura la tinta manual', async ({ page
   await page.getByLabel('Ignorar blanco del papel').check()
   await more(page).tap()
   await page.locator('#image-input').setInputFiles(path.resolve('test-assets/Control_tres_colores.png'))
-  await expect(page.locator('#palette-count')).toHaveText('3 colores en uso · orden de aplicación, de oscuro a claro')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 3 capas')
   // Application order: darkest first (L* 15 → 52 → 53), each with its share of the design.
-  await expect(page.locator('#palette li')).toHaveText([/^1\. #24272A · [\d,]+ %/, /^2\. #D84C41 · /, /^3\. #3D8C82 · /])
+  await expect(page.locator('#palette .layer-title')).toHaveText(['Capa 1 · #24272A', 'Capa 2 · #D84C41', 'Capa 3 · #3D8C82'])
+  await expect(page.locator('#palette li').first()).toContainText(/[\d,]+ % · 2 zonas/)
   await tapMotif(page, 130, 170)
   await expect(page.locator('#fragment-tone')).toHaveText('#24272A')
   const circle = await id(page).textContent()
@@ -379,12 +385,12 @@ test('el ejemplo en color carga el osito y separa tintas propias de las recomend
   await open(page)
   await page.getByRole('button', { name: 'Ejemplo a color' }).tap()
   await expect(page.locator('#file-detail')).toHaveText('osito_color.jpg · 512 × 512 px')
-  await expect(page.locator('#palette-count')).toContainText('colores en uso')
+  await expect(page.locator('#palette .layer-title').first()).toHaveText(/^Capa 1 · #[0-9A-F]{6}$/)
   await expect(page.getByLabel('Ignorar blanco del papel')).toBeChecked()
 
   await tapMotif(page, 317, 409, 512, 512)
   await expect(page.locator('#fragment-tone')).toHaveText(/^#/)
-  await expect(page.getByLabel('Mis tintas')).toBeVisible()
+  await expect(page.getByLabel('Tinta de la zona')).toBeVisible()
   const suggestions = page.locator('#ink-suggestions button')
   await expect(suggestions.first()).toBeVisible()
   const wishlist = page.getByRole('heading', { name: 'Por comprar en Killer Ink' })
@@ -407,7 +413,7 @@ test('el ejemplo en color carga el osito y separa tintas propias de las recomend
   await inkDialog.getByLabel('Tamaño').fill('30ml')
   await inkDialog.getByRole('button', { name: 'Guardar tinta' }).tap()
   await expect(inkDialog).toBeHidden()
-  await expect(page.getByLabel('Mis tintas')).toContainText('Naranja de ensayo')
+  await expect(page.getByLabel('Tinta de la zona')).toContainText('Naranja de ensayo')
 
   await page.locator('#catalog-file').setInputFiles({
     name: 'ficha.csv',
@@ -415,8 +421,153 @@ test('el ejemplo en color carga el osito y separa tintas propias de las recomend
     buffer: Buffer.from('brand,name,size,sku,role,approxHex\nEternal,Lipstick Red,30ml,ET-LIP,color,#B01234\n'),
   })
   await expect(page.locator('#import-feedback')).toContainText('Importadas 1 tinta')
-  await expect(page.getByLabel('Mis tintas')).toContainText(/Lipstick Red/)
+  await expect(page.getByLabel('Tinta de la zona')).toContainText(/Lipstick Red/)
   await screenshot(page, info, '07-osito-color')
+})
+
+test('panel de imagen y capas en grises con la payasa', async ({ page }, info) => {
+  await open(page)
+  await expect(page.getByRole('heading', { name: 'Imagen del proyecto' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cargar ejemplo', exact: true }).tap()
+  const count = page.locator('#palette-count')
+  const layers = page.getByRole('list', { name: 'Capas en orden de aplicación' })
+  await expect(count).toHaveText('Detectadas 5 capas')
+  await expect(layers.locator('.layer-title')).toHaveText(['Capa 1 · Gris 10', 'Capa 2 · Gris 7,5', 'Capa 3 · Gris 5', 'Capa 4 · Gris 2,5', 'Capa 5 · Gris 0'])
+  await expect(layers.getByRole('listitem').first()).toContainText(/[\d,]+ % · \d+ zonas?\s*Pendiente/)
+  const limit = page.getByLabel('Cuántos tonos')
+  await limit.selectOption('3')
+  await expect(count).toHaveText('Detectadas 3 capas')
+  await expect(layers.getByRole('listitem')).toHaveCount(3)
+  await saved(page)
+  await page.reload()
+  await expect(limit).toHaveValue('3')
+  await expect(count).toHaveText('Detectadas 3 capas')
+  await page.getByRole('button', { name: 'Volver a la cantidad automática' }).tap()
+  await expect(count).toHaveText('Detectadas 5 capas')
+  await expect(page.locator('body')).toHaveJSProperty('scrollLeft', 0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+  await screenshot(page, info, 'capas-grises-payasa')
+})
+
+test('osito en color con búsqueda de tintas por SKU, disponibilidad guardada y compras separadas', async ({ page }, info) => {
+  await open(page)
+  const panel = page.locator('#inventory-panel')
+  const search = panel.getByRole('searchbox', { name: 'Buscar por SKU o nombre' })
+  const availability = panel.getByRole('list', { name: 'Disponibilidad de tintas y diluyentes' })
+  const red = availability.getByRole('checkbox', { name: /Barcelona Red.*RADEVO30-BARRED/ })
+  await panel.locator(':scope > summary').tap()
+  await expect(availability.getByRole('checkbox')).toHaveCount(19)
+  await search.fill('RADEVO30-BARRED')
+  await expect(availability.getByRole('checkbox')).toHaveCount(1)
+  await expect(red).toBeChecked()
+  await red.uncheck()
+  await expect(page.locator('#save-state')).toHaveText('Disponibilidad guardada en este dispositivo')
+  await page.getByRole('button', { name: 'Ejemplo a color', exact: true }).tap()
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 10 capas')
+  await page.getByLabel('Cuántos colores').selectOption('2')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 2 capas')
+  await saved(page)
+  await page.reload()
+  await expect(page.getByLabel('Cuántos colores')).toHaveValue('2')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 2 capas')
+
+  await page.locator('#palette .palette-chip').first().tap()
+  const inkPick = page.getByLabel('Tinta de la zona')
+  await expect(inkPick.locator('option[value="item:ink-radevo30-barred"]')).toHaveCount(0)
+  await panel.locator(':scope > summary').tap()
+  await search.fill('barred')
+  await expect(red).not.toBeChecked()
+  await panel.getByRole('button', { name: 'Añadir tinta por SKU' }).tap()
+  await expect(red).toBeChecked()
+  const feedback = panel.locator('#inventory-feedback')
+  await expect(feedback).toHaveText('Barcelona Red se marcó como disponible.')
+  await panel.getByRole('button', { name: 'Añadir tinta por SKU' }).tap()
+  await expect(feedback).toHaveText('Barcelona Red ya está disponible.')
+  await expect(inkPick.locator('option[value="item:ink-radevo30-barred"]')).toHaveCount(1)
+  await panel.getByText('Por comprar', { exact: true }).tap()
+  const wishlist = panel.getByRole('list', { name: 'Tintas recomendadas para comprar' })
+  await expect(wishlist.getByRole('link').first()).toHaveAttribute('href', /killerinktattoo\.de/)
+  await expect(wishlist.getByRole('checkbox')).toHaveCount(0)
+  await expect(availability.getByRole('checkbox')).toHaveCount(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+  await step(page, 2).tap()
+  await page.getByRole('button', { name: 'Volver a la cantidad automática' }).tap()
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 10 capas')
+  await screenshot(page, info, 'capas-color-osito-y-tintas')
+
+  await search.fill('white')
+  await panel.getByRole('button', { name: 'Añadir tinta por SKU' }).tap()
+  await expect(feedback).toContainText('Hay varias coincidencias.')
+  await expect(page.getByRole('dialog', { name: 'Añadir tinta' })).toBeHidden()
+  await search.fill('NUEVA-30')
+  await expect(panel.getByText('No hay coincidencias.', { exact: false })).toBeVisible()
+  await panel.getByRole('button', { name: 'Añadir tinta por SKU' }).tap()
+  const dialog = page.getByRole('dialog', { name: 'Añadir tinta' })
+  await expect(dialog.getByLabel('SKU', { exact: true })).toHaveValue('NUEVA-30')
+  await dialog.getByLabel('Marca').fill('Prueba')
+  await dialog.getByLabel('Nombre', { exact: true }).fill('Verde de prueba')
+  await dialog.getByLabel('SKU', { exact: true }).fill('RADEVO30-BARRED')
+  await dialog.getByRole('button', { name: 'Guardar tinta' }).tap()
+  await expect(dialog.getByRole('alert')).toContainText('El SKU RADEVO30-BARRED ya pertenece a Barcelona Red.')
+  await dialog.getByLabel('SKU', { exact: true }).fill('NUEVA-30')
+  await dialog.getByRole('button', { name: 'Guardar tinta' }).tap()
+  await expect(feedback).toHaveText('Verde de prueba se añadió a Mis tintas.')
+  await expect(availability.getByRole('checkbox', { name: /NUEVA-30/ })).toBeChecked()
+  await page.locator('#palette .palette-chip').first().tap()
+  await expect(inkPick.locator('option[value="item:ink-nueva-30"]')).toHaveCount(1)
+})
+
+test('restaura el inventario si falla el proyecto y protege los datos de inventario que no pudo leer', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('failInventoryRead')) return
+    const get = IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get = function (key) {
+      if (this.name === 'inventory') throw new Error('Fallo de lectura de inventario de prueba')
+      return get.call(this, key)
+    }
+  })
+  await open(page)
+  const panel = page.locator('#inventory-panel')
+  const showInventory = () => panel.locator(':scope > summary').tap()
+  const importInk = (name: string, sku: string) => page.locator('#catalog-file').setInputFiles({
+    name: 'ficha.csv', mimeType: 'text/csv',
+    buffer: Buffer.from(`brand,name,size,sku,role,approxHex\nPrueba,${name},30ml,${sku},color,#B01234\n`),
+  })
+  const red = panel.getByRole('checkbox', { name: /Barcelona Red/ })
+  const blue = panel.getByRole('checkbox', { name: /Nice Blue/ })
+  const extra = panel.getByRole('checkbox', { name: /Tinta guardada/ })
+  const feedback = panel.locator('#inventory-feedback')
+  await showInventory()
+  await red.uncheck()
+  await importInk('Tinta guardada', 'GUARDADA-30')
+  await expect(extra).toBeChecked()
+  await page.locator('#image-input').setInputFiles(grayFile())
+  await saved(page)
+  await savedMapSize(page, 'version')
+  await page.reload()
+  await expect(page.locator('#app-error')).toContainText('El formato del proyecto guardado es incompatible.')
+  await showInventory()
+  await expect(extra).toBeChecked()
+  await expect(red).not.toBeChecked()
+
+  await page.evaluate(() => sessionStorage.setItem('failInventoryRead', '1'))
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Elegir imagen' })).toBeEnabled()
+  await showInventory()
+  await expect(feedback).toContainText('No se pudo leer la disponibilidad.')
+  await blue.tap()
+  await expect(blue).toBeChecked()
+  await importInk('Tinta bloqueada', 'BLOQUEADA-30')
+  await expect(feedback).toContainText('No se pudieron leer las tintas añadidas.')
+
+  await page.evaluate(() => sessionStorage.removeItem('failInventoryRead'))
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Elegir imagen' })).toBeEnabled()
+  await showInventory()
+  await expect(extra).toBeChecked()
+  await expect(red).not.toBeChecked()
+  await expect(blue).toBeChecked()
+  await expect(panel.getByRole('checkbox', { name: /Tinta bloqueada/ })).toHaveCount(0)
 })
 
 // The reported bug: a color image uploaded with the default settings came out as a gray map.
@@ -425,7 +576,7 @@ test('subir una imagen a color en Automático da un mapa a color (orden, % y zon
   await expect(page.getByRole('button', { name: 'Automático' })).toHaveAttribute('aria-pressed', 'true')
   await page.locator('#image-input').setInputFiles(path.resolve('src/assets/osito_color.jpg'))
   await expect(page.locator('#file-detail')).toHaveText('osito_color.jpg · 512 × 512 px')
-  await expect(page.locator('#palette-count')).toHaveText('10 colores en uso · orden de aplicación, de oscuro a claro')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 10 capas')
   await expect(page.locator('#mode-detected')).toHaveText(/^Modo: Color \(detectado automáticamente\) · \d+ % del dibujo con color · fondo de papel ignorado$/)
   await expect(page.getByRole('button', { name: 'Automático' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Color', exact: true })).toHaveAttribute('aria-pressed', 'false')
@@ -437,7 +588,8 @@ test('subir una imagen a color en Automático da un mapa a color (orden, % y zon
   await expect(options.last()).toHaveText('40')
   const chips = page.locator('#palette .palette-chip')
   await expect(chips).toHaveCount(10)
-  await expect(chips.first()).toHaveText(/^1\. #[0-9A-F]{6} · [\d,]+ %/)
+  await expect(chips.first()).toHaveAccessibleName(/^Capa 1 · #[0-9A-F]{6}, [\d,]+ % del diseño/)
+  expect(await chips.locator('.layer-ink').allTextContents()).toContain('sin bote cercano')
   // The map really contains saturated colors (red/orange and green), not just grays.
   const hexes = (await chips.allTextContents()).map((text) => text.match(/#[0-9A-F]{6}/)![0])
   const saturated = hexes.filter((hex) => {
@@ -452,19 +604,22 @@ test('subir una imagen a color en Automático da un mapa a color (orden, % y zon
   await expect(page.locator('#fragment-tone')).toHaveText(hexes[0])
   await saved(page)
   await screenshot(page, info, '08-subida-color-automatica')
+  await step(page, 1).tap()
+  await expect(page.getByRole('button', { name: 'Automático', exact: true })).toBeHidden()
+  await expect(page.locator('#replacement-mode-help')).toBeVisible()
 
   // A manual choice overrides the detected mode until the user applies the suggestion.
   page.on('dialog', (dialog) => void dialog.accept())
   await page.getByRole('button', { name: 'Nuevo proyecto' }).tap()
   await page.locator('#image-input').setInputFiles(path.resolve('src/assets/payasa_chicana.jpg'))
-  await expect(page.locator('#palette-count')).toHaveText('5 tonos en uso')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 5 capas')
   await expect(page.locator('#mode-detected')).toContainText('Modo: Grises (detectado automáticamente)')
   await page.getByRole('button', { name: 'Color', exact: true }).tap()
   await expect(page.getByRole('button', { name: 'Automático' })).toHaveAttribute('aria-pressed', 'false')
-  await expect(page.locator('#palette-count')).toContainText('colores en uso')
+  await expect(page.locator('#palette .layer-title').first()).toHaveText(/^Capa 1 · #[0-9A-F]{6}$/)
   await expect(page.locator('#mode-warning')).toContainText('Parece en grises')
   await page.getByRole('button', { name: 'Usar Grises' }).tap()
-  await expect(page.locator('#palette-count')).toHaveText('5 tonos en uso')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 5 capas')
   await expect(page.getByRole('button', { name: 'Grises', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -481,7 +636,7 @@ test('se adapta a la pantalla: sin desplazamiento horizontal y botones táctiles
   }
   await big(['Automático', 'Grises', 'Color', 'Elegir imagen', 'Cargar ejemplo', 'Ejemplo a color'])
   await page.getByRole('button', { name: 'Ejemplo a color' }).tap()
-  await expect(page.locator('#palette-count')).toContainText('colores en uso')
+  await expect(page.locator('#palette .layer-title').first()).toHaveText(/^Capa 1 · #[0-9A-F]{6}$/)
   expect(await fits()).toBe(true)
   await big(['Automático', 'Grises', 'Color', 'Elegir una zona', 'Nuevo proyecto'])
   const canvas = await page.locator('#motif').boundingBox()
@@ -493,7 +648,7 @@ test('se adapta a la pantalla: sin desplazamiento horizontal y botones táctiles
     .toEqual([viewport.width, viewport.height, info.project.use.deviceScaleFactor])
   await screenshot(page, info, '09-pantalla')
   await tapMotif(page, 317, 409, 512, 512)
-  await expect(page.getByLabel('Mis tintas')).toBeInViewport({ ratio: 1 })
+  await expect(page.getByLabel('Tinta de la zona')).toBeInViewport({ ratio: 1 })
   expect(await fits()).toBe(true)
 })
 
@@ -507,7 +662,7 @@ test('mantiene el modo manual, su aviso y el progreso al cancelar y recargar', a
   await page.getByRole('region', { name: 'Cargar dibujo' }).getByRole('button', { name: 'Grises', exact: true }).tap()
   await expect(gray).toHaveAttribute('aria-pressed', 'true')
   await page.locator('#image-input').setInputFiles(osito)
-  await expect(page.locator('#palette-count')).toHaveText('4 tonos en uso')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 4 capas')
   await expect(warning).toContainText('Parece a color')
   await page.locator('#palette .palette-chip').first().tap()
   await step(page, 5).tap()
@@ -527,7 +682,7 @@ test('mantiene el modo manual, su aviso y el progreso al cancelar y recargar', a
   await expect(automatic).toHaveAttribute('aria-pressed', 'false')
   await expect(gray).toHaveAttribute('aria-pressed', 'true')
   await expect(warning).toContainText('Parece a color')
-  await expect(page.locator('#palette-count')).toHaveText('4 tonos en uso')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 4 capas')
   await expect(completion(page)).toHaveText(progress!)
   await page.reload()
   await expect(status(page)).toHaveText('Terminado')
@@ -539,7 +694,7 @@ test('mantiene el modo manual, su aviso y el progreso al cancelar y recargar', a
   await useColor.tap()
   await expect(page.getByRole('button', { name: 'Color', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(warning).toBeHidden()
-  await expect(page.locator('#palette-count')).toContainText('colores en uso')
+  await expect(page.locator('#palette .layer-title').first()).toHaveText(/^Capa 1 · #[0-9A-F]{6}$/)
   await saved(page)
   await gray.tap()
   await expect(gray).toHaveAttribute('aria-pressed', 'true')
@@ -548,7 +703,7 @@ test('mantiene el modo manual, su aviso y el progreso al cancelar y recargar', a
   await expect(automatic).toHaveAttribute('aria-pressed', 'true')
   await page.locator('#image-input').setInputFiles(osito)
   await expect(automatic).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('#palette-count')).toContainText('colores en uso')
+  await expect(page.locator('#palette .layer-title').first()).toHaveText(/^Capa 1 · #[0-9A-F]{6}$/)
   await saved(page)
   await page.reload()
   await expect(automatic).toHaveAttribute('aria-pressed', 'true')
@@ -572,8 +727,12 @@ test('reduce un JPEG de 12 MP, lo restaura y acepta WebP', async ({ page }) => {
   await input.setInputFiles({ name: 'Foto de 12 MP.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(bytes, 'base64') })
   const detail = page.locator('#file-detail')
   await expect(detail).toHaveText('Foto de 12 MP.jpg · 2309 × 1732 px')
-  await expect(page.getByRole('button', { name: /^Tono 0,/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Tono 10,/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Capa \d+ · Gris 0,/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Capa 1 · Gris 10,/ })).toBeVisible()
+  await openDropper(page)
+  await sampleLayer(page, { x: 550, y: 866 }, { width: 2309, height: 1732 })
+  await expect(page.locator('#layer-sample-title')).toHaveText('Capa 1 · Gris 10')
+  await page.getByRole('button', { name: 'Salir', exact: true }).tap()
   await saved(page)
   await page.reload()
   await expect(detail).toHaveText('Foto de 12 MP.jpg · 2309 × 1732 px')
@@ -583,7 +742,7 @@ test('reduce un JPEG de 12 MP, lo restaura y acepta WebP', async ({ page }) => {
   const webp = Buffer.from('UklGRigAAABXRUJQVlA4IBwAAABQAQCdASoQABAAAUAmJaQABHQAAP2z//2Q0AAA', 'base64')
   await input.setInputFiles({ name: 'Motivo.webp', mimeType: 'image/webp', buffer: webp })
   await expect(detail).toHaveText('Motivo.webp · 16 × 16 px')
-  await expect(page.locator('#palette-count')).toHaveText('2 tonos en uso')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 2 capas')
   await saved(page)
 })
 
@@ -609,7 +768,7 @@ test('JPEG orienta mediante EXIF y conserva la orientación al recargar', async 
   })
   const detail = page.locator('#file-detail')
   await expect(detail).toHaveText('Orientación 6.jpg · 60 × 100 px')
-  await expect(page.locator('#palette-count')).toHaveText('2 tonos en uso')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 2 capas')
   await saved(page)
   await page.reload()
   await expect(detail).toHaveText('Orientación 6.jpg · 60 × 100 px')
@@ -780,4 +939,302 @@ test('persiste el zoom y el progreso con roundRect ausente y tras un error de di
   await zoom.tap()
   await expect(zoom).toHaveText('100 %')
   await saved(page)
+})
+
+async function readLayers(page: Page) {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('neptali-inklab')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      return await new Promise<Pick<import('../../src/core/model').FragmentMap, 'width' | 'height' | 'palette'> & {
+        points: Array<{ x: number; y: number; index: number }>
+      }>((resolve, reject) => {
+        const request = db.transaction('projectAssets').objectStore('projectAssets').get('active')
+        request.onsuccess = () => {
+          const map = request.result?.map as import('../../src/core/model').FragmentMap | undefined
+          if (!map) return reject(new Error('No se encontró el mapa guardado.'))
+          const { width, height, fragments, palette, labels } = map
+          const step = Math.max(2, Math.floor(Math.max(width, height) / 55))
+          const points = []
+          const offsets = [-step, 0, step]
+          for (let y = step; y + step < height; y += step) {
+            for (let x = step; x + step < width; x += step) {
+              const label = labels[y * width + x]
+              if (!label || !offsets.every((dy) => offsets.every((dx) => labels[(y + dy) * width + x + dx] === label))) continue
+              points.push({ x, y, index: fragments[label - 1].paletteIndex })
+            }
+          }
+          const fromCenter = ({ x, y }: ImagePoint) => Math.hypot(x / width - .5, y / height - .5)
+          points.sort((a, b) => fromCenter(a) - fromCenter(b))
+          resolve({ width, height, points, palette })
+        }
+        request.onerror = () => reject(request.error)
+      })
+    } finally {
+      db.close()
+    }
+  })
+}
+
+type ImagePoint = { x: number; y: number }
+
+function layerPoint(page: Page, point: ImagePoint, size: { width: number; height: number }) {
+  return page.locator('#layer-motif').evaluate(async (canvas, { point, width, height }) => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    const bounds = canvas.getBoundingClientRect()
+    const scale = Math.min((bounds.width - 24) / width, (bounds.height - 24) / height)
+    return {
+      x: bounds.left + bounds.width / 2 + (point.x + .5 - width / 2) * scale,
+      y: bounds.top + bounds.height / 2 + (point.y + .5 - height / 2) * scale,
+    }
+  }, { point, width: size.width, height: size.height })
+}
+
+async function sampleLayer(page: Page, point: ImagePoint, size: { width: number; height: number }) {
+  const { x, y } = await layerPoint(page, point, size)
+  await page.touchscreen.tap(x, y)
+}
+
+async function layerPixel(page: Page, point: ImagePoint, size: { width: number; height: number }) {
+  const screen = await layerPoint(page, point, size)
+  return page.locator('#layer-motif').evaluate((element, { x, y }) => {
+    const canvas = element as HTMLCanvasElement
+    const bounds = canvas.getBoundingClientRect()
+    const sampleX = Math.floor((x - bounds.left) * canvas.width / bounds.width)
+    const sampleY = Math.floor((y - bounds.top) * canvas.height / bounds.height)
+    return Array.from(canvas.getContext('2d')!.getImageData(sampleX, sampleY, 1, 1).data).slice(0, 3)
+  }, screen)
+}
+
+async function layerScreenshot(page: Page, info: TestInfo, frame: string) {
+  const directory = process.env.INKLAB_SCREENSHOTS
+  if (!directory) return
+  await mkdir(directory, { recursive: true })
+  await page.screenshot({ path: path.join(directory, `${frame}-${info.project.name}.png`) })
+}
+
+const openDropper = (page: Page) => page.getByRole('button', { name: 'Pantalla completa · Cuentagotas' }).tap()
+
+for (const example of [
+  { title: 'payasa en grises', button: '#example-button', view: 'Grises', otherView: 'Color', file: 'payasa-grises' },
+  { title: 'osito en color', button: '#example-color-button', view: 'Color', otherView: 'Grises', file: 'osito-color' },
+]) {
+  test(`cuentagotas con ${example.title}: tintas por SKU, vistas, check, registro y recarga`, async ({ page }, info) => {
+    await open(page)
+    await page.locator('#inventory-panel summary').first().tap()
+    await page.getByLabel('Buscar por SKU o nombre').fill('RADEVO30-BARRED')
+    const red = page.getByRole('checkbox', { name: /Barcelona Red/ })
+    await red.uncheck()
+    await page.getByRole('button', { name: 'Añadir tinta por SKU' }).tap()
+    await expect(red).toBeChecked()
+    await page.locator(example.button).tap()
+
+    const palette = page.locator('#palette')
+    await expect(palette.locator('button').first()).toBeVisible()
+    await saved(page)
+    const map = await readLayers(page)
+    const first = map.points.find(({ index }) => {
+      const entry = map.palette[index]
+      return entry.kind === 'color' ? Math.hypot(entry.lab.a, entry.lab.b) > 24 : entry.value > 0 && entry.value < 10
+    }) ?? map.points[0]
+    const other = map.points.find(({ index }) => index !== first.index)!
+    const entry = map.palette[first.index]
+    const name = entry.kind === 'color' ? entry.hex : 'Gris ' + String(entry.value).replace('.', ',')
+    const dialog = page.getByRole('dialog', { name: 'Cuentagotas' })
+    const progress = dialog.locator('#layer-progress')
+    const total = await palette.locator('button').count() - await palette.locator('.layer-status').filter({ hasText: 'Reserva' }).count()
+    const shown = dialog.getByRole('group', { name: 'Vista del mapa' })
+    const layer = dialog.locator('#layer-sample-title')
+    const done = dialog.getByRole('button', { name: 'Hecho', exact: true })
+    const next = dialog.getByRole('button', { name: 'Siguiente capa' })
+    const used = dialog.getByLabel('Tinta o mezcla usada')
+    const usedSummary = dialog.locator('#layer-used-summary')
+    const mainDraws = await page.evaluateHandle(() => {
+      const state = { count: 0 }
+      const context = document.querySelector<HTMLCanvasElement>('#motif')!.getContext('2d')!
+      const clearRect = context.clearRect
+      context.clearRect = (...args) => { state.count++; clearRect.apply(context, args) }
+      return state
+    })
+    await openDropper(page)
+    await expect(dialog).toBeVisible()
+    await expect(shown.getByRole('button', { name: example.view })).toHaveAttribute('aria-pressed', 'true')
+    await expect(progress).toHaveText(`0 de ${total} capas hechas`)
+
+    const outsideBefore = await layerPixel(page, other, map)
+    const before = await layerPixel(page, first, map)
+    await sampleLayer(page, first, map)
+    await expect(layer).toContainText(name)
+    await expect(used).toHaveValue('')
+    await expect(usedSummary).toHaveText('Sin tinta registrada')
+    await expect(used.locator('option', { hasText: 'Reserva de piel' })).toHaveCount(1)
+    await expect(used.locator('option', { hasText: /Lavado (claro|medio|oscuro)/ })).toHaveCount(3)
+    if (example.view === 'Grises') {
+      const matches = dialog.locator('#layer-ink-matches')
+      await expect(matches).toContainText(/Lavado (claro|medio|oscuro)/)
+      await expect(matches).not.toContainText(/ΔE00|Mezcla aproximada|Barcelona Red/)
+    }
+    const outsideAfter = await layerPixel(page, other, map)
+    expect(outsideAfter).not.toEqual(outsideBefore)
+    await layerScreenshot(page, info, `${example.file}-cuentagotas-seleccion`)
+
+    if (example.view === 'Color') await used.selectOption({ label: 'Barcelona Red' })
+    else await used.selectOption(await used.locator('option', { hasText: /Lavado medio/ }).getAttribute('value') as string)
+    const inkUsed = await used.locator('option:checked').textContent()
+    await sampleLayer(page, first, map)
+    await expect(usedSummary).toHaveText(inkUsed!)
+    await done.tap()
+    await expect(progress).toHaveText(`1 de ${total} capas hechas`)
+    await expect(dialog.locator('#layer-next')).toContainText('Capa ')
+    await expect(next).toBeFocused()
+    expect(await mainDraws.evaluate(({ count }) => count)).toBe(0)
+    const after = await layerPixel(page, first, map)
+    for (const [i, channel] of before.entries()) {
+      expect(Math.abs(after[i] - (channel * .65 + (i ? 80 : 255) * .35))).toBeLessThanOrEqual(3)
+    }
+    await dialog.locator('.layer-inspector-scroll').evaluate((section) => { section.scrollTop = 0 })
+    await layerScreenshot(page, info, `${example.file}-capa-hecha-rojo`)
+    await shown.getByRole('button', { name: example.otherView }).tap()
+    await expect(layer).toContainText(name)
+    await expect(progress).toHaveText(`1 de ${total} capas hechas`)
+    const otherViewPixel = await layerPixel(page, first, map)
+    if (example.otherView === 'Grises') {
+      expect(otherViewPixel[0] - otherViewPixel[1]).toBeGreaterThan(55)
+      expect(Math.abs(otherViewPixel[1] - otherViewPixel[2])).toBeLessThanOrEqual(2)
+    } else {
+      expect(otherViewPixel).toEqual(after)
+    }
+
+    expect(await page.evaluate(() => ({
+      root: document.documentElement.scrollWidth <= innerWidth,
+      overlay: document.querySelector('#layer-screen')!.scrollWidth <= innerWidth,
+      targets: [...document.querySelectorAll('#layer-screen button:not([hidden])')]
+        .filter((button) => button.getClientRects().length > 0)
+        .every((button) => button.getBoundingClientRect().height >= 44 && button.getBoundingClientRect().width >= 44),
+    }))).toEqual({ root: true, overlay: true, targets: true })
+    await dialog.locator('#layer-session-log-box > summary').tap()
+    const logEntry = dialog.locator('#layer-session-log > li').first()
+    await expect(logEntry).toContainText(name)
+    await expect(logEntry).toContainText(inkUsed!)
+    await expect(logEntry.getByText(/\d+ zonas?/)).toBeVisible()
+    await expect(logEntry.locator('time')).toHaveText(/\d{2}:\d{2}/)
+
+    const suggestion = (await dialog.locator('#layer-next').textContent())!
+    await next.tap()
+    await expect(layer).toHaveText(suggestion)
+    await dialog.locator('#layer-list-box > summary').tap()
+    await expect(dialog.getByRole('button', { name: suggestion, exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+    await dialog.getByRole('button', { name: 'Salir', exact: true }).tap()
+    await expect(dialog).toBeHidden()
+    expect(await mainDraws.evaluate(({ count }) => count)).toBeGreaterThan(0)
+    await saved(page)
+    await page.reload()
+    await saved(page)
+    await expect(palette.locator('.layer-status[data-status=hecho]')).toHaveCount(1)
+    await openDropper(page)
+    await expect(progress).toHaveText(`1 de ${total} capas hechas`)
+    expect(await layerPixel(page, first, map)).toEqual(after)
+    await dialog.locator('#layer-session-log-box > summary').tap()
+    await expect(logEntry).toContainText(inkUsed!)
+    await sampleLayer(page, first, map)
+    await dialog.getByRole('button', { name: 'Deshacer', exact: true }).tap()
+    await expect(progress).toHaveText(`0 de ${total} capas hechas`)
+    await expect(usedSummary).toHaveText(inkUsed!)
+    await expect(logEntry).toContainText('Marca deshecha')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(palette.locator('.layer-status[data-status=hecho]')).toHaveCount(0)
+  })
+}
+
+test('el diálogo fijo distingue arrastre y zoom, permite elegir por teclado y excluye la reserva del total', async ({ page, context, browserName }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined })
+    Object.defineProperty(Element.prototype, 'webkitRequestFullscreen', { value: undefined })
+  })
+  await open(page)
+  await page.locator('#image-input').setInputFiles(grayFile())
+  await page.locator('#gray-limit').selectOption('2')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 2 capas')
+  await saved(page)
+  const map = await readLayers(page)
+  await openDropper(page)
+  const dialog = page.getByRole('dialog', { name: 'Cuentagotas' })
+  expect(await dialog.locator('.layer-toolbar').evaluate((toolbar) =>
+    toolbar.dispatchEvent(new Event('gesturestart', { bubbles: true, cancelable: true })))).toBe(false)
+  const canvas = dialog.locator('canvas')
+  const box = (await canvas.boundingBox())!
+  const x = box.x + box.width / 2, y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 25, y + 10, { steps: 3 })
+  await page.mouse.up()
+  await expect(dialog.locator('#layer-prompt')).toBeVisible()
+
+  await canvas.evaluate((element) => {
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'scale', { value: 1.5 })
+      element.dispatchEvent(event)
+    }
+  })
+  await expect(dialog.locator('#layer-zoom-reset')).toHaveText('150 %')
+  await expect(dialog.locator('#layer-prompt')).toBeVisible()
+  const resetZoom = dialog.getByRole('button', { name: 'Restablecer zoom' })
+  await resetZoom.tap()
+  await canvas.evaluate(async (element) => {
+    element.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -120, cancelable: true }))
+    document.getElementById('layer-zoom-reset')!.click()
+    await new Promise((resolve) => setTimeout(resolve, 350))
+  })
+  await expect(resetZoom).toHaveText('100 %')
+
+  if (browserName === 'chromium') {
+    const cdp = await context.newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: x - 20, y, id: 0 }, { x: x + 20, y, id: 1 }],
+    })
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: x - 40, y: y + 6, id: 0 }, { x: x + 40, y: y + 6, id: 1 }],
+    })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await cdp.detach()
+    await expect(dialog.locator('#layer-zoom-reset')).toHaveText('200 %')
+    await expect(dialog.locator('#layer-prompt')).toBeVisible()
+    await resetZoom.tap()
+  }
+
+  const left = { x: 130, y: 405 }, right = { x: 250, y: 405 }, paperPoint = { x: 130, y: 170 }
+  const rightBefore = await layerPixel(page, right, map)
+  const paperBefore = await layerPixel(page, paperPoint, map)
+  await sampleLayer(page, left, map)
+  await expect(dialog.locator('#layer-sample-detail')).toContainText('2 zonas')
+  expect((await layerPixel(page, right, map))[0]).toBeGreaterThan(rightBefore[0] + 45)
+  expect(await layerPixel(page, paperPoint, map)).not.toEqual(paperBefore)
+  const done = dialog.getByRole('button', { name: 'Hecho', exact: true })
+  await done.tap()
+  const [red, green] = await layerPixel(page, right, map)
+  expect(red - green).toBeGreaterThan(55)
+  await expect(dialog.locator('#layer-progress')).toHaveText('1 de 1 capa hecha')
+  await expect(dialog.getByText('¡Diseño completo!')).toBeVisible()
+  await dialog.locator('#layer-list-box > summary').tap()
+  const paper = dialog.getByRole('button', { name: 'Capa 2 · Gris 0', exact: true })
+  await paper.press('Enter')
+  await expect(paper).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.locator('#layer-ink-matches li').first()).toContainText('Reserva de piel')
+  await expect(done).toBeHidden()
+  const black = dialog.getByRole('button', { name: 'Capa 1 · Gris 10', exact: true })
+  await black.press('Space')
+  await expect(black).toHaveAttribute('aria-pressed', 'true')
+  await expect(paper).toHaveAttribute('aria-pressed', 'false')
+  await expect(dialog.locator('#layer-session-log > li').first()).toContainText('Sin tinta registrada')
+  await dialog.getByRole('button', { name: 'Deshacer', exact: true }).tap()
+  await expect(dialog.locator('#layer-progress')).toHaveText('0 de 1 capa hecha')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  expect(await page.evaluate(() => document.dispatchEvent(new Event('gesturestart', { cancelable: true })))).toBe(true)
 })

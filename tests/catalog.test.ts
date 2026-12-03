@@ -9,7 +9,9 @@ import {
   OWNED_ITEMS,
   WISHLIST,
   appendLog,
+  findInventoryItems,
   formatWhen,
+  inventoryItems,
   itemLabel,
   type InventoryItem,
 } from '../src/core/inventory'
@@ -47,6 +49,27 @@ describe('Inventario Killer Ink', () => {
     const light = recommendOwned({ kind: 'gris', value: 1, hex: '#E8E8E8' })
     expect(light.some((item) => /Mixing White|Bitchin White|Lavado claro/i.test(item.label))).toBe(true)
     expect(recommendWishlist({ kind: 'gris', value: 5, hex: '#777777' })).toEqual([])
+  })
+
+  it('encuentra mis tintas por SKU o nombre sin incorporar recomendaciones de compra', () => {
+    const red = OWNED_BOTTLES.find(({ sku }) => sku === 'RADEVO30-BARRED')!
+    const items = inventoryItems([red, ...WISHLIST])
+    expect(items).toEqual(OWNED_ITEMS)
+    for (const search of [' RADEVO30-barred ', 'barred', 'Barcelona red']) {
+      expect(findInventoryItems(items, search)).toEqual([red])
+    }
+    expect(findInventoryItems(items, WISHLIST[0].name)).toEqual([])
+  })
+
+  it('limita las recomendaciones de zona a tintas disponibles y excluye la lista de compra', () => {
+    const red = OWNED_BOTTLES.find(({ sku }) => sku === 'RADEVO30-BARRED')!
+    const target = color('#D84C41')
+    expect(recommendOwned(target, [red, ...WISHLIST]).map(({ id }) => id)).toEqual([red.id])
+    expect(recommendOwned(target, WISHLIST)).toEqual([])
+    const shadow: PaletteEntry = { kind: 'gris', value: 10, hex: '#111111' }
+    const union = OWNED_BOTTLES.find(({ name }) => /Union Black/.test(name))!
+    expect(recommendOwned(shadow, [union]).map(({ id }) => id)).toEqual([union.id])
+    expect(recommendOwned(shadow, [])).toEqual([])
   })
 
   it('aproxima colores por el nombre y no los trata como muestras de laboratorio', () => {

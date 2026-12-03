@@ -83,7 +83,8 @@ export interface InkAssignment {
   at: string
 }
 
-export interface SessionLogEntry {
+export interface ZoneLogEntry {
+  action?: undefined
   fragmentId: string
   zona: string
   tinta: string
@@ -92,8 +93,26 @@ export interface SessionLogEntry {
   at: string
 }
 
+export interface LayerLogEntry {
+  action: 'hecho' | 'deshecho'
+  layer: number
+  hex: string
+  grayValue?: number | null
+  zoneIds: string[]
+  ink?: LayerInk
+  at: string
+}
+
+export interface LayerInk {
+  label: string
+  components: { id: string; parts: number }[]
+}
+
+export type SessionLogEntry = ZoneLogEntry | LayerLogEntry
+
 export interface Progress {
   status: Status
+  beforeLayerCheck?: Exclude<Status, 'hecho'>
   capId?: string
   reserve?: true
   assignment?: InkAssignment
@@ -149,9 +168,15 @@ export const DEFAULT_SETTINGS: Settings = {
 export const getProgress = (project: Project, id: string): Progress =>
   project.progress[id] ?? { status: 'pendiente' }
 
+export function isPaperLayer(entry: PaletteEntry): boolean {
+  return entry.kind === 'gris' && entry.value === 0
+}
+
 export function setProgress(project: Project, id: string, update: Partial<Progress>): Project {
   if (id !== project.selectedId) return project
-  const next = { ...getProgress(project, id), ...update }
+  const previous = getProgress(project, id)
+  const next = { ...previous, ...update }
+  if (next.status !== previous.status) delete next.beforeLayerCheck
   const progress = { ...project.progress }
   if (next.status === 'pendiente' && !next.capId && !next.reserve && !next.assignment) delete progress[id]
   else progress[id] = next

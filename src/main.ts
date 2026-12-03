@@ -7,22 +7,30 @@ import { CATALOG, inkFromItem } from './core/catalog'
 import { calculateCap } from './core/caps'
 import { COLOR_SHARE_THRESHOLD } from './core/detect'
 import { mergeInventory, parseCatalogFile } from './core/import-catalog'
-import type { InventoryItem } from './core/inventory'
+import { findInventoryItems, inventoryItems, RESERVA_ID, type InventoryItem } from './core/inventory'
 import {
-  DEFAULT_CAMERA, DEFAULT_SETTINGS, GRAY_LIMITS, getProgress, PROJECT_VERSION, replaceMap, resizeProject, setProgress,
+  DEFAULT_CAMERA, DEFAULT_SETTINGS, GRAY_LIMITS, getProgress, isPaperLayer, PROJECT_VERSION, replaceMap, resizeProject, setProgress,
 } from './core/model'
 import type { Camera, Cap, Ink, Mode, ModeSource, Project, Settings, Status } from './core/model'
 import { openImage, processImage, releaseCanvas } from './image'
 import {
-  assignmentValue, fillInkSelect, fromForm, parseAssignment, recordAssignment, renderRecommendations, renderSessionLog,
+  fillInkSelect, fromForm, parseAssignment, recordAssignment,
+  renderInventoryList, renderRecommendations, renderSessionLog, renderWishlistCatalog, usableBottles,
 } from './ink-panel'
-import { applicationOrder } from './core/order'
+import { applicationOrder, layerStatus } from './core/order'
 import { ownedFits, recommendOwned } from './core/recommend'
 import { ProjectStore } from './persistence'
-import { areaLabel, element, errorText, formats, setText } from './ui'
+import { connectLayerScreen } from './layer-screen'
+import { areaLabel, element, errorText, formats, layerName, setText } from './ui'
 
 const store = new ProjectStore()
 let extras: InventoryItem[] = []
+let inventory = inventoryItems(extras)
+let unavailable = new Set<string>()
+let availableInks = inventory
+let extrasRead = false
+let availabilityRead = false
+const inventorySearch = element<HTMLInputElement>('inventory-search')
 const fieldset = element<HTMLFieldSetElement>('settings')
 const modeSetting = element('mode-setting')
 const widthInput = element<HTMLInputElement>('width-cm')
@@ -65,10 +73,15 @@ const modeButtons = {
 const useDetectedMode = element<HTMLButtonElement>('use-detected-mode')
 
 let revealAfterCanvasClick = false
-const canvas = new MotifCanvas(canvasElement, (selectedId) => {
-  revealAfterCanvasClick = !busy && selectedId !== null
-  selectZone(selectedId)
+const canvas = new MotifCanvas(canvasElement, (fragment) => {
+  revealAfterCanvasClick = !busy && !!fragment
+  selectZone(fragment?.id ?? null)
 }, changeCamera)
+const layerScreen = connectLayerScreen(commit, (open) => {
+  canvas.setPaused(open)
+  if (open) canvas.finishWheel()
+  else renderCanvas()
+})
 
 function showError(message = '') {
   setText('app-error', message)
@@ -87,7 +100,9 @@ function trackSave(write: Promise<unknown>, message = 'Guardado en este disposit
     if (revision !== saveRevision) return
     setText('save-state', 'Error de guardado')
     element('save-state').dataset.state = 'error'
-    showError('No se pudo guardar en este dispositivo. ' + errorText(error))
+    const message = 'No se pudo guardar en este dispositivo. ' + errorText(error)
+    showError(message)
+    layerScreen.saveError(message)
   })
 }
 
@@ -143,7 +158,7 @@ canvasElement.addEventListener('click', () => {
 
 function capDescription(cap: Cap) {
   if ('inkId' in cap) {
-    const ink = [...CATALOG, ...project!.customInks].find(({ id }) => id === cap.inkId)
+    const ink = [...CATALOG, ...extras.map(inkFromItem), ...project!.customInks].find(({ id }) => id === cap.inkId)
     return 'Tinta · ' + (ink?.nombre ?? 'Referencia sin nombre') + (ink?.tipo === 'color' ? ' · ' + ink.hex : '')
   }
   const components = calculateCap(cap.fillMl, cap.capacityMl, cap.formula.ingredients)
@@ -209,28 +224,46 @@ function renderSettings() {
   useDetectedMode.disabled = busy
   element('gray-setting').hidden = mode !== 'grises'
   element('color-setting').hidden = mode !== 'color'
-  setText('limit-help', mode === 'color' ? 'Máximo de colores del mapa' : 'Menos tonos crean zonas más grandes y simples')
+  const automaticLimit = mode === 'color' ? settings.colorLimit === DEFAULT_SETTINGS.colorLimit : settings.grayLimit === DEFAULT_SETTINGS.grayLimit
+  setText('limit-help', automaticLimit
+    ? 'Cantidad automática. El mapa puede usar menos capas que el máximo.'
+    : 'Máximo elegido. El mapa puede usar menos capas.')
+  element('reset-layer-limit').hidden = automaticLimit
   element('continue-to-motif').hidden = !project
   if (project) setText('scale', formats.scale.format((widthCm * 10) / project.map.width) + ' mm por píxel')
 }
 
 let lastPaletteMap: Project['map'] | undefined
-let lastPaletteExtras: InventoryItem[] | undefined
+let lastPaletteInks: InventoryItem[] | undefined
+let lastPaletteProgress: Project['progress'] | undefined
+let layers: ReturnType<typeof applicationOrder> = []
 
 function renderPalette(snapshot: Project) {
-  // The suggested ink depends on "Mis tintas" too, so redraw when either changes.
-  if (snapshot.map === lastPaletteMap && extras === lastPaletteExtras) return
+  const mapChanged = snapshot.map !== lastPaletteMap
+  if (mapChanged) layers = applicationOrder(snapshot.map)
+  const rowsChanged = mapChanged || availableInks !== lastPaletteInks
   lastPaletteMap = snapshot.map
-  lastPaletteExtras = extras
-  const order = applicationOrder(snapshot.map)
-  const gray = snapshot.mode === 'grises'
-  const accentCount = gray ? order.filter(({ entry }) => entry.kind === 'color').length : 0
-  const tones = order.length - accentCount
-  const label = tones === 1 ? (gray ? 'tono' : 'color') : (gray ? 'tonos' : 'colores')
-  const accentLabel = accentCount === 1 ? ' · 1 color recuperado' : ` · ${accentCount} colores recuperados`
-  setText('palette-count', tones + ' ' + label + ' en uso' +
-    (accentCount ? accentLabel : gray ? '' : ' · orden de aplicación, de oscuro a claro'))
-  element('palette').replaceChildren(...order.map((row, index) => {
+  lastPaletteInks = availableInks
+  if (rowsChanged) renderLayerRows(snapshot.mode)
+  if (!rowsChanged && snapshot.progress === lastPaletteProgress) return
+  lastPaletteProgress = snapshot.progress
+  const statuses = element('palette').querySelectorAll<HTMLElement>('.layer-status')
+  for (const [index, layer] of layers.entries()) {
+    const status = layerStatus(layer, snapshot.progress)
+    statuses[index].dataset.status = status
+    statuses[index].textContent = isPaperLayer(layer.entry) ? 'Reserva'
+      : status === 'hecho' ? 'Hecha' : status === 'en curso' ? 'En curso' : 'Pendiente'
+    if (isPaperLayer(layer.entry)) delete statuses[index].dataset.status
+  }
+}
+
+function renderLayerRows(mode: Mode) {
+  const gray = mode === 'grises'
+  const accentCount = gray ? layers.filter(({ entry }) => entry.kind === 'color').length : 0
+  setText('palette-count', layers.length === 1 ? 'Detectada 1 capa' : `Detectadas ${layers.length} capas`)
+  element('palette-accents').hidden = accentCount === 0
+  setText('palette-accents', accentCount === 1 ? '1 color recuperado' : `${accentCount} colores recuperados`)
+  element('palette').replaceChildren(...layers.map((row, index) => {
     const item = document.createElement('li')
     const button = document.createElement('button')
     button.type = 'button'
@@ -238,20 +271,31 @@ function renderPalette(snapshot: Project) {
     button.dataset.fragment = row.largestId
     const swatch = document.createElement('span')
     swatch.className = 'swatch'
+    swatch.setAttribute('aria-hidden', 'true')
     swatch.style.backgroundColor = row.entry.hex
-    const name = row.entry.kind === 'gris' ? formats.value.format(row.entry.value) : row.entry.hex
-    const ink = row.entry.kind === 'color' && ownedFits(row.entry, extras) ? recommendOwned(row.entry, extras)[0]?.label : undefined
+    const name = layerName(index + 1, row.entry.hex, row.entry.kind === 'gris' ? row.entry.value : null)
+    const ink = row.entry.kind === 'color' && ownedFits(row.entry, availableInks) ? recommendOwned(row.entry, availableInks)[0]?.label : undefined
     const fit = row.entry.kind === 'color' ? (ink ? 'bote ' + ink : 'sin bote cercano') : ''
+    const title = document.createElement('span')
+    title.className = 'layer-title'
+    title.append(swatch, name)
+    const detail = document.createElement('small')
     const share = formats.value.format(Math.round(row.share * 1000) / 10) + ' %'
-    button.append(swatch, (gray ? '' : (index + 1) + '. ') + name)
+    const zones = row.zones === 1 ? '1 zona' : `${row.zones} zonas`
+    const status = document.createElement('span')
+    status.id = 'layer-status-' + row.index
+    status.className = 'status-chip layer-status'
+    detail.textContent = `${share} · ${zones}`
+    button.append(title, detail)
+    button.setAttribute('aria-label', `${name}, ${share} del diseño, ${zones}` + (fit ? ', ' + fit : ''))
+    button.setAttribute('aria-describedby', status.id)
     if (fit) {
-      const detail = document.createElement('small')
-      detail.textContent = ' · ' + share + ' · ' + fit
-      button.append(detail)
+      const suggestion = document.createElement('small')
+      suggestion.className = 'layer-ink'
+      suggestion.textContent = fit
+      button.append(suggestion)
     }
-    const prefix = gray ? (row.entry.kind === 'gris' ? 'Tono ' : 'Color recuperado ') : 'Paso ' + (index + 1) + ', color '
-    button.setAttribute('aria-label', prefix + name + ', ' + share + ' del diseño' + (fit ? ', ' + fit : ''))
-    item.append(button)
+    item.append(button, status)
     return item
   }))
 }
@@ -263,6 +307,8 @@ element('palette').addEventListener('click', (event) => {
     revealSelectedZone()
   }
 })
+
+let renderedLog: Project['log'] | undefined
 
 function renderSession(snapshot: Project) {
   const { caps, map, selectedId } = snapshot
@@ -289,9 +335,13 @@ function renderSession(snapshot: Project) {
   setText('selection-help', map.fragments.length
     ? 'Toca una zona del dibujo para verla'
     : 'No hay zonas para tocar. Revisa el fondo en Más opciones.')
-  renderSessionLog(snapshot.log ?? [])
+  if (renderedLog !== snapshot.log) {
+    renderedLog = snapshot.log
+    renderSessionLog(snapshot.log, map.palette)
+    element<HTMLDetailsElement>('session-log-box').open = snapshot.log.length > 0
+  }
   if (!fragment) {
-    renderRecommendations(undefined, extras)
+    renderRecommendations(undefined, availableInks)
     return
   }
   const entry = map.palette[fragment.paletteIndex]
@@ -304,7 +354,7 @@ function renderSession(snapshot: Project) {
   setText('fragment-tone', entry.kind === 'gris' ? 'gris ' + formats.value.format(entry.value) + ' de 10' : entry.hex)
   setText('fragment-area', areaLabel(fragment.areaMm2))
   element('fragment-swatch').style.backgroundColor = entry.hex
-  fillInkSelect(inkPick, extras, assignmentValue(progress.assignment))
+  fillInkSelect(inkPick, availableInks, progress.assignment)
   inkPick.disabled = busy
   fragmentCap.replaceChildren(
     new Option('Sin asignar', ''),
@@ -316,7 +366,7 @@ function renderSession(snapshot: Project) {
   const ink = inkText(snapshot, progress)
   setText('fragment-ink', ink === 'Tinta sin asignar' ? (cap ? capDescription(cap) : 'Tinta sin asignar') : ink)
   setText('assigned-ink', cap ? cap.name + ' · ' + ink : ink)
-  renderRecommendations(entry, extras)
+  renderRecommendations(entry, availableInks)
   for (const button of statusButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.status === progress.status))
     button.disabled = busy
@@ -338,7 +388,8 @@ function renderGuide() {
   }
   const modePanel = !project && guideStep === 1 ? element('step-panel-1') : fieldset
   if (modeSetting.parentElement !== modePanel) {
-    modePanel.insertBefore(modeSetting, modePanel === fieldset ? fieldset.firstElementChild : modePanel.children[1])
+    if (modePanel !== fieldset) element('image-formats').after(modeSetting)
+    else modePanel.prepend(modeSetting)
   }
 }
 
@@ -364,6 +415,7 @@ function render() {
     element(id).hidden = !loaded
   }
   element('processing').hidden = !busy
+  element<HTMLFieldSetElement>('inventory-settings').disabled = busy
   for (const id of ['import-button', 'example-button', 'example-color-button', 'new-project', 'open-cap', 'open-ink', 'import-ink', 'show-map', 'show-original', 'zoom-reset']) {
     element<HTMLButtonElement>(id).disabled = busy
   }
@@ -378,11 +430,14 @@ function render() {
     renderSession(project)
   } else {
     lastPaletteMap = undefined
+    lastPaletteProgress = undefined
+    layers = []
     setText('file-detail', '')
     element('fragment-card').hidden = true
   }
   renderGuide()
   renderCanvas()
+  layerScreen.update(project, mapCanvas, layers, availableInks, busy)
 }
 
 async function runProcessing(action: () => Promise<void>) {
@@ -477,7 +532,7 @@ function loadExample(color: boolean) {
     return response.blob()
   })
 }
-element('example-button').addEventListener('click', () => loadExample(!project && draft.modeSource === 'manual' && draft.mode === 'color'))
+element('example-button').addEventListener('click', () => loadExample(false))
 element('example-color-button').addEventListener('click', () => loadExample(true))
 imageInput.addEventListener('change', () => {
   const file = imageInput.files?.[0]
@@ -533,6 +588,11 @@ grayLimit.addEventListener('change', () => {
 })
 colorLimit.addEventListener('change', () =>
   void changeMap('color', { ...(project ?? draft).settings, colorLimit: Number(colorLimit.value) }))
+element('reset-layer-limit').addEventListener('click', () => {
+  const { mode, settings } = project ?? draft
+  const key = mode === 'color' ? 'colorLimit' : 'grayLimit'
+  void changeMap(mode, { ...settings, [key]: DEFAULT_SETTINGS[key] })
+})
 smoothing.addEventListener('change', () =>
   void changeMap('grises', { ...(project ?? draft).settings, smoothing: smoothing.checked }))
 ignoreWhite.addEventListener('change', () =>
@@ -559,7 +619,8 @@ element('zoom-reset').addEventListener('click', () => changeCamera(DEFAULT_CAMER
 
 function applyAssignment(value: string) {
   if (!project?.selectedId) return
-  const assignment = parseAssignment(value, extras)
+  const assignment = parseAssignment(value, availableInks)
+  if (value && !assignment) return
   if (assignment || value === '') guideStep = assignment ? 5 : guideStep
   const reserve = assignment?.kind === 'reserva'
   let next = setProgress(project, project.selectedId, {
@@ -584,7 +645,7 @@ fragmentCap.addEventListener('change', () => {
   if (!project?.selectedId) return
   const reserve = fragmentCap.value === 'reserva'
   if (fragmentCap.value) guideStep = 5
-  const assignment = reserve ? parseAssignment('reserva', extras) : getProgress(project, project.selectedId).assignment
+  const assignment = reserve ? parseAssignment('reserva', availableInks) : getProgress(project, project.selectedId).assignment
   let next = setProgress(project, project.selectedId, {
     reserve: reserve ? true : undefined,
     capId: !reserve && fragmentCap.value ? fragmentCap.value : undefined,
@@ -614,7 +675,7 @@ element('next-fragment').addEventListener('click', () => {
 })
 
 function catalogInks(): Ink[] {
-  return [...project?.customInks ?? [], ...extras.map(inkFromItem)]
+  return [...usableBottles(availableInks).map(inkFromItem), CATALOG.find(({ id }) => id === RESERVA_ID)!, ...project?.customInks ?? []]
 }
 
 const openCap = connectCapForm((data, ink) => {
@@ -624,7 +685,7 @@ const openCap = connectCapForm((data, ink) => {
   if (next.selectedId) {
     const selectedId = next.selectedId
     const inkId = 'inkId' in cap ? cap.inkId : undefined
-    const assignment = inkId ? parseAssignment('item:' + inkId, extras) : undefined
+    const assignment = inkId ? parseAssignment('item:' + inkId, availableInks) : undefined
     next = setProgress(next, selectedId, { capId: cap.id, reserve: undefined, assignment: assignment ?? getProgress(next, selectedId).assignment })
     if (assignment) next = recordAssignment(next, selectedId, assignment)
     guideStep = 5
@@ -633,24 +694,97 @@ const openCap = connectCapForm((data, ink) => {
 })
 element('open-cap').addEventListener('click', () => { if (project) openCap(catalogInks()) })
 
+const extrasReadError = 'No se pudieron leer las tintas añadidas. Vuelve a cargar la página para poder guardar cambios en el catálogo.'
+const availabilityReadError = 'No se pudo leer la disponibilidad. Vuelve a cargar la página para poder cambiarla.'
+
+function inventoryFeedback(message: string) {
+  setText('inventory-feedback', message)
+  element('inventory-feedback').hidden = !message
+}
+
 function persistExtras(items: InventoryItem[]) {
+  if (!extrasRead) throw new Error(extrasReadError)
   extras = items
+  inventory = inventoryItems(extras)
+  refreshInventory()
+  filterInventory()
   trackSave(store.saveInventory(items), 'Catálogo actualizado en este dispositivo')
   render()
 }
 
+function refreshInventory() {
+  availableInks = inventory.filter(({ id }) => !unavailable.has(id))
+  setText('inventory-count', `${availableInks.length} disponibles de ${inventory.length}`)
+}
+
+function filterInventory() {
+  renderInventoryList(inventory, unavailable, inventorySearch.value)
+}
+
+function setInkAvailability(id: string, available: boolean) {
+  if (!availabilityRead) {
+    inventoryFeedback(availabilityReadError)
+    filterInventory()
+    return
+  }
+  if (available === !unavailable.has(id)) return
+  if (available) unavailable.delete(id)
+  else unavailable.add(id)
+  refreshInventory()
+  trackSave(store.saveUnavailableInks(unavailable), 'Disponibilidad guardada en este dispositivo')
+  render()
+}
+
+inventorySearch.addEventListener('input', () => {
+  if (extrasRead && availabilityRead) inventoryFeedback('')
+  filterInventory()
+})
+element('inventory-list').addEventListener('change', (event) => {
+  if (event.target instanceof HTMLInputElement) setInkAvailability(event.target.value, event.target.checked)
+})
+
 const inkDialog = element<HTMLDialogElement>('ink-dialog')
-element('open-ink').addEventListener('click', () => {
+function openInkForm(sku = '') {
   element<HTMLFormElement>('ink-form').reset()
+  element<HTMLInputElement>('new-ink-sku').value = sku
   element('ink-form-error').hidden = true
   inkDialog.showModal()
+}
+element('open-ink').addEventListener('click', () => openInkForm())
+element('inventory-add').addEventListener('click', () => {
+  const query = inventorySearch.value.trim()
+  const matches = query ? findInventoryItems(inventory, query) : []
+  const match = matches.find(({ sku }) => sku?.toLowerCase() === query.toLowerCase()) ?? (matches.length === 1 ? matches[0] : undefined)
+  if (match) {
+    if (!availabilityRead) inventoryFeedback(availabilityReadError)
+    else if (!unavailable.has(match.id)) inventoryFeedback(`${match.name} ya está disponible.`)
+    else {
+      setInkAvailability(match.id, true)
+      filterInventory()
+      inventoryFeedback(`${match.name} se marcó como disponible.`)
+    }
+  } else if (matches.length > 1) {
+    inventoryFeedback('Hay varias coincidencias. Escribe el SKU exacto o marca la tinta en la lista.')
+  } else if (!extrasRead) {
+    inventoryFeedback(extrasReadError)
+  } else {
+    openInkForm(/^[a-z0-9][a-z0-9._/-]{0,39}$/i.test(query) ? query : '')
+  }
 })
 element('close-ink').addEventListener('click', () => inkDialog.close())
 element('cancel-ink').addEventListener('click', () => inkDialog.close())
 element('ink-form').addEventListener('submit', (event) => {
   event.preventDefault()
   try {
-    persistExtras(mergeInventory(extras, [fromForm()]))
+    const item = fromForm()
+    const existing = inventory.find(({ id }) => id === item.id)
+    if (existing) {
+      throw new Error(item.sku
+        ? `El SKU ${item.sku} ya pertenece a ${existing.name}. Busca esa tinta en Mis tintas.`
+        : `Ya hay una ficha para ${existing.name}. Escribe un SKU distinto para añadir otra presentación.`)
+    }
+    persistExtras(mergeInventory(extras, [item]))
+    inventoryFeedback(`${item.name} se añadió a Mis tintas.`)
     inkDialog.close()
   } catch (error) {
     const message = element('ink-form-error')
@@ -658,25 +792,46 @@ element('ink-form').addEventListener('submit', (event) => {
     message.hidden = false
   }
 })
-element('import-ink').addEventListener('click', () => element('catalog-file').click())
+for (const id of ['import-ink', 'inventory-import']) {
+  element(id).addEventListener('click', () => element('catalog-file').click())
+}
 element<HTMLInputElement>('catalog-file').addEventListener('change', async (event) => {
   const file = (event.target as HTMLInputElement).files?.[0]
   ;(event.target as HTMLInputElement).value = ''
   if (!file) return
   const result = parseCatalogFile(file.name, await file.text())
   const added = result.items.filter((item) => item.origin !== 'wishlist')
-  if (added.length) persistExtras(mergeInventory(extras, added))
-  const feedback = element('import-feedback')
-  feedback.hidden = false
-  feedback.textContent = added.length
+  if (added.length && extrasRead) persistExtras(mergeInventory(extras, added))
+  const message = added.length && !extrasRead ? extrasReadError : added.length
     ? 'Importadas ' + added.length + (added.length === 1 ? ' tinta' : ' tintas') + (result.errors.length ? '. ' + result.errors[0] : '.')
     : (result.errors[0] || 'No se encontraron tintas en el archivo.')
+  for (const id of ['import-feedback', 'inventory-feedback']) {
+    const feedback = element(id)
+    feedback.hidden = false
+    feedback.textContent = message
+  }
 })
 
 async function restore() {
+  const [storedInks, storedAvailability, savedProject] = await Promise.allSettled([
+    store.loadInventory(), store.loadUnavailableInks(), store.load(),
+  ])
+  if (storedInks.status === 'fulfilled') {
+    extrasRead = true
+    extras = storedInks.value
+  }
+  if (storedAvailability.status === 'fulfilled') {
+    availabilityRead = true
+    unavailable = storedAvailability.value
+  }
+  inventory = inventoryItems(extras)
+  refreshInventory()
+  filterInventory()
+  const inventoryErrors = [extrasRead ? '' : extrasReadError, availabilityRead ? '' : availabilityReadError].filter(Boolean).join(' ')
+  if (inventoryErrors) inventoryFeedback(inventoryErrors)
   try {
-    extras = await store.loadInventory()
-    const snapshot = await store.load()
+    if (savedProject.status === 'rejected') throw savedProject.reason
+    const snapshot = savedProject.value
     if (snapshot) {
       const { mode, settings, widthCm, map } = snapshot
       const result = await openImage(snapshot.original.blob, { mode, settings, widthCm, savedMap: map })
@@ -698,5 +853,8 @@ async function restore() {
   }
 }
 
+renderWishlistCatalog()
+refreshInventory()
+filterInventory()
 render()
 void restore()

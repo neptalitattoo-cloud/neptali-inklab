@@ -1,5 +1,5 @@
 import { cleanSpecks } from './cleanup'
-import { hexToRgb } from './color-space'
+import { hexToRgb, neutralHex } from './color-space'
 import { visitNeighbors } from './grid'
 import { pixelArea } from './model'
 import type { Fragment, FragmentMap, Lab, Mode, Settings } from './model'
@@ -83,10 +83,16 @@ export function buildMap(raster: Raster, mode: Mode, settings: Settings, widthCm
   return segment({ indices: cleaned, palette }, width, height, widthCm)
 }
 
-export function mapPixels(map: FragmentMap, original: Uint8ClampedArray): Uint8ClampedArray<ArrayBuffer> {
+export function fragmentAt(map: FragmentMap, x: number, y: number) {
+  if (x >= 0 && x < map.width && y >= 0 && y < map.height) {
+    return map.fragments[map.labels[Math.floor(y) * map.width + Math.floor(x)] - 1]
+  }
+}
+
+export function mapPixels(map: FragmentMap, original: Uint8ClampedArray, grayscale = false): Uint8ClampedArray<ArrayBuffer> {
   const { labels, palette, fragments } = map
   const rgba = new Uint8ClampedArray(labels.length * 4)
-  const rgb = palette.map((entry) => hexToRgb(entry.hex))
+  const rgb = palette.map((entry) => hexToRgb(grayscale && entry.kind === 'color' ? neutralHex(entry.lab.l) : entry.hex))
   for (let i = 0; i < labels.length; i++) {
     if (!labels[i]) continue
     const color = rgb[fragments[labels[i] - 1].paletteIndex]

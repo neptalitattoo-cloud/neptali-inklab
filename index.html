@@ -45,6 +45,7 @@
               <button id="show-original" type="button" aria-pressed="false">Dibujo original</button>
               <button id="show-map" type="button" aria-pressed="true">Mapa</button>
             </div>
+            <button id="open-layer-screen" type="button" class="primary" hidden>Pantalla completa · Cuentagotas</button>
           </div>
           <div class="stage">
             <canvas id="motif" aria-label="Dibujo. Toca una zona para seleccionarla." hidden></canvas>
@@ -55,8 +56,11 @@
             <span id="processing" class="processing" role="status" hidden>Preparando el mapa…</span>
           </div>
           <div id="palette-bar" class="palette-bar" hidden>
-            <strong id="palette-count"></strong>
-            <ul id="palette" aria-label="Tonos o colores del mapa"></ul>
+            <h2>Capas del mapa</h2>
+            <strong id="palette-count" role="status"></strong>
+            <p class="helper">Orden de aplicación, de oscuro a claro</p>
+            <p id="palette-accents" class="helper" hidden></p>
+            <ul id="palette" aria-label="Capas en orden de aplicación"></ul>
           </div>
         </section>
 
@@ -71,13 +75,35 @@
             </ol>
           </nav>
 
+          <details id="inventory-panel" class="advanced inventory-panel">
+            <summary><span>Mis tintas</span><span id="inventory-count" class="helper" role="status"></span></summary>
+            <fieldset id="inventory-settings" class="advanced-body" disabled>
+              <label class="standalone">Buscar por SKU o nombre
+                <input id="inventory-search" type="search" placeholder="p. ej. RADEVO30-BARRED" spellcheck="false" autocomplete="off">
+              </label>
+              <p class="helper">Marca las tintas y los diluyentes que tienes a mano.</p>
+              <p id="inventory-empty" class="helper" role="status" hidden>No hay coincidencias. Puedes añadir una tinta con su ficha.</p>
+              <ul id="inventory-list" class="inventory-list" aria-label="Disponibilidad de tintas y diluyentes"></ul>
+              <div class="button-row">
+                <button id="inventory-add" type="button">Añadir tinta por SKU</button>
+                <button id="inventory-import" type="button">Importar ficha</button>
+              </div>
+              <p id="inventory-feedback" class="helper" role="status" hidden></p>
+              <details class="wishlist-box">
+                <summary>Por comprar</summary>
+                <ul id="wishlist-catalog" aria-label="Tintas recomendadas para comprar"></ul>
+              </details>
+            </fieldset>
+          </details>
+
           <div id="fragment-card" class="zone-card" role="status" hidden>
             <p><span id="fragment-swatch" class="swatch" aria-hidden="true"></span><strong>Zona <span id="fragment-id"></span></strong><span>·</span><span id="fragment-tone"></span><span>·</span><span id="fragment-area"></span></p>
             <span id="status-chip" class="status-chip"></span>
           </div>
 
           <section id="step-panel-1" class="step-panel" aria-label="Cargar dibujo">
-            <p class="instruction">Elige una foto o dibujo (PNG, JPEG o WebP)</p>
+            <h2>Imagen del proyecto</h2>
+            <p class="helper" id="image-formats">Admite PNG, JPEG y WebP.</p>
             <div class="mode-setting" id="mode-setting">
               <div class="segmented mode-buttons" role="group" aria-label="Grises o color">
                 <button id="mode-auto" type="button" aria-pressed="true">Automático</button>
@@ -90,10 +116,10 @@
                 <button id="use-detected-mode" type="button"></button>
               </div>
             </div>
-            <div class="button-row">
+            <div class="button-row image-actions">
               <button id="import-button" class="primary" type="button" disabled>Elegir imagen</button>
-              <button id="example-button" type="button" disabled>Cargar ejemplo</button>
-              <button id="example-color-button" type="button" disabled>Ejemplo a color</button>
+              <button id="example-button" type="button" aria-describedby="example-gray-name" disabled>Cargar ejemplo <small id="example-gray-name" aria-hidden="true">Payasa · grises</small></button>
+              <button id="example-color-button" type="button" aria-describedby="example-color-name" disabled>Ejemplo a color <small id="example-color-name" aria-hidden="true">Osito · color</small></button>
             </div>
             <p id="replacement-mode-help" class="helper" hidden>El nuevo dibujo se abre en Automático. Puedes cambiar el modo en el paso 2.</p>
             <label for="width-cm">Ancho del tatuaje (cm)</label>
@@ -104,11 +130,13 @@
           </section>
 
           <section id="step-panel-2" class="step-panel" aria-label="Elegir grises o color" hidden>
+            <h2>Configurar capas</h2>
             <fieldset id="settings" disabled>
               <div class="tone-setting">
                 <label id="gray-setting">Cuántos tonos <select id="gray-limit"></select></label>
                 <label id="color-setting" hidden>Cuántos colores <select id="color-limit"></select></label>
                 <p id="limit-help" class="helper"></p>
+                <button id="reset-layer-limit" type="button" hidden>Volver a la cantidad automática</button>
               </div>
               <button id="continue-to-motif" class="primary" type="button">Elegir una zona <span aria-hidden="true">→</span></button>
             </fieldset>
@@ -120,7 +148,7 @@
 
           <section id="step-panel-4" class="step-panel" aria-label="Asignar cap/tinta" hidden>
             <p class="instruction">Elige la tinta de esta zona</p>
-            <label class="standalone" id="ink-pick-label" for="ink-pick">Mis tintas
+            <label class="standalone" id="ink-pick-label" for="ink-pick">Tinta de la zona
               <select id="ink-pick"></select>
             </label>
             <p id="approx-note" class="helper">Colores aproximados por el nombre, no medidos en laboratorio. El cap es opcional.</p>
@@ -184,6 +212,70 @@
       </div>
       <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
     </main>
+
+    <dialog id="layer-dialog" aria-labelledby="layer-screen-title">
+      <div id="layer-screen">
+        <header class="layer-toolbar">
+          <div class="layer-toolbar-title">
+            <button id="close-layer-screen" type="button" autofocus><span aria-hidden="true">←</span> Salir</button>
+            <h2 id="layer-screen-title">Cuentagotas</h2>
+          </div>
+          <div class="segmented" role="group" aria-label="Vista del mapa">
+            <button id="layer-view-color" type="button" aria-pressed="false">Color</button>
+            <button id="layer-view-gray" type="button" aria-pressed="false">Grises</button>
+          </div>
+          <div class="zoom-tools" role="group" aria-label="Zoom del mapa">
+            <button id="layer-zoom-out" type="button" aria-label="Reducir zoom">−</button>
+            <button id="layer-zoom-reset" type="button" aria-label="Restablecer zoom">100 %</button>
+            <button id="layer-zoom-in" type="button" aria-label="Aumentar zoom">+</button>
+          </div>
+        </header>
+        <div class="layer-map">
+          <canvas id="layer-motif" aria-label="Mapa del cuentagotas. Toca una zona para resaltar todas las de su capa."></canvas>
+        </div>
+        <aside class="layer-inspector" aria-label="Capa y tintas">
+          <div class="layer-sample" role="status" hidden>
+            <span id="layer-swatch" class="swatch" aria-hidden="true"></span>
+            <div>
+              <strong id="layer-sample-title"></strong><strong id="layer-sample-done" hidden> · Hecha</strong>
+              <p id="layer-sample-detail" class="helper"></p>
+            </div>
+          </div>
+          <p id="layer-prompt">Toca una zona del mapa o elige una capa de la lista.</p>
+          <div class="layer-inspector-scroll">
+            <div id="layer-ink-options" hidden>
+              <label id="layer-ink-used-field" class="standalone" hidden>Tinta o mezcla usada
+                <select id="layer-ink-used"></select>
+              </label>
+              <h3>Tintas que tienes a mano</h3>
+              <p id="layer-no-inks" class="helper" hidden></p>
+              <ol id="layer-ink-matches"></ol>
+              <p id="layer-ink-reference" class="helper" hidden>Referencias digitales aproximadas. Un ΔE00 menor indica más parecido.</p>
+            </div>
+            <details id="layer-list-box">
+              <summary>Elegir capa</summary>
+              <ol id="layer-list" aria-label="Capas en orden de aplicación"></ol>
+            </details>
+            <details id="layer-session-log-box">
+              <summary>Registro de esta sesión <span class="helper">(hora de Viena)</span></summary>
+              <ol id="layer-session-log"></ol>
+              <p id="layer-log-empty" class="helper">Todavía no hay entradas.</p>
+            </details>
+          </div>
+          <div class="layer-inspector-footer">
+            <div role="status">
+              <strong id="layer-progress"></strong>
+              <p id="layer-next" class="helper"></p>
+            </div>
+            <button id="layer-done" type="button" class="primary" hidden><span aria-hidden="true">✓</span> Hecho</button>
+            <button id="layer-undo" type="button" hidden>Deshacer</button>
+            <button id="layer-next-button" type="button" aria-describedby="layer-next" hidden>Siguiente capa</button>
+            <p id="layer-used-summary" class="helper" role="status" hidden></p>
+            <p id="layer-error" class="helper" role="alert" hidden></p>
+          </div>
+        </aside>
+      </div>
+    </dialog>
 
     <dialog id="cap-dialog" aria-labelledby="cap-title">
       <form id="cap-form">

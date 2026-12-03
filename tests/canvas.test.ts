@@ -5,8 +5,9 @@ import { DEFAULT_CAMERA, DEFAULT_SETTINGS, PROJECT_VERSION, type Project } from 
 class TestCanvas extends EventTarget {
   width = 300
   height = 300
+  readonly clearRect = vi.fn()
   getContext() {
-    return { setTransform() {}, clearRect() {} }
+    return { setTransform() {}, clearRect: this.clearRect }
   }
   getBoundingClientRect() {
     return { width: 300, height: 300, top: 0, left: 0 }
@@ -14,6 +15,10 @@ class TestCanvas extends EventTarget {
 }
 
 function fixture() {
+  let nextFrame = 0
+  const frames = new Map<number, FrameRequestCallback>()
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frames.set(++nextFrame, callback); return nextFrame })
+  vi.stubGlobal('cancelAnimationFrame', (frame: number) => frames.delete(frame))
   vi.stubGlobal('document', { createElement: () => new TestCanvas() })
   vi.stubGlobal('window', { devicePixelRatio: 1 })
   vi.stubGlobal('ResizeObserver', class { observe() {} })
@@ -27,7 +32,12 @@ function fixture() {
   const onCamera = vi.fn()
   const canvas = new MotifCanvas(element as unknown as HTMLCanvasElement, vi.fn(), onCamera)
   canvas.update(project)
-  return { canvas, element, onCamera, project }
+  const drawFrame = () => {
+    const callbacks = [...frames.values()]
+    frames.clear()
+    callbacks.forEach((draw) => draw(0))
+  }
+  return { canvas, element, onCamera, project, drawFrame }
 }
 
 afterEach(() => {
@@ -56,12 +66,16 @@ describe('Gestos del lienzo', () => {
   })
 
   it('evita el zoom de página en Safari y notifica el encuadre al terminar el gesto', () => {
-    const { element, onCamera } = fixture()
+    const { element, onCamera, drawFrame } = fixture()
     const gesture = (type: string, scale: number) =>
       element.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { scale }))
     expect(gesture('gesturestart', 1)).toBe(false)
+    element.clearRect.mockClear()
     expect(gesture('gesturechange', 1.5)).toBe(false)
     expect(gesture('gesturechange', 2)).toBe(false)
+    expect(element.clearRect).not.toHaveBeenCalled()
+    drawFrame()
+    expect(element.clearRect).toHaveBeenCalledTimes(1)
     expect(onCamera).not.toHaveBeenCalled()
     expect(gesture('gestureend', 2)).toBe(false)
     expect(onCamera).toHaveBeenCalledExactlyOnceWith({ zoom: 2, x: 0.5, y: 0.5 })
