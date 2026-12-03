@@ -133,24 +133,31 @@ async function savedMapSize(page: Page, edit?: 'legacy' | 'dimensions') {
     })
     try {
       return await new Promise<number[]>((resolve, reject) => {
-        const tx = db.transaction('projects', edit ? 'readwrite' : 'readonly')
-        const projects = tx.objectStore('projects')
-        const read = projects.get('active')
-        read.onsuccess = () => {
+        const tx = db.transaction(['projects', 'projectAssets'], edit ? 'readwrite' : 'readonly')
+        const assets = tx.objectStore('projectAssets')
+        const readAssets = assets.get('active')
+        readAssets.onsuccess = () => {
+          const { map, original } = readAssets.result
           if (edit === 'legacy') {
-            delete read.result.settings.minAreaMm2
-            delete read.result.modeSource
-            delete read.result.detection
-            const { name, bytes, type } = read.result.original
-            read.result.original = { name, blob: new Blob([bytes], { type }) }
+            const projects = tx.objectStore('projects')
+            const readState = projects.get('active')
+            readState.onsuccess = () => {
+              const state = readState.result
+              delete state.settings.minAreaMm2
+              delete state.modeSource
+              delete state.detection
+              projects.put(state, 'active')
+            }
+            const { name, bytes, type } = original
+            assets.put({ map, original: { name, blob: new Blob([bytes], { type }) } }, 'active')
           }
           if (edit === 'dimensions') {
-            read.result.map.width *= 2
-            read.result.map.height /= 2
+            map.width *= 2
+            map.height /= 2
+            assets.put({ map, original }, 'active')
           }
-          if (edit) projects.put(read.result, 'active')
         }
-        tx.oncomplete = () => resolve([read.result.map.width, read.result.map.height])
+        tx.oncomplete = () => resolve([readAssets.result.map.width, readAssets.result.map.height])
         tx.onabort = () => reject(tx.error)
       })
     } finally {
@@ -511,6 +518,7 @@ test('subir una imagen a color en Automático da un mapa a color (orden, % y zon
   const chips = page.locator('#palette .palette-chip')
   await expect(chips).toHaveCount(10)
   await expect(chips.first()).toHaveAccessibleName(/^Paso 1, color #[0-9A-F]{6}, [\d,]+ % del diseño/)
+  expect(await chips.locator('.layer-ink').allTextContents()).toContain('sin bote cercano')
   // The map really contains saturated colors (red/orange and green), not just grays.
   const hexes = (await chips.allTextContents()).map((text) => text.match(/#[0-9A-F]{6}/)![0])
   const saturated = hexes.filter((hex) => {
@@ -525,6 +533,9 @@ test('subir una imagen a color en Automático da un mapa a color (orden, % y zon
   await expect(page.locator('#fragment-tone')).toHaveText(hexes[0])
   await saved(page)
   await screenshot(page, info, '08-subida-color-automatica')
+  await step(page, 1).tap()
+  await expect(page.getByRole('button', { name: 'Automático', exact: true })).toBeHidden()
+  await expect(page.locator('#replacement-mode-help')).toBeVisible()
 
   // A manual choice overrides the detected mode until the user applies the suggestion.
   page.on('dialog', (dialog) => void dialog.accept())
@@ -792,8 +803,9 @@ test('recupera un mapa antiguo con la limpieza desactivada y mantiene su progres
   await expect(status(page)).toHaveText('Terminado')
   await more(page).tap()
   await expect(cleanup(page)).toHaveValue('0')
-  await step(page, 1).tap()
+  await step(page, 2).tap()
   await expect(page.getByRole('button', { name: 'Grises', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await step(page, 1).tap()
   const width = page.getByLabel('Ancho del tatuaje (cm)')
   await width.fill('2')
   await width.press('Tab')
@@ -869,9 +881,11 @@ async function readLayers(page: Page) {
       return await new Promise<Pick<import('../../src/core/model').FragmentMap, 'width' | 'height' | 'palette'> & {
         points: Array<{ x: number; y: number; index: number }>
       }>((resolve, reject) => {
-        const request = db.transaction('projects').objectStore('projects').get('active')
+        const request = db.transaction('projectAssets').objectStore('projectAssets').get('active')
         request.onsuccess = () => {
-          const { width, height, fragments, palette, labels } = request.result.map as import('../../src/core/model').FragmentMap
+          const map = request.result?.map as import('../../src/core/model').FragmentMap | undefined
+          if (!map) return reject(new Error('No se encontró el mapa guardado.'))
+          const { width, height, fragments, palette, labels } = map
           const step = Math.max(2, Math.floor(Math.max(width, height) / 55))
           const points = []
           const offsets = [-step, 0, step]
@@ -1068,7 +1082,14 @@ test('el modo de reserva distingue arrastre y zoom de un toque y completa todas 
   })
   await expect(dialog.locator('#layer-zoom-reset')).toHaveText('150 %')
   await expect(dialog.locator('#layer-prompt')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Restablecer zoom' }).tap()
+  const resetZoom = dialog.getByRole('button', { name: 'Restablecer zoom' })
+  await resetZoom.tap()
+  await canvas.evaluate(async (element) => {
+    element.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -120, cancelable: true }))
+    document.getElementById('layer-zoom-reset')!.click()
+    await new Promise((resolve) => setTimeout(resolve, 350))
+  })
+  await expect(resetZoom).toHaveText('100 %')
 
   if (browserName === 'chromium') {
     const cdp = await context.newCDPSession(page)
@@ -1082,7 +1103,7 @@ test('el modo de reserva distingue arrastre y zoom de un toque y completa todas 
     await cdp.detach()
     await expect(dialog.locator('#layer-zoom-reset')).toHaveText('200 %')
     await expect(dialog.locator('#layer-prompt')).toBeVisible()
-    await dialog.getByRole('button', { name: 'Restablecer zoom' }).tap()
+    await resetZoom.tap()
   }
 
   const left = { x: 130, y: 170 }, right = { x: 470, y: 170 }, dark = { x: 130, y: 405 }

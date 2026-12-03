@@ -7,8 +7,9 @@ export interface ModeDetection {
   mode: Mode
   /** Share of visible, non-paper pixels with clear chroma (0–1). */
   colorShare: number
-  /** The border has enough neutral paper to enable the color map's paper filter. */
+  /** The border has enough pixels matching the paper estimate. */
   paperBackground: boolean
+  paper?: Lab
   hasAccents?: boolean
 }
 export type Status = 'pendiente' | 'en curso' | 'hecho'

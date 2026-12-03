@@ -2,7 +2,7 @@ import { cleanSpecks } from './cleanup'
 import { hexToRgb, neutralHex } from './color-space'
 import { visitNeighbors } from './grid'
 import { pixelArea } from './model'
-import type { Fragment, FragmentMap, Mode, Settings } from './model'
+import type { Fragment, FragmentMap, Lab, Mode, Settings } from './model'
 import { quantizeColor, quantizeGray } from './quantize'
 import type { Quantized, Raster } from './quantize'
 
@@ -66,11 +66,11 @@ export function segment({ indices, palette }: Quantized, width: number, height: 
   return { width, height, labels, fragments, palette }
 }
 
-export function buildMap(raster: Raster, mode: Mode, settings: Settings, widthCm: number, accents?: Uint8Array): FragmentMap {
+export function buildMap(raster: Raster, mode: Mode, settings: Settings, widthCm: number, accents?: Uint8Array, paper?: Lab): FragmentMap {
   const { width, height } = raster
   const { indices, palette } = mode === 'grises'
     ? quantizeGray(raster, settings.grayLimit, settings.smoothing)
-    : quantizeColor(raster, settings.colorLimit, settings.ignoreWhite)
+    : quantizeColor(raster, settings.colorLimit, settings.ignoreWhite, undefined, paper)
   if (mode === 'grises' && accents) {
     const color = quantizeColor(raster, settings.colorLimit, false, accents)
     for (let i = 0; i < indices.length; i++) {

@@ -30,13 +30,13 @@ worker.onmessage = ({ data }: MessageEvent<MapRequest>) => {
       detection = { ...result, hasAccents: !!spots }
       if (requested === 'auto') {
         mode = result.mode
-        if (mode === 'color' && autoPaper && result.paperBackground && !settings.ignoreWhite) {
-          settings = { ...settings, ignoreWhite: true }
-        }
         if (spots) accents = expandAccents(raster, thumbnail, spots, balance)
       }
+      if (mode === 'color' && autoPaper && result.paperBackground && !settings.ignoreWhite) {
+        settings = { ...settings, ignoreWhite: true }
+      }
     }
-    const map = savedMap ?? buildMap(raster, mode, settings, widthCm, accents)
+    const map = savedMap ?? buildMap(raster, mode, settings, widthCm, accents, detection?.paper)
     const rgba = mapPixels(map, raster.data)
     const response: MapResponse = { map, rgba, mode, settings, detection }
     worker.postMessage(response, [map.labels.buffer as ArrayBuffer, rgba.buffer])

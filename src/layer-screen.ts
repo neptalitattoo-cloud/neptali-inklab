@@ -70,7 +70,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void) {
   }
 
   function changeCamera(next: Camera) {
-    camera = next
+    camera = { ...next }
     setText('layer-zoom-reset', Math.round(camera.zoom * 100) + ' %')
     zoomOut.disabled = camera.zoom <= 1
     zoomIn.disabled = camera.zoom >= 8

@@ -4,7 +4,8 @@ import { fragmentAt } from './core/segment'
 import { rasterCanvas } from './image'
 
 type Point = { x: number; y: number }
-type SafariGesture = Event & { scale: number; clientX?: number; clientY?: number }
+type SafariGestureEvent = Event & { scale: number; clientX?: number; clientY?: number }
+const WHEEL_IDLE_MS = 300
 
 export class MotifCanvas {
   private readonly context: CanvasRenderingContext2D
@@ -19,6 +20,7 @@ export class MotifCanvas {
   private drag?: { pointer: number; x: number; y: number; camera: Camera; moved: boolean }
   private readonly pointers = new Map<number, Point>()
   private pinch?: { distance: number; camera: Camera; mid: Point }
+  private wheelTimer?: ReturnType<typeof setTimeout>
   private gesture?: { camera: Camera; mid: Point }
 
   constructor(
@@ -33,9 +35,9 @@ export class MotifCanvas {
     canvas.addEventListener('pointermove', (event) => this.move(event))
     canvas.addEventListener('pointerup', (event) => this.end(event))
     canvas.addEventListener('wheel', (event) => this.wheel(event), { passive: false })
-    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
-      canvas.addEventListener(type, (event) => this.trackpadGesture(event as SafariGesture), { passive: false })
-    }
+    canvas.addEventListener('gesturestart', (event) => this.startGesture(event as SafariGestureEvent), { passive: false })
+    canvas.addEventListener('gesturechange', (event) => this.changeGesture(event as SafariGestureEvent), { passive: false })
+    canvas.addEventListener('gestureend', (event) => this.endGesture(event), { passive: false })
     canvas.addEventListener('pointercancel', (event) => {
       this.pointers.delete(event.pointerId)
       if (this.pinch && this.pointers.size < 2) this.endPinch()
@@ -51,10 +53,16 @@ export class MotifCanvas {
     this.project = project
     this.original = original
     this.map = map
-    this.camera = project?.camera ?? DEFAULT_CAMERA
-    if (!project) {
-      this.drag = this.pinch = this.gesture = undefined
+    const newImage = previous?.original !== project?.original
+    if (newImage) {
+      this.drag = this.pinch = undefined
       this.pointers.clear()
+    }
+    if (newImage || previous?.camera !== project?.camera) {
+      clearTimeout(this.wheelTimer)
+      this.wheelTimer = undefined
+      this.gesture = undefined
+      this.camera = project?.camera ?? DEFAULT_CAMERA
     }
     if (!this.paintLayers && (previous?.map.labels !== project?.map.labels || previous?.progress !== project?.progress ||
         previous?.selectedId !== project?.selectedId)) this.buildOverlay()
@@ -64,6 +72,13 @@ export class MotifCanvas {
   zoom(step: number) {
     const zoom = Math.max(1, Math.min(8, this.camera.zoom * step))
     this.onCamera(zoom === 1 ? DEFAULT_CAMERA : { ...this.camera, zoom })
+  }
+
+  finishWheel() {
+    if (this.wheelTimer === undefined) return
+    clearTimeout(this.wheelTimer)
+    this.wheelTimer = undefined
+    this.reportCamera()
   }
 
   private resize() {
@@ -228,41 +243,55 @@ export class MotifCanvas {
   private wheel(event: WheelEvent) {
     // Pinch on a trackpad arrives as Ctrl + wheel; a plain wheel keeps scrolling the page.
     if (!this.project) return
-    if (!(event.ctrlKey || event.metaKey)) {
-      if (!this.paintLayers || this.camera.zoom === 1) return
-      event.preventDefault()
+    const zooming = event.ctrlKey || event.metaKey
+    if (!zooming && (!this.paintLayers || this.camera.zoom === 1)) return
+    event.preventDefault()
+    if (this.gesture || this.pinch) return
+    if (zooming) {
+      const { x, y } = this.local(event)
+      this.camera = this.zoomAround(this.camera, this.camera.zoom * Math.exp(-event.deltaY * 0.0015), x, y)
+    } else {
       const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.cssHeight : 1
       this.camera = this.pan(this.camera, -event.deltaX * step, -event.deltaY * step)
-      this.draw()
-      this.onCamera(this.camera)
-      return
     }
-    event.preventDefault()
-    const { x, y } = this.local(event)
-    this.camera = this.zoomAround(this.camera, this.camera.zoom * Math.exp(-event.deltaY * 0.0015), x, y)
     this.draw()
-    this.onCamera(this.camera)
+    clearTimeout(this.wheelTimer)
+    this.wheelTimer = setTimeout(() => this.finishWheel(), WHEEL_IDLE_MS)
   }
 
-  private trackpadGesture(event: SafariGesture) {
+  private startGesture(event: SafariGestureEvent) {
     if (!this.project) return
     event.preventDefault()
-    // Touch pinches are already handled by Pointer Events.
-    if (this.pointers.size) return
-    if (event.type === 'gesturestart') {
-      const mid = typeof event.clientX === 'number' && typeof event.clientY === 'number'
-        ? this.local({ clientX: event.clientX, clientY: event.clientY })
-        : { x: this.cssWidth / 2, y: this.cssHeight / 2 }
-      this.gesture = { camera: this.camera, mid }
-      if (this.drag) this.drag.moved = true
-    }
-    if (event.type === 'gesturechange' && this.gesture && event.scale > 0) {
-      const { camera, mid } = this.gesture
-      this.camera = this.zoomAround(camera, camera.zoom * event.scale, mid.x, mid.y)
-      this.draw()
-      this.onCamera(this.camera)
-    }
-    if (event.type === 'gestureend') this.gesture = undefined
+    if (this.pointers.size) return // Touch pinches are handled by pointer events.
+    this.finishWheel()
+    const mid = typeof event.clientX === 'number' && typeof event.clientY === 'number'
+      ? this.local({ clientX: event.clientX, clientY: event.clientY })
+      : { x: this.cssWidth / 2, y: this.cssHeight / 2 }
+    this.gesture = { camera: this.camera, mid }
+    if (this.drag) this.drag.moved = true
+  }
+
+  private changeGesture(event: SafariGestureEvent) {
+    if (!this.project) return
+    event.preventDefault()
+    if (!this.gesture || this.pointers.size || !Number.isFinite(event.scale) || event.scale <= 0) return
+    const { camera, mid } = this.gesture
+    this.camera = this.zoomAround(camera, camera.zoom * event.scale, mid.x, mid.y)
+    this.draw()
+  }
+
+  private endGesture(event: Event) {
+    if (!this.project) return
+    event.preventDefault()
+    if (!this.gesture) return
+    this.gesture = undefined
+    this.reportCamera()
+  }
+
+  private reportCamera() {
+    const saved = this.project?.camera
+    const { zoom, x, y } = this.camera
+    if (saved && (zoom !== saved.zoom || x !== saved.x || y !== saved.y)) this.onCamera(this.camera)
   }
 
   private pan(camera: Camera, dx: number, dy: number) {
@@ -274,12 +303,16 @@ export class MotifCanvas {
   private endPinch() {
     this.pinch = undefined
     this.drag = undefined
-    if (this.camera !== this.project?.camera) this.onCamera(this.camera)
+    this.reportCamera()
   }
 
   private start(event: PointerEvent) {
     if (!this.project) return
-    if (event.pointerType === 'touch') this.pointers.set(event.pointerId, this.local(event))
+    this.finishWheel()
+    if (event.pointerType === 'touch') {
+      this.gesture = undefined
+      this.pointers.set(event.pointerId, this.local(event))
+    }
     if (this.pointers.size === 2) {
       const [a, b] = [...this.pointers.values()]
       this.pinch = { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), camera: this.camera, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
@@ -322,7 +355,7 @@ export class MotifCanvas {
     if (!drag || !project || drag.pointer !== event.pointerId) return
     this.drag = undefined
     if (drag.moved || Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 7) {
-      if (this.camera !== drag.camera) this.onCamera(this.camera)
+      if (!this.gesture) this.reportCamera()
       return
     }
     const point = this.local(event)

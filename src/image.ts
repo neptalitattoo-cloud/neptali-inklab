@@ -21,6 +21,7 @@ function drawSource(source: CanvasImageSource, width: number, height: number) {
   try {
     const context = canvas.getContext('2d', { colorSpace: 'srgb', willReadFrequently: true })
     if (!context) throw new Error('No se pudo preparar el lienzo de la imagen.')
+    if (scale < 1) context.imageSmoothingQuality = 'high'
     context.drawImage(source, 0, 0, width, height)
     return canvas
   } catch (error) {

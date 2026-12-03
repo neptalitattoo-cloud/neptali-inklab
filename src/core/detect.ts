@@ -2,16 +2,14 @@ import { rgbToLab } from './color-space'
 import { borderMask, visitBorder, visitNeighbors } from './grid'
 import { pixelArea } from './model'
 import type { Lab, ModeDetection } from './model'
-import { isPaper, VISIBLE_ALPHA, type Raster } from './quantize'
+import { matchesPaper, MIN_PAPER_LIGHTNESS, VISIBLE_ALPHA, type Raster } from './quantize'
 
 const THUMBNAIL_LIMIT = 256
 const CHROMA_THRESHOLD = 18
-const COLOR_SHARE_THRESHOLD = 0.04
+export const COLOR_SHARE_THRESHOLD = 0.04
 const ACCENT_SHARE_THRESHOLD = 0.003
 const MIN_ACCENT_MM2 = 1
 const PAPER_EDGE_SHARE = 0.6
-const MIN_PAPER_LIGHTNESS = 80
-const PAPER_TOLERANCE = 12
 const NEUTRAL = { l: 100, a: 0, b: 0 }
 
 function balancedChroma(lab: Lab, paper: Lab) {
@@ -61,11 +59,17 @@ function median(values: number[]): number {
   return (values[middle] + values[Math.floor((values.length - 1) / 2)]) / 2
 }
 
-function singleHue(hues: number[]): boolean {
+function isTinted(hues: number[], chromas: number[]): boolean {
+  if (!hues.length) return false
+  chromas.sort((a, b) => a - b)
+  if (chromas[Math.ceil(chromas.length * 0.9) - 1] >= 33) return false
   hues.sort((a, b) => a - b)
-  let largestGap = hues[0] + 360 - hues[hues.length - 1]
-  for (let i = 1; i < hues.length; i++) largestGap = Math.max(largestGap, hues[i] - hues[i - 1])
-  return 360 - largestGap < 20
+  const span = Math.ceil(hues.length * 0.95) - 1
+  return hues.some((start, i) => {
+    const end = i + span
+    const hue = end < hues.length ? hues[end] : hues[end - hues.length] + 360
+    return hue - start <= 25
+  })
 }
 
 function retainAccentSpots(mask: Uint8Array, width: number, minPixels: number): boolean {
@@ -96,44 +100,48 @@ export function detectMode({ data, width, height }: Raster, widthCm = 7, aspect 
   })
   const edge: Lab[] = []
   let edgePixels = 0
-  let neutralPaper = 0
   visitBorder(width, height, (i) => {
     edgePixels++
     const lab = labs[i]
     if (!lab) return
     if (lab.l >= MIN_PAPER_LIGHTNESS) edge.push(lab)
-    if (isPaper(data[i * 4], data[i * 4 + 1], data[i * 4 + 2])) neutralPaper++
   })
-  const paper = edge.length && edge.length / edgePixels >= PAPER_EDGE_SHARE
-    ? { l: median(edge.map(({ l }) => l)), a: median(edge.map(({ a }) => a)), b: median(edge.map(({ b }) => b)) }
-    : undefined
-  const matchesPaper = (lab: Lab) => !!paper && lab.l >= MIN_PAPER_LIGHTNESS &&
-    Math.hypot(lab.l - paper.l, lab.a - paper.a, lab.b - paper.b) < PAPER_TOLERANCE
-  const balanced = paper && edge.filter(matchesPaper).length / edgePixels >= PAPER_EDGE_SHARE ? paper : NEUTRAL
-  const background = borderMask(width, height, (i) => !labs[i] || (balanced !== NEUTRAL && matchesPaper(labs[i]!)))
+  let paper: Lab | undefined
+  if (edgePixels && edge.length / edgePixels >= PAPER_EDGE_SHARE) {
+    const estimate = { l: median(edge.map(({ l }) => l)), a: median(edge.map(({ a }) => a)), b: median(edge.map(({ b }) => b)) }
+    if (edge.filter((lab) => matchesPaper(lab, estimate)).length / edgePixels >= PAPER_EDGE_SHARE) paper = estimate
+  }
+  const balance = paper ?? NEUTRAL
+  const background = borderMask(width, height, (i) => {
+    const lab = labs[i]
+    return !lab || (!!paper && matchesPaper(lab, paper))
+  })
   const hues: number[] = []
+  const chromas: number[] = []
   const chromatic = new Uint8Array(size)
   let counted = 0
   for (const [i, lab] of labs.entries()) {
     if (!lab || background[i]) continue
     counted++
-    const { a, b } = balancedChroma(lab, balanced)
-    if (Math.hypot(a, b) <= CHROMA_THRESHOLD) continue
+    const { a, b } = balancedChroma(lab, balance)
+    const chroma = Math.hypot(a, b)
+    if (chroma <= CHROMA_THRESHOLD) continue
     chromatic[i] = 1
     hues.push(Math.atan2(b, a) * 180 / Math.PI)
+    chromas.push(chroma)
   }
   const colorShare = counted ? hues.length / counted : 0
-  // A dominant narrow hue reads as a tint. Isolated colored marks still count as color.
-  const tinted = colorShare >= 0.5 && singleHue(hues)
+  const tinted = colorShare >= COLOR_SHARE_THRESHOLD && isTinted(hues, chromas)
   const detection: ModeDetection = {
     mode: colorShare >= COLOR_SHARE_THRESHOLD && !tinted ? 'color' : 'grises',
     colorShare,
-    paperBackground: edgePixels > 0 && neutralPaper / edgePixels >= PAPER_EDGE_SHARE,
+    paperBackground: !!paper,
+    paper,
   }
   const mm2 = pixelArea(widthCm, width) * aspect * width / height
   const accents = colorShare >= ACCENT_SHARE_THRESHOLD && colorShare < COLOR_SHARE_THRESHOLD &&
     retainAccentSpots(chromatic, width, MIN_ACCENT_MM2 / mm2) ? chromatic : undefined
-  return { ...detection, accents, balance: balanced }
+  return { ...detection, accents, balance }
 }
 
 export function expandAccents(raster: Raster, thumbnail: Raster, accents: Uint8Array, balance: Lab) {

@@ -73,10 +73,25 @@ export function isPaper(r: number, g: number, b: number): boolean {
   return lab.l >= PAPER_LIGHTNESS && Math.hypot(lab.a, lab.b) < PAPER_CHROMA
 }
 
-export function paperMask({ data, width, height }: Raster): Uint8Array {
+export const MIN_PAPER_LIGHTNESS = 80
+const PAPER_DISTANCE = 7
+
+export function matchesPaper(lab: Lab, paper: Lab): boolean {
+  return lab.l >= MIN_PAPER_LIGHTNESS && deltaE2000(lab, paper) < PAPER_DISTANCE
+}
+
+export function paperMask({ data, width, height }: Raster, paper?: Lab): Uint8Array {
+  const matchesByRgb = new Map<number, boolean>()
   return borderMask(width, height, (i) => {
     const j = i * 4
-    return data[j + 3] < VISIBLE_ALPHA || isPaper(data[j], data[j + 1], data[j + 2])
+    if (data[j + 3] < VISIBLE_ALPHA) return true
+    const r = data[j], g = data[j + 1], b = data[j + 2]
+    const rgb = (r << 16) | (g << 8) | b
+    const cached = matchesByRgb.get(rgb)
+    if (cached !== undefined) return cached
+    const matches = paper ? matchesPaper(rgbToLab(r, g, b), paper) : isPaper(r, g, b)
+    if (matchesByRgb.size < 4096) matchesByRgb.set(rgb, matches)
+    return matches
   })
 }
 
@@ -160,10 +175,10 @@ function mergeColors(entries: ReturnType<typeof colorEntry>[], counts: Uint32Arr
   return { palette: representatives.map((index) => entries[index]), remap: remap.map((index) => ranks.get(index) ?? -1) }
 }
 
-export function quantizeColor(raster: Raster, limit: number, ignoreWhite: boolean, include?: Uint8Array): Quantized {
+export function quantizeColor(raster: Raster, limit: number, ignoreWhite: boolean, include?: Uint8Array, estimatedPaper?: Lab): Quantized {
   const { data, width, height } = raster
   const size = width * height
-  const paper = ignoreWhite ? paperMask(raster) : undefined
+  const paper = ignoreWhite ? paperMask(raster, estimatedPaper) : undefined
   const indices = new Int8Array(size).fill(-1)
   const exact = new Map<number, number>()
   const bins = new Uint32Array(BUCKETS * 4)
