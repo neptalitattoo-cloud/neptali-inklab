@@ -48,3 +48,34 @@ brand,name,size,sku,role,approxHex,notes,origin
 1. En la app: **Añadir tinta** o **Importar ficha (JSON o CSV)**.
 2. En el repositorio: editar los JSON y subir un commit; el flujo de Pages vuelve a publicar.
 3. Más adelante se puede añadir un actualizador que lea fichas técnicas oficiales. **No hay raspado automático de la web.**
+
+## Catálogo completo de Killer Ink (para comparar)
+
+Archivo versionado: `src/core/catalogo-killer-ink-completo.json`. Contiene **todas las tintas sueltas** que aparecen en los listados públicos de color de killerinktattoo.de (sin sets ni colecciones). La app lo usa solo para la vista «Catálogo Killer Ink» y las sugerencias «Por comprar»; **nunca se mezcla con Mis tintas**.
+
+### Cómo se construyó (2026-12-04)
+
+1. Se leyeron, una a una y sin cuenta, las 11 páginas públicas «Nach Farbe suchen»: `schwarz`, `weiss`, `grau`, `braun`, `rot`, `gelb`, `orange`, `rosa`, `violett`, `blau`, `grun` (`https://www.killerinktattoo.de/tattoo-farben/nach-farbe-suchen/<familia>`). No se usaron URL con `?` (robots.txt las prohíbe).
+2. De cada producto se guarda: marca, nombre, tamaño, si está en stock y la familia de color de la tienda. Los sets y colecciones se apartan.
+3. **Color aproximado:** sale del nombre del producto (p. ej. «Crimson Red», «Light Pink 2», «Skintone 6») y de la familia de color de la tienda. Cuando el nombre no dice nada del color («Hi Papi», «Baja Blast»), se usa el color típico de la familia y la tinta queda marcada con `confidence: "baja"`.
+4. Se calcula también el Lab (D65) de ese color.
+
+### Limitaciones conocidas
+
+- El servidor responde con un reto de Cloudflare (HTTP 403 «Just a moment...») a clientes sin navegador, también para las imágenes de muestra. Por eso **no se muestrean colores de las fotos** y no se saltó la protección.
+- La tienda no publica códigos hex del fabricante.
+- El texto del listado no incluye SKU, URL de producto ni imagen: cada tinta lleva un enlace de búsqueda en la tienda.
+- Precios: solo en el archivo completo fuera del repositorio; el archivo versionado no lleva precios.
+
+### Cómo actualizarlo
+
+1. Abre cada página de familia en un navegador (o un lector de texto) y guarda el texto de la página en `raw/<familia>.txt` (por ejemplo `raw/rot.txt`). También vale el formato compacto `Nombre;precio;1|0` por línea.
+2. Ejecuta:
+
+   ```bash
+   node scripts/catalogo-killer-ink.mjs raw /ruta/killer-ink-catalogo-completo.json src/core/catalogo-killer-ink-completo.json
+   ```
+
+3. Revisa el recuento por marca que imprime el script, ejecuta `npm test` y sube un commit.
+
+El script no descarga nada de la web.
