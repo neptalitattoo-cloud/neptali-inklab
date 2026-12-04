@@ -162,10 +162,26 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   function changeCompare(next: CompareView) {
     compareView = next
     setCompareButtons(compareTools, next)
-    if (next === 'catalogo') void comparison.load()
+    if (isRecolor(next)) void comparison.load()
+    // Mapa / Original: the recoloured canvas is not needed (up to ~16 MB on a 4 MP map).
+    else comparison.release()
     syncOriginal()
+    syncLayerList()
     renderCompare()
     draw()
+  }
+
+  /**
+   * «Original» chosen in the menu has no layers: the layer list is disabled with a visible hint instead
+   * of buttons that silently do nothing. Holding «Ver original» is momentary and leaves the list alone.
+   */
+  function syncLayerList() {
+    const off = compareView === 'original' && !!original
+    for (const button of layerList.querySelectorAll('button')) button.disabled = off
+    element('layer-list-hint').hidden = !off
+    element('layer-prompt').textContent = !layers.length ? 'No hay zonas para seleccionar. Revisa la configuración de capas.'
+      : off ? 'El original no tiene capas: vuelve a «Mapa» para elegir una.'
+      : 'Toca una zona del mapa o elige una capa de la lista.'
   }
 
   function renderCompare() {
@@ -344,9 +360,6 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
         row.append(button)
         return row
       }))
-      element('layer-prompt').textContent = layers.length
-        ? 'Toca una zona del mapa o elige una capa de la lista.'
-        : 'No hay zonas para seleccionar. Revisa la configuración de capas.'
       showProgress()
       changeCamera(DEFAULT_CAMERA, false)
       announcedAngle = angleLabel(0)
@@ -354,6 +367,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
       compareView = 'mapa'
       setCompareButtons(compareTools, compareView)
       syncOriginal()
+      syncLayerList()
       renderCompare()
       // Prefetch the full catalog (lazy chunk) for the layer card and the Catálogo view.
       void comparison.load()
@@ -376,6 +390,8 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     masks = undefined
     releaseCanvas(gray)
     gray = undefined
+    // The dropper's recoloured canvas; the drawing table asks for its own again if it needs one.
+    comparison.release()
     onToggle(false)
     openButton.focus({ preventScroll: true })
   }

@@ -2,7 +2,7 @@
 // para la mesa de dibujo y el cuentagotas. El cálculo está en core/compare.ts.
 import { loadFullCatalog } from './core/catalog-full'
 import {
-  catalogBrands, compareLayers, displayHex, fidelity, fidelityLabel, layerAssignments, layerLut, recolorPixels,
+  catalogBrands, compareLayers, displayHex, fidelity, fidelityLabel, layerAssignments, layerLut, MIN_GAIN, recolorPixels,
   type CatalogInk, type CompareView, type Fidelity, type InkPick, type LayerComparison, type RecolorView,
 } from './core/compare'
 import type { InventoryItem } from './core/inventory'
@@ -49,8 +49,9 @@ function saveExcludedBrands(excluded: ReadonlySet<string>, store = storage()) {
 export const isRecolor = (view: CompareView): view is RecolorView => view === 'mis-tintas' || view === 'catalogo'
 
 /**
- * Compara las capas y guarda en caché los lienzos recoloreados por vista, Color/Grises, filtro de marcas
- * y tintas: se recalculan solo si cambia algún color (una LUT capa → color y un recorrido de ImageData).
+ * Compara las capas y guarda en caché el lienzo recoloreado de la vista activa (uno solo: en iPhone cada
+ * lienzo de 4 MP son ~16 MB). Se recalcula solo si cambia la vista, Color/Grises o algún color (una LUT
+ * capa → color y un recorrido sobre un único ImageData reutilizado). release() lo libera todo.
  */
 export class ComparisonStore {
   catalog?: CatalogInk[]
@@ -65,16 +66,13 @@ export class ComparisonStore {
   private progress: Readonly<Record<string, Progress>> = {}
   private cached?: LayerComparison[]
   private base?: Uint32Array
-  private readonly canvases = new Map<string, { signature: string; canvas: HTMLCanvasElement }>()
+  private image?: ImageData
+  private slot?: { signature: string; canvas: HTMLCanvasElement }
   private readonly listeners = new Set<() => void>()
 
   update(project: Project | undefined, raster: HTMLCanvasElement | undefined, rows: readonly PaletteRow[], items: readonly InventoryItem[]) {
     const map = project?.map
-    if (map !== this.map || raster !== this.raster) {
-      for (const { canvas } of this.canvases.values()) releaseCanvas(canvas)
-      this.canvases.clear()
-      this.base = undefined
-    }
+    if (map !== this.map || raster !== this.raster) this.release()
     const log = project?.log ?? [], progress = project?.progress ?? {}
     if (map !== this.map || rows !== this.rows || items !== this.items || log !== this.log || progress !== this.progress) this.cached = undefined
     this.map = map
@@ -141,24 +139,34 @@ export class ComparisonStore {
     this.notify()
   }
 
-  /** Mapa recoloreado con las tintas de la vista. Sin catálogo cargado, la vista Catálogo no tiene lienzo. */
+  /**
+   * Mapa recoloreado con las tintas de la vista. Sin catálogo cargado, la vista Catálogo no tiene lienzo.
+   * Hay un solo lienzo: pedir otra vista (o Grises) lo repinta, así que solo debe pedirlo quien está en
+   * pantalla (la mesa no lo pide mientras el cuentagotas está abierto).
+   */
   canvas(view: RecolorView, gray: boolean): HTMLCanvasElement | undefined {
     const { map, raster } = this
     if (!map || !raster || (view === 'catalogo' && !this.catalog)) return
     const colors = new Map(this.layers().map((layer) => [layer.index, displayHex(view === 'catalogo' ? layer.catalog : layer.mine, gray)]))
-    const signature = [...colors].join(';')
-    const key = view + (gray ? ':grises' : ':color')
-    const cached = this.canvases.get(key)
-    if (cached?.signature === signature) return cached.canvas
+    const signature = `${view}:${gray ? 'grises' : 'color'}|${[...colors].join(';')}`
+    if (this.slot?.signature === signature) return this.slot.canvas
     const { width, height, labels } = map
     this.base ??= new Uint32Array(raster.getContext('2d')!.getImageData(0, 0, width, height).data.buffer)
-    const canvas = cached?.canvas ?? rasterCanvas(width, height)
+    const canvas = this.slot?.canvas ?? rasterCanvas(width, height)
     const context = canvas.getContext('2d')!
-    const image = context.createImageData(width, height)
-    recolorPixels(labels, this.base, layerLut(map, colors), new Uint32Array(image.data.buffer))
-    context.putImageData(image, 0, 0)
-    this.canvases.set(key, { signature, canvas })
+    if (this.image?.width !== width || this.image.height !== height) this.image = context.createImageData(width, height)
+    recolorPixels(labels, this.base, layerLut(map, colors), new Uint32Array(this.image.data.buffer))
+    context.putImageData(this.image, 0, 0)
+    this.slot = { signature, canvas }
     return canvas
+  }
+
+  /** Libera el lienzo recoloreado, el ImageData y la copia de píxeles del mapa (se rehacen al pedirlos). */
+  release() {
+    releaseCanvas(this.slot?.canvas)
+    this.slot = undefined
+    this.image = undefined
+    this.base = undefined
   }
 }
 
@@ -172,7 +180,11 @@ export function setCompareButtons(group: HTMLElement, view: CompareView | undefi
   }
 }
 
-/** Línea de fidelidad de la vista. `data-score` lleva el ΔE00 medio sin redondear (pruebas). */
+/**
+ * Línea de fidelidad de la vista. `data-score` lleva el ΔE00 medio sin redondear (pruebas). Es una región
+ * `role="status"`: solo se reescribe si cambia el texto, para que el lector de pantalla no la repita
+ * cada vez que se elige una capa.
+ */
 export function renderScore(element: HTMLElement, view: CompareView) {
   const parts: (string | Node)[] = []
   delete element.dataset.score
@@ -198,7 +210,33 @@ export function renderScore(element: HTMLElement, view: CompareView) {
       parts.push(strong('Fidelidad: ΔE medio ' + formatDelta(value)), ' · ' + fidelityLabel(value) + ' · ', note())
     }
   }
-  element.replaceChildren(...parts)
+  const text = parts.map((part) => typeof part === 'string' ? part : part.textContent).join('')
+  if (element.textContent !== text || element.childNodes.length !== parts.length) element.replaceChildren(...parts)
+}
+
+/** Texto bajo la tarjeta de la capa: mejora real, otro bote propio, diferencia mínima o sin tinta. */
+export function gainText(layer: LayerComparison, ready: boolean, error?: string): string {
+  if (!ready) return error ?? 'Cargando catálogo…'
+  const { mine, catalog, gain, nearest } = layer
+  if (mine.source === 'reserva' && catalog.source === 'reserva') return 'Reserva de piel en las dos vistas.'
+  if (catalog.source === 'ninguna') return 'Sin tinta disponible: ni en Mis tintas ni en las marcas activas del catálogo.'
+  if (mine.source === 'ninguna') return `Sin tinta en Mis tintas: el catálogo propone ${inkName(catalog)}.`
+  if (gain >= MIN_GAIN) {
+    return catalog.owned ? `Otro bote tuyo se acerca más: ${inkName(catalog)} (${formatDelta(gain)} ΔE00 menos).`
+      : `Mejora con el catálogo: ${formatDelta(gain)} ΔE00 menos.`
+  }
+  if (nearest !== undefined && mine.score - nearest > 0.05) {
+    return `Prácticamente igual: nada mejora tu tinta en ${formatDelta(MIN_GAIN)} ΔE00 o más.`
+  }
+  return 'Tus tintas ya son la opción más cercana.'
+}
+
+/** «Marca nombre», sin repetir la marca si el nombre ya empieza por ella («Eclipse Black», no «Eclipse Eclipse Black»). */
+export function inkName(pick: Pick<InkPick, 'brand' | 'label'>): string {
+  const brand = pick.brand?.trim()
+  if (!brand) return pick.label
+  const first = (text: string) => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).find(Boolean)
+  return first(pick.label) === first(brand) ? pick.label : `${brand} ${pick.label}`
 }
 
 function swatch(hex: string) {
@@ -228,11 +266,12 @@ function pickRow(title: string, pick: InkPick, kind: 'mine' | 'catalog') {
   dt.textContent = title
   const dd = document.createElement('dd')
   const name = document.createElement('strong')
-  name.textContent = pick.source === 'catalogo' && pick.brand ? `${pick.brand} ${pick.label}` : pick.label
+  name.textContent = pick.source === 'catalogo' ? inkName(pick) : pick.label
   const detail = document.createElement('small')
   const source = pick.source === 'mezcla' ? 'mezcla aproximada' : pick.source === 'reserva' ? 'sin tinta'
     : pick.source === 'ninguna' ? 'sin tinta' : pick.source === 'propia' && kind === 'catalog' ? 'ya está en Mis tintas' : ''
-  detail.textContent = ['ΔE00 ' + formatDelta(pick.score), source, pick.assigned ? 'tu elección' : ''].filter(Boolean).join(' · ')
+  const ignored = pick.ignoredChoice ? `tu elección (${pick.ignoredChoice}) no tiene color de referencia: se muestra la sugerencia` : ''
+  detail.textContent = ['ΔE00 ' + formatDelta(pick.score), source, pick.assigned ? 'tu elección' : '', ignored].filter(Boolean).join(' · ')
   const info = document.createElement('div')
   info.append(name, detail)
   const tags = document.createElement('div')
@@ -247,7 +286,8 @@ function pickRow(title: string, pick: InkPick, kind: 'mine' | 'catalog') {
     link.rel = 'noopener noreferrer'
     link.className = 'compare-link'
     link.textContent = 'Ver en la tienda ↗'
-    link.setAttribute('aria-label', `Ver ${pick.brand ?? ''} ${pick.label} en la tienda Killer Ink (se abre en otra pestaña)`.replace(/\s+/g, ' '))
+    // WCAG 2.5.3: el nombre accesible empieza por el texto visible («Ver en la tienda»).
+    link.setAttribute('aria-label', `Ver en la tienda: ${inkName(pick)} (Killer Ink, se abre en otra pestaña)`.replace(/\s+/g, ' '))
     tags.append(link)
   }
   if (tags.childElementCount) info.append(tags)
@@ -273,12 +313,8 @@ export function renderLayerCard(container: HTMLElement, layer: LayerComparison |
   if (comparison.ready) {
     list.append(pickRow('Catálogo Killer Ink', layer.catalog, 'catalog'))
     gain.dataset.gain = String(layer.gain)
-    gain.textContent = layer.gain > 0.05 ? `Mejora con el catálogo: ${formatDelta(layer.gain)} ΔE00 menos`
-      : layer.catalog.source === 'reserva' ? 'Reserva de piel en las dos vistas.'
-      : 'Tus tintas ya son la opción más cercana.'
-  } else {
-    gain.textContent = comparison.error ?? 'Cargando catálogo…'
   }
+  gain.textContent = gainText(layer, comparison.ready, comparison.error)
   const note = document.createElement('p')
   note.className = 'helper'
   note.textContent = 'Colores aproximados por el nombre, no muestras medidas.'

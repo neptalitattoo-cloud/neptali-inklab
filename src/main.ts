@@ -58,6 +58,7 @@ let mapReviewed = false
 // «Mis tintas» o «Catálogo Killer Ink» sobre el mapa de la mesa de dibujo. Solo en esta sesión:
 // no cambia `project.view` ('mapa' | 'original') ni el formato guardado.
 let compareView: RecolorView | undefined
+let layerScreenOpen = false
 
 const statusLabels: Record<Status, string> = {
   pendiente: 'Pendiente',
@@ -82,6 +83,7 @@ const canvas = new MotifCanvas(canvasElement, (fragment) => {
   selectZone(fragment?.id ?? null)
 }, changeCamera)
 const layerScreen = connectLayerScreen(commit, (open) => {
+  layerScreenOpen = open
   canvas.setPaused(open)
   if (open) canvas.finishWheel()
   else renderCanvas()
@@ -420,8 +422,12 @@ function renderCompare() {
 }
 
 function renderCanvas() {
+  // While the dropper is open the table is paused and the dropper owns the single recoloured canvas.
+  if (layerScreenOpen) return
   try {
     const view = comparing()
+    // Leaving the ink views frees the recoloured canvas (up to ~16 MB on a 4 MP map).
+    if (!view) comparison.release()
     canvas.update(project, original, (view && comparison.canvas(view, false)) || mapCanvas)
   } catch (error) {
     showError('No se pudo dibujar el motivo. ' + errorText(error))
@@ -495,6 +501,8 @@ async function loadImage(name: string, getBlob: () => Promise<Blob>) {
     mapCanvas = result.canvas
     guideStep = 2
     mapReviewed = false
+    // A new image starts on its map, not in «Mis tintas» or «Catálogo» of the previous one.
+    compareView = undefined
     commit({
       version: PROJECT_VERSION, mode: result.mode, modeSource, detection: result.detection, settings: result.settings, widthCm,
       original: { name, blob }, map: result.map, customInks: [], caps: [], progress: {}, log: [],
@@ -648,7 +656,8 @@ for (const id of ['show-mis-tintas', 'show-catalogo']) {
   button.addEventListener('click', () => {
     if (!project || busy) return
     compareView = button.dataset.compare as RecolorView
-    if (compareView === 'catalogo') void comparison.load()
+    // Both ink views need the catalog: the layer card and the brand filter wait for it.
+    void comparison.load()
     if (project.view !== 'mapa') commit({ ...project, view: 'mapa' })
     else render()
   })

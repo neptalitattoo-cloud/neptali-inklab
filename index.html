@@ -253,7 +253,7 @@
         </header>
         <div class="layer-map">
           <div class="compare-bar">
-            <div id="layer-compare-tools" class="segmented compare-tools" role="group" aria-label="Comparar con el original">
+            <div id="layer-compare-tools" class="segmented compare-tools" role="group" aria-label="Comparar vistas">
               <button type="button" data-compare="mapa" aria-pressed="true">Mapa</button>
               <button type="button" data-compare="original" aria-pressed="false">Original</button>
               <button type="button" data-compare="mis-tintas" aria-pressed="false">Mis tintas</button>
@@ -289,6 +289,7 @@
             </div>
             <details id="layer-list-box">
               <summary>Elegir capa</summary>
+              <p id="layer-list-hint" class="helper" hidden>El original no tiene capas: vuelve a «Mapa», «Mis tintas» o «Catálogo» para elegir capa.</p>
               <ol id="layer-list" aria-label="Capas en orden de aplicación"></ol>
             </details>
             <details id="layer-brands-box" class="brands-box">

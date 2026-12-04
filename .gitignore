@@ -4,3 +4,8 @@ coverage/
 test-results/
 playwright-report/
 .DS_Store
+# Catálogo de Killer Ink: el texto en bruto (raw/) y la salida completa llevan precios.
+# Solo se versiona el catálogo recortado, sin precios.
+raw/
+*catalogo-completo*.json
+!src/core/catalogo-killer-ink-completo.json

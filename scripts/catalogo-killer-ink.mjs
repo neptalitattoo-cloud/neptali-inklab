@@ -15,7 +15,8 @@
 // para clientes sin navegador (HTTP 403 «Just a moment...»), y no se debe saltar.
 // Los colores salen solo del nombre y de la familia de la tienda: son aproximados.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const SITE = 'https://www.killerinktattoo.de'
 const FAMILY_URL = (slug) => `${SITE}/tattoo-farben/nach-farbe-suchen/${slug}`
@@ -128,9 +129,19 @@ const KEYWORDS = {
 }
 // «extra light» no es un color: es un modificador (se borra arriba con un valor centinela).
 delete KEYWORDS['extra light']
-const KEY_ORDER = Object.keys(KEYWORDS).sort((a, b) => b.length - a.length)
+// Colores base genéricos: solo dicen la familia, no el tono. Pierden frente a cualquier palabra más
+// específica del nombre («Mint Green» → mint, «Blue Sky» → sky, «Lemon Yellow» → lemon, «Lime Green» → lime)
+// y, si son lo único que coincide, la tinta queda con confianza baja (salvo «black»/«white» en las
+// familias negra/blanca, donde el color base ya es el tono).
+const BASE_COLORS = new Set([
+  'red', 'blue', 'green', 'yellow', 'orange', 'pink', 'purple', 'violet', 'brown', 'grey', 'gray', 'black', 'blk', 'white',
+  'cyan', 'magenta',
+])
+const KEY_ORDER = Object.keys(KEYWORDS)
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const KEY_RE = Object.fromEntries(KEY_ORDER.map((key) => [key, new RegExp('(^|[^a-z])' + escapeRe(key) + '([^a-z]|$)')]))
+/** Especificidad: primero lo que no es un color base; a igualdad, la palabra clave más larga. */
+const specificity = (key) => (BASE_COLORS.has(key) ? 0 : 1000) + key.length
 
 const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 const rgbToHex = (rgb) => '#' + rgb.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase()
@@ -147,19 +158,49 @@ function rgbToLab([r8, g8, b8]) {
   return { l: round(116 * y - 16), a: round(500 * (x - y)), b: round(200 * (y - z)) }
 }
 
-function estimateColor(cleanName, family) {
+/** L*, croma y tono (grados) de un hex. */
+function lch(hex) {
+  const { l, a, b } = rgbToLab(hexToRgb(hex))
+  return { l, c: Math.hypot(a, b), h: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360 }
+}
+
+/**
+ * ¿El color de la palabra clave cabe en la familia de color de la tienda? Familias neutras: croma bajo
+ * (y claro en blanco). Familias de color: algo de croma y tono a menos de 90° del color típico de la
+ * familia (el turquesa cabe en azul y en verde; la menta no cabe en azul).
+ */
+export function fitsFamily(hex, family) {
+  const key = lch(hex)
+  const fam = lch(FAMILIES[family].hex)
+  // La tienda pone greywashes y lavados tanto en negro como en gris (y algún gris claro en blanco).
+  if (family === 'schwarz' || family === 'grau') return key.c < 20
+  if (family === 'weiss') return key.l > 60 && key.c < 20
+  if (family === 'braun' && key.c < 15) return true
+  if (key.c < 6) return false
+  const diff = Math.abs(key.h - fam.h)
+  return Math.min(diff, 360 - diff) < 90
+}
+
+/**
+ * Color aproximado por el nombre y las familias de la tienda. Devuelve también la familia principal:
+ * la primera de la tienda en la que cabe el color elegido (no la primera por orden alfabético).
+ */
+export function estimateColor(cleanName, families) {
   const text = cleanName.toLowerCase()
+  const matches = KEY_ORDER.filter((key) => KEY_RE[key].test(text)).sort((a, b) => specificity(b) - specificity(a))
+  const fitting = (key) => families.find((family) => fitsFamily(KEYWORDS[key], family))
+  // La palabra más específica que cabe en alguna familia de la tienda; si ninguna cabe, la más específica.
+  const keyword = matches.find(fitting) ?? matches[0] ?? null
+  const fitFamily = keyword ? fitting(keyword) : undefined
+  const family = fitFamily ?? families[0]
   const familyHex = FAMILIES[family].hex
-  let hex = familyHex, keyword = null
-  for (const key of KEY_ORDER) {
-    if (KEY_RE[key].test(text)) { hex = KEYWORDS[key]; keyword = key; break }
-  }
+  let hex = keyword ? KEYWORDS[keyword] : familyHex
   // Tonos piel graduados: Unistar «Skintone 1…13» y Kokkai «Skintone - Extra Light…Extra Dark».
   const skinStep = text.match(/skintone (\d+)/)
   const skinWord = text.match(/skintone - (extra light|light|medium|dark|extra dark)/)
   if (skinStep || skinWord) {
     const t = skinStep ? (Number(skinStep[1]) - 1) / 12 : { 'extra light': 0, light: 0.25, medium: 0.5, dark: 0.75, 'extra dark': 1 }[skinWord[1]]
-    return { hex: mix('#F1D3BC', '#5A3826', t), keyword: 'skintone', confidence: 'media' }
+    return { hex: mix('#F1D3BC', '#5A3826', t), keyword: 'skintone', confidence: 'media', family, contradicts: false }
   }
   const isGreyScale = ['schwarz', 'weiss', 'grau'].includes(family)
   // Los grises con nivel explícito ya traen su valor; el resto admite modificadores.
@@ -175,13 +216,17 @@ function estimateColor(cleanName, family) {
     const step = text.match(/\b([1-4])\b(?! ?ml)/)
     if (step && !isGreyScale && Number(step[1]) > 1) hex = mix(hex, '#000000', 0.07 * (Number(step[1]) - 1))
   }
-  // Si la palabra clave contradice la familia de la tienda (p. ej. «Fur Brown» en naranja), se mezcla hacia la familia.
-  let confidence
-  if (!keyword) confidence = 'baja'
-  else if (isGreyScale || /^(red|blue|green|yellow|orange|pink|purple|violet|brown|grey|gray|black|white|cyan|magenta)$/.test(keyword)) confidence = 'media'
-  else confidence = 'media'
+  // Si la palabra clave contradice todas las familias de la tienda (p. ej. «Mint Breeze» solo en azul), se
+  // mezcla a medias hacia el color típico de la familia y la confianza baja.
+  const contradicts = !!keyword && !fitFamily
+  if (contradicts) hex = mix(hex, familyHex, 0.5)
   if (!keyword) hex = familyHex
-  return { hex, keyword, confidence }
+  // Confianza baja: sin palabra clave, solo un color base genérico (salvo negro/blanco en su familia) o
+  // una palabra que contradice la familia de la tienda.
+  const baseOnly = !!keyword && BASE_COLORS.has(keyword) &&
+    !((keyword === 'black' || keyword === 'blk') && family === 'schwarz') && !(keyword === 'white' && family === 'weiss')
+  const confidence = !keyword || baseOnly || contradicts ? 'baja' : 'media'
+  return { hex, keyword, confidence, family, contradicts }
 }
 
 function detectBrand(name) {
@@ -233,7 +278,7 @@ function slug(text) {
   return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
 
-function build(rawDir) {
+export function build(rawDir) {
   const byName = new Map()
   for (const file of readdirSync(rawDir).filter((f) => f.endsWith('.txt')).sort()) {
     const family = basename(file, '.txt')
@@ -251,16 +296,16 @@ function build(rawDir) {
   const inks = [], sets = []
   for (const row of byName.values()) {
     const brand = detectBrand(row.name)
-    const family = row.families[0]
     const name = cleanName(row.name) || row.name
     const sizeMatch = row.name.match(/(\d+)\s*ml/i)
-    const color = estimateColor(name, family)
+    const color = estimateColor(name, row.families)
     const record = {
       id: 'ki-' + slug(brand + ' ' + name),
       brand,
       name,
       productTitle: row.name,
-      families: row.families,
+      // Todas las familias de la tienda; la primera es la principal (en la que cabe el color estimado).
+      families: [color.family, ...row.families.filter((family) => family !== color.family)],
       size: sizeMatch ? sizeMatch[1] + ' ml' : 'varios tamaños',
       priceEur: row.price,
       inStock: row.inStock,
@@ -271,7 +316,10 @@ function build(rawDir) {
       sourceUrls: row.families.map(FAMILY_URL),
       approxHex: color.hex,
       approxLab: rgbToLab(hexToRgb(color.hex)),
-      colorSource: color.keyword ? `nombre («${color.keyword}») + familia de la tienda` : 'solo familia de color de la tienda',
+      colorSource: !color.keyword ? 'solo familia de color de la tienda'
+        : color.contradicts ? `nombre («${color.keyword}») mezclado con la familia de la tienda, que lo contradice`
+        : BASE_COLORS.has(color.keyword) ? `solo color base del nombre («${color.keyword}») + familia de la tienda`
+        : `nombre («${color.keyword}») + familia de la tienda`,
       confidence: color.confidence,
       lowConfidence: color.confidence === 'baja',
     }
@@ -289,33 +337,55 @@ function build(rawDir) {
   return { inks, sets }
 }
 
-const [rawDir, fullOut, trimmedOut] = process.argv.slice(2)
-if (!rawDir || !fullOut) {
-  console.error('Uso: node scripts/catalogo-killer-ink.mjs <carpeta-raw> <salida-completa.json> [salida-recortada.json]')
-  process.exit(1)
+/** ¿`path` está dentro del repositorio (la carpeta padre de scripts/)? */
+function insideRepo(path) {
+  const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+  const rel = relative(repo, resolve(path))
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
 }
-const { inks, sets } = build(rawDir)
-const today = new Date().toISOString().slice(0, 10)
-const perBrand = {}
-for (const ink of inks) perBrand[ink.brand] = (perBrand[ink.brand] ?? 0) + 1
-const meta = {
-  version: 1,
-  updated: today,
-  provider: 'Killer Ink',
-  source: Object.keys(FAMILIES).map(FAMILY_URL),
-  method: 'Listados públicos «Nach Farbe suchen» leídos uno a uno (sin cuenta, sin consultas con «?», respetando robots.txt). Sets y colecciones se excluyen de las tintas sueltas.',
-  colorNote: 'Color aproximado a partir del nombre del producto y de la familia de color de la tienda. No es una muestra medida: las imágenes de muestra no se pudieron descargar (Cloudflare 403) y la tienda no publica códigos hex.',
-  limitations: [
-    'SKU, URL de producto e imagen no aparecen en el texto del listado; se deja un enlace de búsqueda.',
-    'Precio: el primero que muestra el listado (con IVA); «Ab:» indica el precio mínimo entre tamaños.',
-    'Eternal no tiene tintas en los listados de color en la fecha de captura.',
-  ],
-  counts: { inks: inks.length, sets: sets.length, lowConfidence: inks.filter((i) => i.lowConfidence).length, perBrand },
+
+function main() {
+  const [rawDir, fullOut, trimmedOut] = process.argv.slice(2)
+  if (!rawDir || !fullOut) {
+    console.error('Uso: node scripts/catalogo-killer-ink.mjs <carpeta-raw> <salida-completa.json> [salida-recortada.json]')
+    process.exit(1)
+  }
+  // La salida completa lleva precios (priceEur) y el texto en bruto también: nunca dentro del repositorio.
+  if (insideRepo(fullOut)) {
+    console.error('La salida completa lleva precios: escríbela fuera del repositorio (p. ej. /ruta/catalogo/killer-ink-catalogo-completo.json).')
+    process.exit(1)
+  }
+  if (insideRepo(rawDir)) console.warn('Aviso: la carpeta raw está dentro del repositorio. Lleva precios; .gitignore excluye raw/, pero mejor guárdala fuera.')
+  const { inks, sets } = build(rawDir)
+  const today = new Date().toISOString().slice(0, 10)
+  const perBrand = {}, lowConfidencePerBrand = {}
+  for (const ink of inks) {
+    perBrand[ink.brand] = (perBrand[ink.brand] ?? 0) + 1
+    if (ink.lowConfidence) lowConfidencePerBrand[ink.brand] = (lowConfidencePerBrand[ink.brand] ?? 0) + 1
+  }
+  const meta = {
+    version: 1,
+    updated: today,
+    provider: 'Killer Ink',
+    source: Object.keys(FAMILIES).map(FAMILY_URL),
+    method: 'Listados públicos «Nach Farbe suchen» leídos uno a uno (sin cuenta, sin consultas con «?», respetando robots.txt). Sets y colecciones se excluyen de las tintas sueltas.',
+    colorNote: 'Color aproximado a partir del nombre del producto y de la familia de color de la tienda. No es una muestra medida: las imágenes de muestra no se pudieron descargar (Cloudflare 403) y la tienda no publica códigos hex.',
+    limitations: [
+      'SKU, URL de producto e imagen no aparecen en el texto del listado; se deja un enlace de búsqueda.',
+      'Precio: el primero que muestra el listado (con IVA); «Ab:» indica el precio mínimo entre tamaños.',
+      'Eternal no tiene tintas en los listados de color en la fecha de captura.',
+    ],
+    counts: { inks: inks.length, sets: sets.length, lowConfidence: inks.filter((i) => i.lowConfidence).length, perBrand, lowConfidencePerBrand },
+  }
+  writeFileSync(fullOut, JSON.stringify({ ...meta, inks, sets }, null, 2) + '\n')
+  if (trimmedOut) {
+    // Sin precios. `families`: todas las familias de la tienda, la principal primero.
+    const trimmed = inks.map(({ id, brand, name, families, size, inStock, searchUrl, approxHex, approxLab, confidence }) =>
+      ({ id, brand, name, families, size, inStock, searchUrl, approxHex, approxLab, confidence }))
+    writeFileSync(trimmedOut, JSON.stringify({ version: meta.version, updated: meta.updated, provider: meta.provider, colorNote: meta.colorNote, counts: meta.counts, inks: trimmed }) + '\n')
+  }
+  console.log(JSON.stringify(meta.counts, null, 2))
 }
-writeFileSync(fullOut, JSON.stringify({ ...meta, inks, sets }, null, 2) + '\n')
-if (trimmedOut) {
-  const trimmed = inks.map(({ id, brand, name, families, size, inStock, searchUrl, approxHex, approxLab, confidence }) =>
-    ({ id, brand, name, family: families[0], size, inStock, searchUrl, approxHex, approxLab, confidence }))
-  writeFileSync(trimmedOut, JSON.stringify({ version: meta.version, updated: meta.updated, provider: meta.provider, colorNote: meta.colorNote, counts: meta.counts, inks: trimmed }) + '\n')
-}
-console.log(JSON.stringify(meta.counts, null, 2))
+
+// Se puede importar desde las pruebas (estimateColor, fitsFamily) sin ejecutar nada.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()
