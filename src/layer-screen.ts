@@ -368,10 +368,15 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   openButton.addEventListener('click', open)
   exitButton.addEventListener('click', close)
   dialog.addEventListener('cancel', (event) => {
+    // Without recent user activation `cancel` is not cancelable and the dialog closes anyway:
+    // then always run close() so the screen does not stay half open.
+    if (event.cancelable && (keepOpen || holdSticky)) {
+      event.preventDefault()
+      if (!keepOpen) releaseStickyOnly()
+      return
+    }
     event.preventDefault()
-    if (keepOpen) return
-    if (holdSticky) releaseStickyOnly()
-    else close()
+    close()
   })
   document.addEventListener('keydown', (event) => {
     if (!dialog.open) return
