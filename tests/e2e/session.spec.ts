@@ -87,6 +87,22 @@ async function tapMotif(page: Page, x: number, y: number, width = 640, height = 
   await page.touchscreen.tap(point.x, point.y)
 }
 
+/** Color (RGB) del lienzo de la mesa en el centro de un píxel del mapa, con el mismo encaje que tapMotif. */
+async function motifPixel(page: Page, point: { x: number; y: number }, size: { width: number; height: number }) {
+  return page.locator('#motif').evaluate(async (element, { x, y, width, height }) => {
+    element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    const canvas = element as HTMLCanvasElement
+    const bounds = canvas.getBoundingClientRect()
+    const padding = bounds.width < 500 ? 22 : 36
+    const scale = Math.min((bounds.width - 2 * padding) / width, (bounds.height - 2 * padding) / height)
+    const sx = bounds.width / 2 + (x + .5 - width / 2) * scale
+    const sy = bounds.height / 2 + (y + .5 - height / 2) * scale
+    const data = canvas.getContext('2d')!.getImageData(Math.floor(sx * canvas.width / bounds.width), Math.floor(sy * canvas.height / bounds.height), 1, 1).data
+    return Array.from(data).slice(0, 3)
+  }, { ...point, ...size })
+}
+
 async function screenshot(page: Page, info: TestInfo, frame: string) {
   const directory = process.env.INKLAB_SCREENSHOTS
   const filename = frame + '-' + info.project.name + '.png'
@@ -1802,7 +1818,7 @@ async function openCompare(page: Page, button: string) {
   const map = await readLayers(page)
   await openDropper(page)
   const dialog = page.getByRole('dialog', { name: 'Cuentagotas' })
-  const menu = dialog.getByRole('group', { name: 'Comparar con el original' })
+  const menu = dialog.getByRole('group', { name: 'Comparar vistas' })
   const score = dialog.locator('#layer-compare-score')
   await expect(menu.getByRole('button', { name: 'Mapa' })).toHaveAttribute('aria-pressed', 'true')
   // The catalog is a lazy chunk: the summary shows both scores once it has arrived.
@@ -1861,11 +1877,14 @@ test('comparar en el cuentagotas con el osito: Original, Mis tintas y Catálogo 
   const mineHex = (await mineRow.getAttribute('data-hex'))!
   expectColor(await layerPixel(page, point, map), withVeil(rgb(mineHex), veil))
   await expect(mineRow).toContainText(/ΔE00 \d+,\d/)
-  const link = catalogRow.getByRole('link', { name: /en la tienda Killer Ink/ })
+  // WCAG 2.5.3: el nombre accesible empieza por el texto visible.
+  const link = catalogRow.getByRole('link', { name: /^Ver en la tienda: .+ \(Killer Ink, se abre en otra pestaña\)$/ })
   await expect(link).toHaveAttribute('href', /^https:\/\/www\.killerinktattoo\.de\/search\?sSearch=/)
   await expect(link).toHaveAttribute('target', '_blank')
   await expect(link).toHaveAttribute('rel', /noopener/)
-  await expect(card.locator('.compare-gain')).toContainText(/Mejora con el catálogo: \d+,\d ΔE00 menos|Tus tintas ya son/)
+  // «Por comprar» solo con una mejora de al menos 2 ΔE00.
+  await expect(card.locator('.compare-gain')).toContainText(/Mejora con el catálogo: \d+,\d ΔE00 menos/)
+  expect(Number(await card.locator('.compare-gain').getAttribute('data-gain'))).toBeGreaterThanOrEqual(2)
   await card.scrollIntoViewIfNeeded()
   await compareScreenshot(page, info, 'comparar-osito-mis-tintas')
 
