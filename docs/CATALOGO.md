@@ -53,6 +53,14 @@ brand,name,size,sku,role,approxHex,notes,origin
 
 Archivo versionado: `src/core/catalogo-killer-ink-completo.json`. Contiene **todas las tintas sueltas** que aparecen en los listados públicos de color de killerinktattoo.de (sin sets ni colecciones). La app lo usa solo para la vista «Catálogo Killer Ink» y las sugerencias «Por comprar»; **nunca se mezcla con Mis tintas**.
 
+### Cómo lo usa la app
+
+- Se carga de forma diferida (`src/core/catalog-full.ts`, import dinámico): Vite lo separa en su propio archivo (≈ 215 kB, ≈ 22 kB comprimido) y no pesa en el arranque. Se descarga al abrir el cuentagotas o la vista **Catálogo** de la mesa de dibujo.
+- El cálculo está en `src/core/compare.ts` (sin DOM, con pruebas en `tests/compare.test.ts`): mejor tinta por ΔE00 sobre `approxLab`, filtro de marcas, puntuación ponderada por píxeles y recoloreado con una tabla capa → color.
+- **Tintas propias:** una tinta del catálogo es «tuya» si su marca (primera palabra: «Quantum» = «Quantum Gold Label», «Dynamic» = «Dynamic Color») y su nombre sin marca, tamaño ni palabras como «Ink» o «Tattoofarbe» coinciden con un bote disponible de Mis tintas («Dynamic Union Black Ink» = «Dynamic Union Black»). Entonces se usa tu bote, con su color de referencia, y nunca aparece como **Por comprar**. Un bote desmarcado en Mis tintas vuelve a ser **Por comprar**.
+- **Filtro de marcas:** se guarda la lista de marcas desactivadas en `localStorage` (`neptali-inklab:catalogo-marcas-excluidas`), no en el proyecto. Una marca nueva del catálogo aparece activada.
+- `confidence: "baja"` se muestra como **confianza baja** e `inStock: false` como **sin stock**. El enlace **Ver en la tienda** usa `searchUrl`.
+
 ### Cómo se construyó (2026-12-04)
 
 1. Se leyeron, una a una y sin cuenta, las 11 páginas públicas «Nach Farbe suchen»: `schwarz`, `weiss`, `grau`, `braun`, `rot`, `gelb`, `orange`, `rosa`, `violett`, `blau`, `grun` (`https://www.killerinktattoo.de/tattoo-farben/nach-farbe-suchen/<familia>`). No se usaron URL con `?` (robots.txt las prohíbe).

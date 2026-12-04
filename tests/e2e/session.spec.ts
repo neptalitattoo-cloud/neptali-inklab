@@ -1753,3 +1753,261 @@ test('cuentagotas: barra superior compacta con giro y «Ver original», sin desb
     await leave()
   }
 })
+
+// ---------------------------------------------------------------- Comparar: Original · Mis tintas · Catálogo Killer Ink
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+/** Color esperado en el lienzo: la capa elegida lleva un velo claro si es oscura (layer-masks.ts). */
+const withVeil = (color: number[], veil: boolean) =>
+  veil ? color.map((channel, i) => channel * (1 - 76 / 255) + [255, 245, 220][i] * 76 / 255) : color
+const darkLayer = (entry: Awaited<ReturnType<typeof readLayers>>['palette'][number]) =>
+  entry.kind === 'color' ? entry.lab.l < 50 : entry.value > 5
+function expectColor(pixel: number[], expected: number[], tolerance = 4) {
+  for (const [i, channel] of expected.entries()) {
+    expect(Math.abs(pixel[i] - channel), `${pixel} ≈ ${expected.map(Math.round)}`).toBeLessThanOrEqual(tolerance)
+  }
+}
+
+/** Sin desplazamiento horizontal; botones de al menos 44 × 44 px y enlaces de al menos 44 px de alto. */
+function compareLayout(page: Page) {
+  return page.evaluate(() => {
+    const bar = document.querySelector<HTMLElement>('.compare-bar')!
+    const targets = [...document.querySelectorAll<HTMLElement>('#layer-screen button, #layer-screen a[href]')]
+      .filter((target) => target.getClientRects().length > 0)
+    return {
+      fits: document.documentElement.scrollWidth <= innerWidth && document.querySelector('#layer-screen')!.scrollWidth <= innerWidth &&
+        bar.scrollWidth <= bar.clientWidth,
+      small: targets.filter((target) => {
+        const box = target.getBoundingClientRect()
+        return box.height < 44 || (target.tagName === 'BUTTON' && box.width < 44)
+      }).map((target) => target.textContent!.trim()),
+      map: document.querySelector('#layer-motif')!.getBoundingClientRect().height,
+    }
+  })
+}
+
+type CompareName = 'Mapa' | 'Original' | 'Mis tintas' | 'Catálogo Killer Ink'
+
+/** Captura del cuentagotas (solo la ventana, sin la página de detrás) en INKLAB_SCREENSHOTS o en los resultados. */
+async function compareScreenshot(page: Page, info: TestInfo, frame: string) {
+  if (process.env.INKLAB_SCREENSHOTS) return layerScreenshot(page, info, frame)
+  await page.screenshot({ path: info.outputPath(`${frame}-${info.project.name}.png`) })
+}
+
+async function openCompare(page: Page, button: string) {
+  await open(page)
+  await page.locator(button).tap()
+  await expect(page.locator('#palette button').first()).toBeVisible()
+  await saved(page)
+  const map = await readLayers(page)
+  await openDropper(page)
+  const dialog = page.getByRole('dialog', { name: 'Cuentagotas' })
+  const menu = dialog.getByRole('group', { name: 'Comparar con el original' })
+  const score = dialog.locator('#layer-compare-score')
+  await expect(menu.getByRole('button', { name: 'Mapa' })).toHaveAttribute('aria-pressed', 'true')
+  // The catalog is a lazy chunk: the summary shows both scores once it has arrived.
+  await expect(score).toContainText(/Mis tintas ΔE \d+,\d · Catálogo ΔE \d+,\d/)
+  await expect(score).toContainText('colores aproximados')
+  const view = async (name: CompareName) => {
+    const target = menu.getByRole('button', { name, exact: true })
+    await target.tap()
+    await expect(target).toHaveAttribute('aria-pressed', 'true')
+    await expect(menu.locator('[aria-pressed=true]')).toHaveCount(1)
+  }
+  const fidelity = async () => {
+    await expect(score).toContainText(/Fidelidad: ΔE medio \d+,\d · (muy fiel|aceptable|lejos) · colores aproximados/)
+    return Number(await score.getAttribute('data-score'))
+  }
+  return { dialog, menu, score, map, view, fidelity }
+}
+
+test('comparar en el cuentagotas con el osito: Original, Mis tintas y Catálogo Killer Ink', async ({ page }, info) => {
+  const { dialog, menu, score, map, view, fidelity } = await openCompare(page, '#example-color-button')
+  const title = dialog.locator('#layer-sample-title')
+  const card = dialog.locator('#layer-compare')
+  const mineRow = card.locator('.compare-row[data-kind=mine]')
+  const catalogRow = card.locator('.compare-row[data-kind=catalog]')
+  const badge = dialog.locator('#layer-original-badge')
+  await expect(menu.getByRole('button')).toHaveText(['Mapa', 'Original', 'Mis tintas', /^Catálogo/])
+
+  // Original ≠ mapa, sin selección ni marcas.
+  const probes = map.points.filter((point, i, all) => all.findIndex(({ index }) => index === point.index) === i).slice(0, 6)
+  const mapPixels = []
+  for (const point of probes) mapPixels.push(await layerPixel(page, point, map))
+  await view('Original')
+  await expect(badge).toBeVisible()
+  await expect(score).toContainText('referencia')
+  const originalPixels = []
+  for (const point of probes) originalPixels.push(await layerPixel(page, point, map))
+  expect(originalPixels).not.toEqual(mapPixels)
+  // El original no tiene capas: tocarlo no elige ninguna.
+  await sampleLayer(page, probes[0], map)
+  await expect(dialog.locator('#layer-prompt')).toBeVisible()
+  await compareScreenshot(page, info, 'comparar-osito-original')
+
+  // Mis tintas: busca una capa cuyo mejor bote del catálogo sea «Por comprar».
+  await view('Mis tintas')
+  await expect(badge).toBeHidden()
+  const mine = await fidelity()
+  let point = probes[0]
+  for (const candidate of probes) {
+    await sampleLayer(page, candidate, map)
+    await expect(catalogRow).toBeVisible()
+    point = candidate
+    if (await catalogRow.locator('.compare-tag.buy').count()) break
+  }
+  await expect(catalogRow).toContainText('Por comprar')
+  const veil = darkLayer(map.palette[point.index])
+  const mineHex = (await mineRow.getAttribute('data-hex'))!
+  expectColor(await layerPixel(page, point, map), withVeil(rgb(mineHex), veil))
+  await expect(mineRow).toContainText(/ΔE00 \d+,\d/)
+  const link = catalogRow.getByRole('link', { name: /en la tienda Killer Ink/ })
+  await expect(link).toHaveAttribute('href', /^https:\/\/www\.killerinktattoo\.de\/search\?sSearch=/)
+  await expect(link).toHaveAttribute('target', '_blank')
+  await expect(link).toHaveAttribute('rel', /noopener/)
+  await expect(card.locator('.compare-gain')).toContainText(/Mejora con el catálogo: \d+,\d ΔE00 menos|Tus tintas ya son/)
+  await card.scrollIntoViewIfNeeded()
+  await compareScreenshot(page, info, 'comparar-osito-mis-tintas')
+
+  // Catálogo: pinta la tinta del catálogo y se parece más (o igual) al original.
+  await view('Catálogo Killer Ink')
+  const catalog = await fidelity()
+  expect(catalog).toBeLessThanOrEqual(mine)
+  console.log(`Fidelidad del osito (${info.project.name}): Mis tintas ΔE ${mine.toFixed(2)} · Catálogo ΔE ${catalog.toFixed(2)}`)
+  info.annotations.push({ type: 'fidelidad-osito', description: `Mis tintas ${mine.toFixed(2)} · Catálogo ${catalog.toFixed(2)}` })
+  const catalogHex = (await catalogRow.getAttribute('data-hex'))!
+  expectColor(await layerPixel(page, point, map), withVeil(rgb(catalogHex), veil))
+  await card.scrollIntoViewIfNeeded()
+  await compareScreenshot(page, info, 'comparar-osito-catalogo')
+
+  // Grises sobre el catálogo: el mismo mapa en grises (una capa sin elegir, con el velo oscuro casi neutro).
+  const other = probes.find(({ index }) => index !== point.index)!
+  const mapViews = dialog.getByRole('group', { name: 'Vista del mapa' })
+  await mapViews.getByRole('button', { name: 'Grises' }).tap()
+  const grayPixel = await layerPixel(page, other, map)
+  expect(Math.abs(grayPixel[0] - grayPixel[2])).toBeLessThanOrEqual(4)
+  await mapViews.getByRole('button', { name: 'Color' }).tap()
+
+  // Filtro de marcas: quitar la marca sugerida cambia la tinta y se recuerda en el dispositivo.
+  const brand = (await catalogRow.getAttribute('data-brand'))!
+  const brands = dialog.locator('#layer-brands-box')
+  await brands.locator('summary').tap()
+  await expect(brands.locator('summary')).toContainText('22 de 22')
+  await brands.locator(`input[value="${brand}"]`).uncheck()
+  await expect(brands.locator('summary')).toContainText('21 de 22')
+  await expect(catalogRow).not.toHaveAttribute('data-brand', brand)
+  expect(Number(await score.getAttribute('data-score'))).toBeGreaterThanOrEqual(catalog - 1e-9)
+  expect(await page.evaluate(() => localStorage.getItem('neptali-inklab:catalogo-marcas-excluidas'))).toContain(brand)
+  const filteredHex = (await catalogRow.getAttribute('data-hex'))!
+  expectColor(await layerPixel(page, point, map), withVeil(rgb(filteredHex), veil))
+  await brands.getByRole('button', { name: 'Ninguna' }).tap()
+  await expect(brands.locator('summary')).toContainText('0 de 22')
+  await expect(catalogRow).not.toContainText('Por comprar')
+  await brands.getByRole('button', { name: 'Todas' }).tap()
+  await expect(brands.locator('summary')).toContainText('22 de 22')
+  await expect(catalogRow).toHaveAttribute('data-hex', catalogHex)
+
+  // Convive con el giro de 90°, «Hecho» (marca roja), «Ver original» y el cuentagotas.
+  await dialog.getByRole('button', { name: 'Girar 90° a la derecha' }).tap()
+  const turned = { angle: 90 }
+  const layer = (await title.textContent())!
+  await dialog.getByRole('button', { name: 'Hecho', exact: true }).tap()
+  await expect(dialog.locator('#layer-sample-done')).toBeVisible()
+  const red = await layerPixel(page, point, map, turned)
+  expectColor(red, rgb(catalogHex).map((channel, i) => channel * .65 + (i ? 80 : 255) * .35))
+  const hold = dialog.getByRole('button', { name: 'Ver original' })
+  await hold.focus()
+  await page.keyboard.down(' ')
+  await expect(badge).toBeVisible()
+  expect(await layerPixel(page, point, map, turned)).not.toEqual(red)
+  await sampleLayer(page, other, map, turned)
+  await expect(title).toHaveText(layer)
+  await page.keyboard.up(' ')
+  await expect(badge).toBeHidden()
+  expect(await layerPixel(page, point, map, turned)).toEqual(red)
+  await expect(menu.getByRole('button', { name: 'Catálogo Killer Ink' })).toHaveAttribute('aria-pressed', 'true')
+  await sampleLayer(page, other, map, turned)
+  await expect(title).not.toHaveText(layer)
+
+  const layout = await compareLayout(page)
+  expect(layout).toMatchObject({ fits: true, small: [] })
+  expect(layout.map).toBeGreaterThanOrEqual(200)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  // La vista elegida no se guarda: al volver a abrir empieza en «Mapa».
+  await openDropper(page)
+  await expect(menu.getByRole('button', { name: 'Mapa' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('comparar en el cuentagotas con la payasa en grises: lavados propios frente al catálogo', async ({ page }, info) => {
+  const { dialog, map, view, fidelity } = await openCompare(page, '#example-button')
+  const card = dialog.locator('#layer-compare')
+  const point = map.points.find(({ index }) => {
+    const entry = map.palette[index]
+    return entry.kind === 'gris' && entry.value > 2 && entry.value <= 7.5
+  })!
+  const veil = darkLayer(map.palette[point.index])
+  await view('Original')
+  await compareScreenshot(page, info, 'comparar-payasa-original')
+  await view('Mis tintas')
+  const mine = await fidelity()
+  await sampleLayer(page, point, map)
+  const mineRow = card.locator('.compare-row[data-kind=mine]')
+  await expect(mineRow).toContainText(/Lavado (claro|medio)/)
+  const mineHex = (await mineRow.getAttribute('data-hex'))!
+  const [r, g, b] = rgb(mineHex)
+  expect(r === g && g === b).toBe(true)
+  expectColor(await layerPixel(page, point, map), withVeil(rgb(mineHex), veil))
+  await compareScreenshot(page, info, 'comparar-payasa-mis-tintas')
+  await view('Catálogo Killer Ink')
+  const catalog = await fidelity()
+  console.log(`Fidelidad de la payasa (${info.project.name}): Mis tintas ΔE ${mine.toFixed(2)} · Catálogo ΔE ${catalog.toFixed(2)}`)
+  const catalogHex = (await card.locator('.compare-row[data-kind=catalog]').getAttribute('data-hex'))!
+  expectColor(await layerPixel(page, point, map), withVeil(rgb(catalogHex), veil))
+  await compareScreenshot(page, info, 'comparar-payasa-catalogo')
+  expect(await compareLayout(page)).toMatchObject({ fits: true, small: [] })
+})
+
+test('comparar en la mesa de dibujo: Mis tintas y Catálogo Killer Ink con puntuación y tarjeta de capa', async ({ page }, info) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Ejemplo a color' }).tap()
+  await expect(page.locator('#palette .layer-title').first()).toBeVisible()
+  const tools = page.getByRole('group', { name: 'Vista del dibujo' })
+  // Se lee «Original · Mapa · Mis tintas · Catálogo»; los nombres accesibles son los completos.
+  await expect(tools.getByRole('button')).toHaveCount(4)
+  await expect(tools.locator('[aria-hidden=true]')).toHaveText('Original')
+  for (const name of ['Dibujo original', 'Mapa', 'Mis tintas', 'Catálogo Killer Ink']) {
+    const box = (await tools.getByRole('button', { name, exact: true }).boundingBox())!
+    expect(box.height, name).toBeGreaterThanOrEqual(44)
+    expect(box.width, name).toBeGreaterThanOrEqual(44)
+  }
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+  const scoreLine = page.locator('#compare-score')
+  const panel = page.locator('#compare-panel')
+  await expect(panel).toBeHidden()
+
+  await tools.getByRole('button', { name: 'Mis tintas' }).tap()
+  await expect(tools.getByRole('button', { name: 'Mis tintas' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(tools.getByRole('button', { name: 'Mapa', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await expect(scoreLine).toContainText(/Fidelidad: ΔE medio \d+,\d/)
+  const mine = Number(await scoreLine.getAttribute('data-score'))
+  await tapMotif(page, 317, 409, 512, 512)
+  await expect(page.locator('#compare-layer .compare-row[data-kind=mine]')).toBeVisible()
+
+  await tools.getByRole('button', { name: 'Catálogo Killer Ink' }).tap()
+  await expect(scoreLine).toContainText(/Fidelidad: ΔE medio \d+,\d · (muy fiel|aceptable|lejos) · colores aproximados/)
+  expect(Number(await scoreLine.getAttribute('data-score'))).toBeLessThanOrEqual(mine)
+  await expect(page.locator('#compare-layer .compare-row[data-kind=catalog]')).toBeVisible()
+  expect(await fits()).toBe(true)
+  await screenshot(page, info, 'comparar-osito-mesa-catalogo')
+
+  await tools.getByRole('button', { name: 'Dibujo original' }).tap()
+  await expect(panel).toBeHidden()
+  await expect(tools.getByRole('button', { name: 'Catálogo Killer Ink' })).toHaveAttribute('aria-pressed', 'false')
+  await tools.getByRole('button', { name: 'Mis tintas' }).tap()
+  await expect(tools.getByRole('button', { name: 'Dibujo original' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(panel).toBeVisible()
+  await tools.getByRole('button', { name: 'Mapa', exact: true }).tap()
+  await expect(panel).toBeHidden()
+  expect(await fits()).toBe(true)
+})

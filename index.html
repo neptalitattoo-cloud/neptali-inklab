@@ -42,12 +42,12 @@
               <p id="file-detail"></p>
             </div>
             <div id="view-tools" class="segmented view-tools" role="group" aria-label="Vista del dibujo" hidden>
-              <button id="show-original" type="button" aria-pressed="false">Dibujo original</button>
+              <button id="show-original" type="button" aria-pressed="false"><span class="sr-only">Dibujo original</span><span aria-hidden="true">Original</span></button>
               <button id="show-map" type="button" aria-pressed="true">Mapa</button>
               <button id="show-mis-tintas" type="button" data-compare="mis-tintas" aria-pressed="false">Mis tintas</button>
-              <button id="show-catalogo" type="button" data-compare="catalogo" aria-pressed="false">Catálogo<span class="compare-brand"> Killer Ink</span></button>
+              <button id="show-catalogo" type="button" data-compare="catalogo" aria-pressed="false">Catálogo<span class="sr-only"> Killer Ink</span></button>
             </div>
-            <button id="open-layer-screen" type="button" class="primary" hidden>Pantalla completa · Cuentagotas</button>
+            <button id="open-layer-screen" type="button" class="primary" title="Pantalla completa · Cuentagotas" hidden><span class="open-full">Pantalla completa · </span>Cuentagotas</button>
           </div>
           <div class="stage">
             <canvas id="motif" aria-label="Dibujo. Toca una zona para seleccionarla." hidden></canvas>
