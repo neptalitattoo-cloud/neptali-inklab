@@ -3,6 +3,7 @@ import payasaUrl from './assets/payasa_chicana.jpg?url'
 import ositoUrl from './assets/osito_color.jpg?url'
 import { MotifCanvas } from './canvas'
 import { connectCapForm } from './cap-form'
+import { comparison, renderBrandFilter, renderLayerCard, renderScore, setCompareButtons, type RecolorView } from './compare-view'
 import { CATALOG, inkFromItem } from './core/catalog'
 import { calculateCap } from './core/caps'
 import { COLOR_SHARE_THRESHOLD } from './core/detect'
@@ -54,6 +55,9 @@ let busy = true
 let saveRevision = 0
 let guideStep = 1
 let mapReviewed = false
+// «Mis tintas» o «Catálogo Killer Ink» sobre el mapa de la mesa de dibujo. Solo en esta sesión:
+// no cambia `project.view` ('mapa' | 'original') ni el formato guardado.
+let compareView: RecolorView | undefined
 
 const statusLabels: Record<Status, string> = {
   pendiente: 'Pendiente',
@@ -399,9 +403,26 @@ function renderZoom(zoom: number) {
   element<HTMLButtonElement>('zoom-in').disabled = busy || zoom >= 8
 }
 
+function comparing() {
+  return project?.view === 'mapa' ? compareView : undefined
+}
+
+function renderCompare() {
+  const view = comparing()
+  const panel = element('compare-panel')
+  panel.hidden = !view
+  setCompareButtons(element('view-tools'), view)
+  if (!view || !project) return
+  renderScore(element('compare-score'), view)
+  const fragment = project.selectedId ? project.map.fragments.find(({ id }) => id === project!.selectedId) : undefined
+  renderLayerCard(element('compare-layer'), fragment && comparison.layer(fragment.paletteIndex))
+  renderBrandFilter(element<HTMLDetailsElement>('compare-brands-box'))
+}
+
 function renderCanvas() {
   try {
-    canvas.update(project, original, mapCanvas)
+    const view = comparing()
+    canvas.update(project, original, (view && comparison.canvas(view, false)) || mapCanvas)
   } catch (error) {
     showError('No se pudo dibujar el motivo. ' + errorText(error))
   }
@@ -416,14 +437,14 @@ function render() {
   }
   element('processing').hidden = !busy
   element<HTMLFieldSetElement>('inventory-settings').disabled = busy
-  for (const id of ['import-button', 'example-button', 'example-color-button', 'new-project', 'open-cap', 'open-ink', 'import-ink', 'show-map', 'show-original', 'zoom-reset']) {
+  for (const id of ['import-button', 'example-button', 'example-color-button', 'new-project', 'open-cap', 'open-ink', 'import-ink', 'show-map', 'show-original', 'show-mis-tintas', 'show-catalogo', 'zoom-reset']) {
     element<HTMLButtonElement>(id).disabled = busy
   }
   renderSettings()
   if (project) {
     const { width, height } = project.map
     setText('file-detail', project.original.name + ' · ' + width + ' × ' + height + ' px')
-    element('show-map').setAttribute('aria-pressed', String(project.view === 'mapa'))
+    element('show-map').setAttribute('aria-pressed', String(project.view === 'mapa' && !compareView))
     element('show-original').setAttribute('aria-pressed', String(project.view === 'original'))
     renderZoom(project.camera.zoom)
     renderPalette(project)
@@ -435,6 +456,8 @@ function render() {
     setText('file-detail', '')
     element('fragment-card').hidden = true
   }
+  comparison.update(project, mapCanvas, layers, availableInks)
+  renderCompare()
   renderGuide()
   renderCanvas()
   layerScreen.update(project, mapCanvas, original, layers, availableInks, busy)
@@ -515,6 +538,7 @@ element('new-project').addEventListener('click', () => {
   releaseCanvas(original)
   releaseCanvas(mapCanvas)
   project = original = mapCanvas = undefined
+  compareView = undefined
   draft = newDraft()
   guideStep = 1
   mapReviewed = advanced.open = false
@@ -611,8 +635,26 @@ for (const button of stepButtons) {
 }
 element('continue-to-motif').addEventListener('click', () => showStep(3))
 
-element('show-map').addEventListener('click', () => { if (project) commit({ ...project, view: 'mapa' }) })
-element('show-original').addEventListener('click', () => { if (project) commit({ ...project, view: 'original' }) })
+element('show-map').addEventListener('click', () => {
+  compareView = undefined
+  if (project) commit({ ...project, view: 'mapa' })
+})
+element('show-original').addEventListener('click', () => {
+  compareView = undefined
+  if (project) commit({ ...project, view: 'original' })
+})
+for (const id of ['show-mis-tintas', 'show-catalogo']) {
+  const button = element<HTMLButtonElement>(id)
+  button.addEventListener('click', () => {
+    if (!project || busy) return
+    compareView = button.dataset.compare as RecolorView
+    if (compareView === 'catalogo') void comparison.load()
+    if (project.view !== 'mapa') commit({ ...project, view: 'mapa' })
+    else render()
+  })
+}
+// The catalog arrives later (lazy chunk) and the brand filter can change: repaint what is on screen.
+comparison.onChange(() => { if (comparing()) render() })
 element('zoom-out').addEventListener('click', () => canvas.zoom(2 / 3))
 element('zoom-in').addEventListener('click', () => canvas.zoom(1.5))
 element('zoom-reset').addEventListener('click', () => changeCamera(DEFAULT_CAMERA))
