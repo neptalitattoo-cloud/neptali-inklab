@@ -437,7 +437,7 @@ function render() {
   }
   renderGuide()
   renderCanvas()
-  layerScreen.update(project, mapCanvas, layers, availableInks, busy)
+  layerScreen.update(project, mapCanvas, original, layers, availableInks, busy)
 }
 
 async function runProcessing(action: () => Promise<void>) {

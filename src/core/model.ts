@@ -135,7 +135,8 @@ export interface FragmentMap {
   fragments: Fragment[]
 }
 
-export interface Camera { zoom: number; x: number; y: number }
+// `angle` (grados, sentido horario) solo lo usa la pantalla completa del cuentagotas y no se guarda.
+export interface Camera { zoom: number; x: number; y: number; angle?: number }
 
 export const DEFAULT_CAMERA: Camera = { zoom: 1, x: 0.5, y: 0.5 }
 

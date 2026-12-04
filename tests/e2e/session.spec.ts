@@ -980,33 +980,46 @@ async function readLayers(page: Page) {
 }
 
 type ImagePoint = { x: number; y: number }
+type ImageSize = { width: number; height: number }
+/** Encuadre centrado del cuentagotas: giro horario en grados y zoom sobre el encaje a 100 %. */
+type Framing = { angle?: number; zoom?: number }
 
-function layerPoint(page: Page, point: ImagePoint, size: { width: number; height: number }) {
-  return page.locator('#layer-motif').evaluate(async (canvas, { point, width, height }) => {
+// Expected screen position of an image pixel's centre, computed independently of the app:
+// at 100 % the rotated image fits inside the canvas minus a 12 px margin and is centred.
+function layerPoint(page: Page, point: ImagePoint, size: ImageSize, { angle = 0, zoom = 1 }: Framing = {}) {
+  return page.locator('#layer-motif').evaluate(async (canvas, { point, width, height, angle, zoom }) => {
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     const bounds = canvas.getBoundingClientRect()
-    const scale = Math.min((bounds.width - 24) / width, (bounds.height - 24) / height)
+    const cos = Math.cos(angle * Math.PI / 180), sin = Math.sin(angle * Math.PI / 180)
+    const boxWidth = width * Math.abs(cos) + height * Math.abs(sin)
+    const boxHeight = width * Math.abs(sin) + height * Math.abs(cos)
+    const scale = Math.min((bounds.width - 24) / boxWidth, (bounds.height - 24) / boxHeight) * zoom
+    const dx = (point.x + .5 - width / 2) * scale, dy = (point.y + .5 - height / 2) * scale
     return {
-      x: bounds.left + bounds.width / 2 + (point.x + .5 - width / 2) * scale,
-      y: bounds.top + bounds.height / 2 + (point.y + .5 - height / 2) * scale,
+      x: bounds.left + bounds.width / 2 + dx * cos - dy * sin,
+      y: bounds.top + bounds.height / 2 + dx * sin + dy * cos,
     }
-  }, { point, width: size.width, height: size.height })
+  }, { point, width: size.width, height: size.height, angle, zoom })
 }
 
-async function sampleLayer(page: Page, point: ImagePoint, size: { width: number; height: number }) {
-  const { x, y } = await layerPoint(page, point, size)
+async function sampleLayer(page: Page, point: ImagePoint, size: ImageSize, framing?: Framing) {
+  const { x, y } = await layerPoint(page, point, size, framing)
   await page.touchscreen.tap(x, y)
 }
 
-async function layerPixel(page: Page, point: ImagePoint, size: { width: number; height: number }) {
-  const screen = await layerPoint(page, point, size)
-  return page.locator('#layer-motif').evaluate((element, { x, y }) => {
+function screenPixel(page: Page, screen: ImagePoint) {
+  return page.locator('#layer-motif').evaluate(async (element, { x, y }) => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     const canvas = element as HTMLCanvasElement
     const bounds = canvas.getBoundingClientRect()
     const sampleX = Math.floor((x - bounds.left) * canvas.width / bounds.width)
     const sampleY = Math.floor((y - bounds.top) * canvas.height / bounds.height)
     return Array.from(canvas.getContext('2d')!.getImageData(sampleX, sampleY, 1, 1).data).slice(0, 3)
   }, screen)
+}
+
+async function layerPixel(page: Page, point: ImagePoint, size: ImageSize, framing?: Framing) {
+  return screenPixel(page, await layerPoint(page, point, size, framing))
 }
 
 async function layerScreenshot(page: Page, info: TestInfo, frame: string) {
@@ -1120,7 +1133,8 @@ for (const example of [
     await expect(logEntry).toContainText(name)
     await expect(logEntry).toContainText(inkUsed!)
     await expect(logEntry.getByText(/\d+ zonas?/)).toBeVisible()
-    await expect(logEntry.locator('time')).toHaveText(/\d{2}:\d{2}/)
+    // es-ES writes the hour without a leading zero before 10:00 («8:04»).
+    await expect(logEntry.locator('time')).toHaveText(/\d{1,2}:\d{2}/)
 
     const suggestion = (await dialog.locator('#layer-next').textContent())!
     await next.tap()
@@ -1237,4 +1251,505 @@ test('el diálogo fijo distingue arrastre y zoom, permite elegir por teclado y e
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   expect(await page.evaluate(() => document.dispatchEvent(new Event('gesturestart', { cancelable: true })))).toBe(true)
+})
+
+// Four flat colour blocks on white paper, placed asymmetrically on a landscape image, so a tap
+// mapped without the rotation (or with the wrong one) lands on another block or on the paper.
+const blocks = {
+  navy: { x: 60, y: 60, w: 200, h: 110, rgb: [30, 50, 120] },
+  red: { x: 300, y: 60, w: 240, h: 110, rgb: [210, 40, 40] },
+  green: { x: 60, y: 200, w: 140, h: 110, rgb: [40, 150, 70] },
+  orange: { x: 230, y: 200, w: 310, h: 110, rgb: [240, 150, 40] },
+} as const
+type Block = keyof typeof blocks
+const rotationSize = { width: 600, height: 360 }
+const centre = (name: Block) => ({ x: blocks[name].x + blocks[name].w / 2, y: blocks[name].y + blocks[name].h / 2 })
+
+function rotationFile() {
+  const image = new PNG(rotationSize)
+  image.data.fill(255)
+  for (const { x, y, w, h, rgb } of Object.values(blocks)) {
+    for (let row = y; row < y + h; row++) {
+      for (let col = x; col < x + w; col++) image.data.set([...rgb, 255], (row * image.width + col) * 4)
+    }
+  }
+  return { name: 'Giro de control.png', mimeType: 'image/png', buffer: PNG.sync.write(image) }
+}
+
+/** Opens the dropper on the rotation image and returns the layer hex of each block. */
+async function openRotation(page: Page) {
+  await open(page)
+  await page.locator('#image-input').setInputFiles(rotationFile())
+  await expect(page.locator('#palette .layer-title').first()).toHaveText(/^Capa 1 · #[0-9A-F]{6}$/)
+  await saved(page)
+  const { palette } = await readLayers(page)
+  const hexOf = (rgb: readonly number[]) => {
+    const distance = (hex: string) => Math.hypot(...[1, 3, 5].map((i, c) => parseInt(hex.slice(i, i + 2), 16) - rgb[c]))
+    return palette.map(({ hex }) => hex).sort((a, b) => distance(a) - distance(b))[0]
+  }
+  const hex = Object.fromEntries(Object.entries(blocks).map(([name, { rgb }]) => [name, hexOf(rgb)])) as Record<Block, string>
+  expect(new Set(Object.values(hex)).size).toBe(4)
+  await openDropper(page)
+  const dialog = page.getByRole('dialog', { name: 'Cuentagotas' })
+  await expect(dialog).toBeVisible()
+  return { dialog, hex }
+}
+
+function expectRedMark(after: number[], before: number[]) {
+  for (const [i, channel] of before.entries()) {
+    expect(Math.abs(after[i] - (channel * .65 + (i ? 80 : 255) * .35))).toBeLessThanOrEqual(3)
+  }
+}
+
+test('cuentagotas con giro: botones de 90° y 15°, teclas [ ], toque y marca roja girados y encuadre conservado', async ({ page, isMobile }, info) => {
+  const { dialog, hex } = await openRotation(page)
+  const angle = dialog.locator('#layer-rotate-reset')
+  const zoom = dialog.locator('#layer-zoom-reset')
+  const title = dialog.locator('#layer-sample-title')
+  // Hidden live region: the new angle is announced after a button, a key or a gesture.
+  const announced = dialog.locator('#layer-rotate-status')
+  await expect(angle).toHaveText('0°')
+  await expect(angle).toHaveAccessibleName('Restablecer giro (0°)')
+  await expect(announced).toHaveAttribute('role', 'status')
+  await expect(announced).toHaveText('')
+  await expect(dialog.getByRole('button', { name: 'Girar 15° a la izquierda' })).toHaveAttribute('aria-keyshortcuts', '[')
+  await expect(dialog.getByRole('button', { name: 'Girar 15° a la derecha' })).toHaveAttribute('aria-keyshortcuts', ']')
+
+  await dialog.getByRole('button', { name: 'Girar 90° a la derecha' }).tap()
+  await expect(angle).toHaveText('90°')
+  await expect(angle).toHaveAccessibleName('Restablecer giro (90°)')
+  await expect(announced).toHaveText('Giro del mapa: 90°')
+  const turned = { angle: 90 }
+  const before = await layerPixel(page, centre('red'), rotationSize, turned)
+  await sampleLayer(page, centre('red'), rotationSize, turned)
+  await expect(title).toContainText(hex.red)
+  await dialog.getByRole('button', { name: 'Hecho', exact: true }).tap()
+  await expect(dialog.locator('#layer-progress')).toHaveText(/^1 de \d capas hechas$/)
+  // The red mark is drawn with the same transform as the image: it sits where the block was tapped.
+  expectRedMark(await layerPixel(page, centre('red'), rotationSize, turned), before)
+  await sampleLayer(page, centre('green'), rotationSize, turned)
+  await expect(title).toContainText(hex.green)
+  await layerScreenshot(page, info, 'giro-90-marca-roja')
+
+  await page.keyboard.press(']')
+  await expect(angle).toHaveText('105°')
+  await expect(announced).toHaveText('Giro del mapa: 105°')
+  await page.keyboard.press('[')
+  await page.keyboard.press('[')
+  await expect(angle).toHaveText('75°')
+  await expect(announced).toHaveText('Giro del mapa: 75°')
+  await dialog.getByRole('button', { name: 'Girar 15° a la izquierda' }).tap()
+  await expect(angle).toHaveText('60°')
+  await dialog.getByRole('button', { name: 'Girar 90° a la izquierda' }).tap()
+  await expect(angle).toHaveText('330°')
+  await expect(announced).toHaveText('Giro del mapa: 330°')
+  await sampleLayer(page, centre('navy'), rotationSize, { angle: 330 })
+  await expect(title).toContainText(hex.navy)
+  await dialog.getByRole('button', { name: 'Restablecer giro' }).tap()
+  await expect(angle).toHaveText('0°')
+  await expect(announced).toHaveText('Giro del mapa: 0°')
+  await sampleLayer(page, centre('orange'), rotationSize)
+  await expect(title).toContainText(hex.orange)
+
+  // Zoom and rotation together; switching Color/Grises keeps both. Zooming leaves the angle
+  // button untouched (the camera callback runs on every frame of a gesture).
+  const angleWrites = await angle.evaluate(async (button) => {
+    const observer = new MutationObserver(() => {})
+    observer.observe(button, { attributes: true, childList: true, characterData: true, subtree: true })
+    document.getElementById('layer-zoom-in')!.click()
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    const records = observer.takeRecords().length
+    observer.disconnect()
+    return records
+  })
+  expect(angleWrites).toBe(0)
+  await expect(zoom).toHaveText('150 %')
+  await dialog.getByRole('button', { name: 'Girar 90° a la derecha' }).tap()
+  await expect(zoom).toHaveText('150 %')
+  await expect(angle).toHaveText('90°')
+  await sampleLayer(page, centre('navy'), rotationSize, { angle: 90, zoom: 1.5 })
+  await expect(title).toContainText(hex.navy)
+  const shown = dialog.getByRole('group', { name: 'Vista del mapa' })
+  await shown.getByRole('button', { name: 'Grises' }).tap()
+  await expect(shown.getByRole('button', { name: 'Grises' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(zoom).toHaveText('150 %')
+  await expect(angle).toHaveText('90°')
+  await sampleLayer(page, centre('red'), rotationSize, { angle: 90, zoom: 1.5 })
+  await expect(title).toContainText(hex.red)
+  await dialog.getByRole('button', { name: 'Restablecer zoom' }).tap()
+  await expect(zoom).toHaveText('100 %')
+  await expect(angle).toHaveText('90°')
+
+  if (!isMobile) {
+    // Shift + the mouse wheel over the map: 15° per notch, announced once the wheel stops.
+    const box = (await dialog.locator('canvas').boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.keyboard.down('Shift')
+    await page.mouse.wheel(0, 100)
+    await page.keyboard.up('Shift')
+    await expect(angle).toHaveText('105°')
+    await expect(announced).toHaveText('Giro del mapa: 105°')
+    await expect(zoom).toHaveText('100 %')
+  }
+
+  // As with the zoom, the screen opens straight again.
+  await dialog.getByRole('button', { name: 'Salir', exact: true }).tap()
+  await expect(dialog).toBeHidden()
+  await openDropper(page)
+  await expect(angle).toHaveText('0°')
+  await expect(zoom).toHaveText('100 %')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+})
+
+type Fingers = [ImagePoint, ImagePoint]
+
+/** Two touch points, symmetric around `mid`, with integer coordinates. */
+function fingersAt(mid: ImagePoint, degrees: number, radius = 80): Fingers {
+  const dx = Math.round(radius * Math.cos(degrees * Math.PI / 180)), dy = Math.round(radius * Math.sin(degrees * Math.PI / 180))
+  return [{ x: mid.x - dx, y: mid.y - dy }, { x: mid.x + dx, y: mid.y + dy }]
+}
+const segmentAngle = ([a, b]: Fingers) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI
+const segmentLength = ([a, b]: Fingers) => Math.hypot(b.x - a.x, b.y - a.y)
+
+const nextFrame = (page: Page) =>
+  page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+
+// Playwright has no native rotation gesture: dispatch Pointer Events for two touch pointers.
+// In each step one finger moves and then the other before the next frame, as a browser delivers them.
+function twoFingerGesture(page: Page, steps: Fingers[]) {
+  return page.locator('#layer-motif').evaluate(async (canvas, steps) => {
+    const fire = (type: string, pointerId: number, { x, y }: { x: number; y: number }) => canvas.dispatchEvent(new PointerEvent(type, {
+      pointerId, pointerType: 'touch', isPrimary: pointerId === 101, clientX: x, clientY: y,
+      button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true,
+    }))
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    const [[a, b], ...moves] = steps
+    fire('pointerdown', 101, a)
+    fire('pointerdown', 102, b)
+    for (const [a, b] of moves) {
+      fire('pointermove', 101, a)
+      fire('pointermove', 102, b)
+      await frame()
+    }
+    const [lastA, lastB] = steps.at(-1)!
+    fire('pointerup', 101, lastA)
+    fire('pointerup', 102, lastB)
+  }, steps)
+}
+
+test('cuentagotas con giro de dos dedos: 37° alrededor del punto medio, toque correcto y marca roja', async ({ page, context, browserName }, info) => {
+  const { dialog, hex } = await openRotation(page)
+  const angle = dialog.locator('#layer-rotate-reset')
+  const title = dialog.locator('#layer-sample-title')
+  // The fingers turn around a point of the green block, far from the centre of the image and of
+  // the canvas: turning around any other pivot would move every other point a long way.
+  const mid0 = await layerPoint(page, { x: 130, y: 255 }, rotationSize)
+  const mid = { x: Math.round(mid0.x), y: Math.round(mid0.y) }
+  // Points 12 px inside the edges of two blocks: a mapping off by a few pixels picks another layer.
+  const redEdge = await layerPoint(page, { x: 312, y: 158 }, rotationSize) // red 300–540 × 60–170, bottom-left
+  const navyEdge = await layerPoint(page, { x: 248, y: 72 }, rotationSize) // navy 60–260 × 60–170, top-right
+
+  // 0° → 15° passes the rotation threshold without turning the image; 15° → 52° turns it 37°.
+  const steps = [0, 15, 52].map((degrees) => fingersAt(mid, degrees))
+  await twoFingerGesture(page, steps)
+  const turn = segmentAngle(steps[2]) - segmentAngle(steps[1])
+  const ratio = segmentLength(steps[2]) / segmentLength(steps[1])
+  expect(Math.round(turn)).toBe(37)
+  await expect(angle).toHaveText(Math.round(turn) + '°')
+  await expect(dialog.locator('#layer-prompt')).toBeVisible()
+  expect(Number((await dialog.locator('#layer-zoom-reset').textContent())!.replace(/\D/g, ''))).toBeGreaterThan(100)
+  await expect(dialog.locator('#layer-rotate-status')).toHaveText('Giro del mapa: 37°')
+
+  // The image turned rigidly around the fingers' midpoint: the block under the fingers stays there
+  // and any other point turned 37° around it.
+  const r = turn * Math.PI / 180
+  const turned = (p: ImagePoint) => ({
+    x: mid.x + ratio * ((p.x - mid.x) * Math.cos(r) - (p.y - mid.y) * Math.sin(r)),
+    y: mid.y + ratio * ((p.x - mid.x) * Math.sin(r) + (p.y - mid.y) * Math.cos(r)),
+  })
+  const red = turned(redEdge), navy = turned(navyEdge)
+  const before = await screenPixel(page, red)
+  await page.touchscreen.tap(mid.x, mid.y)
+  await expect(title).toContainText(hex.green)
+  await page.touchscreen.tap(red.x, red.y)
+  await expect(title).toContainText(hex.red)
+  await dialog.getByRole('button', { name: 'Hecho', exact: true }).tap()
+  expectRedMark(await screenPixel(page, red), before)
+  await page.touchscreen.tap(navy.x, navy.y)
+  await expect(title).toContainText(hex.navy)
+  await layerScreenshot(page, info, 'giro-37-dos-dedos')
+
+  if (browserName === 'chromium') {
+    // Real touches through the browser's input pipeline, beyond the synthetic events.
+    const cdp = await context.newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', fingers?: Fingers) => cdp.send('Input.dispatchTouchEvent', {
+      type, touchPoints: fingers ? fingers.map(({ x, y }, id) => ({ x, y, id })) : [],
+    })
+    await touch('touchStart', fingersAt(mid, 0))
+    for (const degrees of [6, 15, 30, 45]) {
+      await touch('touchMove', fingersAt(mid, degrees))
+      await nextFrame(page)
+    }
+    await touch('touchEnd')
+    await expect(angle).not.toHaveText('37°')
+    const shown = Number((await angle.textContent())!.replace('°', ''))
+    expect(shown).toBeGreaterThan(37)
+    expect(shown).toBeLessThanOrEqual(37 + 45)
+    await expect(title).toContainText(hex.navy)
+
+    // A pinch with the fingers 40 px apart, each trembling 8 px across (up to 15°), only zooms.
+    const zoom = dialog.locator('#layer-zoom-reset')
+    const zoomBefore = Number((await zoom.textContent())!.replace(/\D/g, ''))
+    await touch('touchStart', [{ x: mid.x - 20, y: mid.y }, { x: mid.x + 20, y: mid.y }])
+    for (let i = 1; i <= 6; i++) {
+      const half = 20 + i * 10, shake = i % 2 ? 8 : -8
+      await touch('touchMove', [{ x: mid.x - half, y: mid.y + shake }, { x: mid.x + half, y: mid.y - shake }])
+      await nextFrame(page)
+    }
+    await touch('touchEnd')
+    await cdp.detach()
+    await expect(angle).toHaveText(shown + '°')
+    expect(Number((await zoom.textContent())!.replace(/\D/g, ''))).toBeGreaterThan(zoomBefore)
+    await expect(title).toContainText(hex.navy)
+  }
+})
+
+test('cuentagotas: «Ver original» muestra la imagen subida solo mientras se mantiene y conserva el giro', async ({ page, context, browserName }, info) => {
+  const { dialog, hex } = await openRotation(page)
+  const angle = dialog.locator('#layer-rotate-reset')
+  const zoom = dialog.locator('#layer-zoom-reset')
+  const title = dialog.locator('#layer-sample-title')
+  const hold = dialog.getByRole('button', { name: 'Ver original' })
+  const badge = dialog.locator('#layer-original-badge')
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  await expect(hold).toHaveAccessibleDescription(/Mantén pulsado/)
+  expect(await hold.evaluate((button) => {
+    const style = getComputedStyle(button)
+    return {
+      select: style.userSelect || style.getPropertyValue('-webkit-user-select'),
+      touch: style.touchAction,
+      menu: button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+    }
+  })).toEqual({ select: 'none', touch: 'none', menu: false })
+
+  await dialog.getByRole('button', { name: 'Girar 90° a la derecha' }).tap()
+  await dialog.getByRole('button', { name: 'Aumentar zoom' }).tap()
+  const framing = { angle: 90, zoom: 1.5 }
+  await sampleLayer(page, centre('navy'), rotationSize, framing)
+  await expect(title).toContainText(hex.navy)
+  await dialog.getByRole('button', { name: 'Hecho', exact: true }).tap()
+  await dialog.getByRole('group', { name: 'Vista del mapa' }).getByRole('button', { name: 'Grises' }).tap()
+  const mapPixel = await layerPixel(page, centre('navy'), rotationSize, framing)
+  expect(Math.abs(mapPixel[2] - blocks.navy.rgb[2])).toBeGreaterThan(20)
+  const isOriginal = async () => {
+    const pixel = await layerPixel(page, centre('navy'), rotationSize, framing)
+    return pixel.every((channel, i) => Math.abs(channel - blocks.navy.rgb[i]) <= 4)
+  }
+
+  // Mouse: shown while held, back to the same map, zoom and rotation on release.
+  const box = (await hold.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  await expect(badge).toBeVisible()
+  expect(await isOriginal()).toBe(true)
+  await layerScreenshot(page, info, 'ver-original-mantenido')
+  await page.mouse.up()
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  await expect(badge).toBeHidden()
+  expect(await layerPixel(page, centre('navy'), rotationSize, framing)).toEqual(mapPixel)
+  await expect(angle).toHaveText('90°')
+  await expect(zoom).toHaveText('150 %')
+
+  // Leaving the button lets go too.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 120, { steps: 3 })
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  await page.mouse.up()
+  expect(await layerPixel(page, centre('navy'), rotationSize, framing)).toEqual(mapPixel)
+
+  // Keyboard: hold Space. Touching or clicking the map while the original is shown selects nothing
+  // and keeps it, even though the mouse click takes the focus away from the button.
+  await hold.focus()
+  await page.keyboard.down(' ')
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  expect(await isOriginal()).toBe(true)
+  await sampleLayer(page, centre('orange'), rotationSize, framing)
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  const orange = await layerPoint(page, centre('orange'), rotationSize, framing)
+  await page.mouse.click(orange.x, orange.y)
+  await expect(hold).not.toBeFocused()
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  expect(await isOriginal()).toBe(true)
+  await expect(title).toContainText(hex.navy)
+  // Letting go of the key goes back to the map, wherever the focus is now.
+  await page.keyboard.up(' ')
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  expect(await layerPixel(page, centre('navy'), rotationSize, framing)).toEqual(mapPixel)
+  // Space and Enter pressed and released are short holds, never the sticky mode below.
+  await hold.focus()
+  await page.keyboard.press(' ')
+  await page.keyboard.press('Enter')
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  await hold.focus()
+  await page.keyboard.down('Enter')
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.up('Enter')
+  expect(await layerPixel(page, centre('navy'), rotationSize, framing)).toEqual(mapPixel)
+  await sampleLayer(page, centre('orange'), rotationSize, framing)
+  await expect(title).toContainText(hex.orange)
+
+  if (browserName === 'chromium') {
+    // A real finger: touch and hold, then lift.
+    const cdp = await context.newCDPSession(page)
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 0 }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+    await expect(hold).toHaveAttribute('aria-pressed', 'true')
+    expect(await isOriginal()).toBe(true)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await cdp.detach()
+    await expect(hold).toHaveAttribute('aria-pressed', 'false')
+    await expect(angle).toHaveText('90°')
+  }
+
+  // The system taking the touch (pointercancel) or the page being hidden lets go as well.
+  const touchHold = (type: string) => hold.evaluate((button, type) => button.dispatchEvent(new PointerEvent(type, {
+    pointerId: 77, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true,
+  })), type)
+  const hidePage = () => page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    delete (document as { hidden?: boolean }).hidden
+  })
+  await touchHold('pointerdown')
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  await touchHold('pointercancel')
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  await touchHold('pointerdown')
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  await hidePage()
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  // (The orange layer is selected now, so the map pixel differs from `mapPixel`.)
+  expect(await isOriginal()).toBe(false)
+
+  // Assistive technology that can only click (a click with detail 0: Voice Control, VO+Space,
+  // NVDA browse mode) leaves it on until another click, Escape or the window losing focus.
+  const assistiveClick = () => hold.evaluate((button) => (button as HTMLButtonElement).click())
+  await assistiveClick()
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  await expect(badge).toBeVisible()
+  expect(await isOriginal()).toBe(true)
+  await sampleLayer(page, centre('navy'), rotationSize, framing)
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  await expect(title).toContainText(hex.orange)
+  await assistiveClick()
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  await assistiveClick()
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  // The first Escape only leaves the original; the screen stays open.
+  await page.keyboard.press('Escape')
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  await expect(dialog).toBeVisible()
+  await assistiveClick()
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  await assistiveClick()
+  await hidePage()
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  // A mouse click (detail 1) is a press and release: it never leaves the original on.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  expect(await isOriginal()).toBe(false)
+
+  // Escape while holding closes and resets the button.
+  await hold.focus()
+  await page.keyboard.down(' ')
+  await expect(hold).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  await page.keyboard.up(' ')
+  await expect(dialog).toBeHidden()
+  await openDropper(page)
+  await expect(hold).toHaveAttribute('aria-pressed', 'false')
+  await expect(badge).toBeHidden()
+  await dialog.getByRole('button', { name: 'Salir', exact: true }).tap()
+  await expect(dialog).toBeHidden()
+})
+
+test('cuentagotas: barra superior compacta con giro y «Ver original», sin desbordes y con botones de 44 px', async ({ page }, info) => {
+  await open(page)
+  await page.locator('#image-input').setInputFiles(grayFile())
+  await saved(page)
+  await openDropper(page)
+  const dialog = page.getByRole('dialog', { name: 'Cuentagotas' })
+  // `inset` stands in for the safe areas of a notched phone (env(safe-area-inset-*) is 0 here).
+  const layout = (inset = 0) => page.evaluate(async (inset) => {
+    const screen = document.querySelector<HTMLElement>('#layer-screen')!
+    screen.style.paddingLeft = screen.style.paddingRight = inset ? inset + 'px' : ''
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    const toolbar = document.querySelector<HTMLElement>('.layer-toolbar')!
+    const buttons = [...toolbar.querySelectorAll('button')].filter((button) => button.getClientRects().length > 0)
+      .map((button) => ({ name: button.getAttribute('aria-label') ?? button.textContent!.trim(), box: button.getBoundingClientRect() }))
+    const overlaps = buttons.flatMap((a, i) => buttons.slice(i + 1).filter((b) =>
+      a.box.left < b.box.right - 0.5 && b.box.left < a.box.right - 0.5 && a.box.top < b.box.bottom - 0.5 && b.box.top < a.box.bottom - 0.5,
+    ).map((b) => a.name + ' / ' + b.name))
+    // Rows are the distinct heights of the buttons themselves, so a group that wraps inside
+    // (the rotation buttons and «Ver original», for example) counts as another row.
+    const tops = buttons.map(({ box }) => box.top).sort((a, b) => a - b)
+    return {
+      fits: document.documentElement.scrollWidth <= innerWidth && screen.scrollWidth <= innerWidth &&
+        toolbar.scrollWidth <= toolbar.clientWidth,
+      small: buttons.filter(({ box }) => box.width < 44 || box.height < 44).map(({ name }) => name),
+      outside: buttons.filter(({ box }) => box.left < inset || box.right > innerWidth - inset).map(({ name }) => name),
+      overlaps,
+      rows: tops.filter((top, i) => i === 0 || top - tops[i - 1] > 12).length,
+      landscape: innerWidth > innerHeight,
+      map: document.querySelector('#layer-motif')!.getBoundingClientRect().height,
+      count: buttons.length,
+      verb: getComputedStyle(document.querySelector('.hold-verb')!).position !== 'absolute',
+    }
+  }, inset)
+  for (const turn of ['0°', '345°']) {
+    if (turn !== '0°') await dialog.getByRole('button', { name: 'Girar 15° a la izquierda' }).tap()
+    await expect(dialog.locator('#layer-rotate-reset')).toHaveText(turn)
+    const result = await layout()
+    expect(result, turn).toMatchObject({ fits: true, small: [], outside: [], overlaps: [] })
+    expect(result.count).toBe(12)
+    expect(result.rows, turn).toBeLessThanOrEqual(result.landscape ? 1 : 2)
+    expect(result.map).toBeGreaterThanOrEqual(200)
+  }
+  await layerScreenshot(page, info, 'barra-giro')
+  const leave = async () => {
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    // A window in native fullscreen cannot be resized.
+    await expect.poll(() => page.evaluate(() => !document.fullscreenElement)).toBe(true)
+  }
+  await leave()
+
+  // In every project: 375 px (iPhone SE/mini) and 360 px (a common Android width) in portrait, where
+  // «Ver original» shows as «original», and a phone in landscape with the ~47 px safe areas of a
+  // notch on each side, which must stay on one row.
+  for (const { width, height, inset, rows, verb } of [
+    { width: 375, height: 812, inset: 0, rows: 2, verb: false },
+    { width: 360, height: 780, inset: 0, rows: 2, verb: false },
+    { width: 844, height: 390, inset: 47, rows: 1, verb: false },
+  ]) {
+    await page.setViewportSize({ width, height })
+    await openDropper(page)
+    await expect(dialog).toBeVisible()
+    const result = await layout(inset)
+    const size = `${width} × ${height}, márgenes de ${inset} px`
+    expect(result, size).toMatchObject({ fits: true, small: [], outside: [], overlaps: [], count: 12, verb })
+    expect(result.rows, size).toBeLessThanOrEqual(rows)
+    expect(result.map, size).toBeGreaterThanOrEqual(200)
+    await expect(dialog.getByRole('button', { name: 'Ver original' })).toBeVisible()
+    await layerScreenshot(page, info, `barra-giro-${width}x${height}`)
+    await leave()
+  }
 })
