@@ -350,7 +350,12 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     if (fullscreenElement() === screen) {
       if (!dialog.open) leaveNativeFullscreen()
       else native = true
-    } else if (native) close()
+    } else if (native) {
+      native = false
+      // WebKit can leave native fullscreen on Escape without delivering keydown.
+      if (holdSticky) releaseStickyOnly()
+      else if (!keepOpen) close()
+    }
   }
 
   function typing(target: EventTarget | null) {
