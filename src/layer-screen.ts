@@ -30,7 +30,9 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   const grayButton = element('layer-view-gray')
   const zoomIn = element<HTMLButtonElement>('layer-zoom-in')
   const zoomOut = element<HTMLButtonElement>('layer-zoom-out')
+  const zoomReset = element<HTMLButtonElement>('layer-zoom-reset')
   const rotateReset = element<HTMLButtonElement>('layer-rotate-reset')
+  const rotateStatus = element('layer-rotate-status')
   const holdButton = element<HTMLButtonElement>('layer-hold-original')
   const doneButton = element<HTMLButtonElement>('layer-done')
   const undoButton = element<HTMLButtonElement>('layer-undo')
@@ -57,10 +59,16 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   let showingOriginal = false
   let holdPointer: number | undefined
   let holdKey: string | undefined
+  // Assistive technology that can only «click» (Voice Control, VO+Space, NVDA browse mode)
+  // turns it on until the next click, Escape or the window losing focus.
+  let holdSticky = false
+  // The Escape that released a sticky original must not also close the screen through `cancel`.
+  let keepOpen = false
+  let announcedAngle = '0°'
 
   const canvas = new MotifCanvas(element<HTMLCanvasElement>('layer-motif'), (fragment) => {
     if (fragment) choose(layers.find(({ index }) => index === fragment.paletteIndex))
-  }, changeCamera, (context) => { if (!showingOriginal) masks?.draw(context) })
+  }, (next) => changeCamera(next), (context) => { if (!showingOriginal) masks?.draw(context) }, announceAngle)
 
   function nameOf(layer: PaletteRow) {
     const { entry } = layer
@@ -100,13 +108,30 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
 
   function changeCamera(next: Camera, redraw = true) {
     camera = viewOf(next)
-    setText('layer-zoom-reset', Math.round(camera.zoom * 100) + ' %')
-    zoomOut.disabled = camera.zoom <= 1
-    zoomIn.disabled = camera.zoom >= 8
+    // Called on every frame of a gesture: touch the DOM only when something visible changes.
+    const zoomText = Math.round(camera.zoom * 100) + ' %'
+    if (zoomReset.textContent !== zoomText) zoomReset.textContent = zoomText
+    if (zoomOut.disabled !== camera.zoom <= 1) zoomOut.disabled = camera.zoom <= 1
+    if (zoomIn.disabled !== camera.zoom >= 8) zoomIn.disabled = camera.zoom >= 8
     const angle = angleLabel(camera.angle)
-    rotateReset.textContent = angle
-    rotateReset.setAttribute('aria-label', `Restablecer giro (${angle})`)
+    if (rotateReset.textContent !== angle) {
+      rotateReset.textContent = angle
+      rotateReset.setAttribute('aria-label', `Restablecer giro (${angle})`)
+    }
     if (redraw) draw()
+  }
+
+  /** Tells screen readers the new angle after a button, a key or the end of a gesture, not on every frame. */
+  function announceAngle() {
+    const angle = angleLabel(camera.angle)
+    if (angle === announcedAngle) return
+    announcedAngle = angle
+    rotateStatus.textContent = `Giro del mapa: ${angle}`
+  }
+
+  function rotate(degrees: number) {
+    canvas.rotate(degrees)
+    announceAngle()
   }
 
   function showOriginal(on: boolean) {
@@ -121,6 +146,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
 
   function releaseOriginal() {
     holdPointer = holdKey = undefined
+    holdSticky = false
     showOriginal(false)
   }
 
@@ -291,6 +317,8 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
         : 'No hay zonas para seleccionar. Revisa la configuración de capas.'
       showProgress()
       changeCamera(DEFAULT_CAMERA, false)
+      announcedAngle = angleLabel(0)
+      rotateStatus.textContent = ''
       changeView(project.mode)
     } catch (error) {
       fail(error)
@@ -330,14 +358,33 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
       target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)
   }
 
+  function releaseStickyOnly() {
+    // Escape (or Android's back) first leaves the sticky original; the next one closes the screen.
+    releaseOriginal()
+    keepOpen = true
+    setTimeout(() => { keepOpen = false })
+  }
+
   openButton.addEventListener('click', open)
   exitButton.addEventListener('click', close)
-  dialog.addEventListener('cancel', (event) => { event.preventDefault(); close() })
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault()
+    if (keepOpen) return
+    if (holdSticky) releaseStickyOnly()
+    else close()
+  })
   document.addEventListener('keydown', (event) => {
     if (!dialog.open) return
     if (event.key === 'Escape') {
       event.preventDefault()
-      close()
+      if (holdSticky) releaseStickyOnly()
+      else close()
+      return
+    }
+    // While «Ver original» is held with a key, its auto-repeat must not activate whatever has the
+    // focus now (a mouse click on the map or another button moves it away from «Ver original»).
+    if (holdKey !== undefined && event.key === holdKey) {
+      event.preventDefault()
       return
     }
     // [ and ] rotate 15°. Alt/Ctrl are allowed because AltGr or Option type them on many layouts;
@@ -345,7 +392,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     const turn = event.key === '[' ? -ROTATE_STEP : event.key === ']' ? ROTATE_STEP : 0
     if (!turn || event.metaKey || typing(event.target)) return
     event.preventDefault()
-    canvas.rotate(turn)
+    rotate(turn)
   })
   document.addEventListener('fullscreenchange', fullscreenChanged)
   document.addEventListener('webkitfullscreenchange', fullscreenChanged)
@@ -353,15 +400,19 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   grayButton.addEventListener('click', () => changeView('grises'))
   zoomOut.addEventListener('click', () => canvas.zoom(2 / 3))
   zoomIn.addEventListener('click', () => canvas.zoom(1.5))
-  element('layer-zoom-reset').addEventListener('click', () => changeCamera({ ...DEFAULT_CAMERA, angle: camera.angle }))
-  element('layer-rotate-left-90').addEventListener('click', () => canvas.rotate(-QUARTER_TURN))
-  element('layer-rotate-left').addEventListener('click', () => canvas.rotate(-ROTATE_STEP))
-  element('layer-rotate-right').addEventListener('click', () => canvas.rotate(ROTATE_STEP))
-  element('layer-rotate-right-90').addEventListener('click', () => canvas.rotate(QUARTER_TURN))
-  rotateReset.addEventListener('click', () => changeCamera({ ...camera, angle: 0 }))
+  zoomReset.addEventListener('click', () => changeCamera({ ...DEFAULT_CAMERA, angle: camera.angle }))
+  element('layer-rotate-left-90').addEventListener('click', () => rotate(-QUARTER_TURN))
+  element('layer-rotate-left').addEventListener('click', () => rotate(-ROTATE_STEP))
+  element('layer-rotate-right').addEventListener('click', () => rotate(ROTATE_STEP))
+  element('layer-rotate-right-90').addEventListener('click', () => rotate(QUARTER_TURN))
+  rotateReset.addEventListener('click', () => {
+    changeCamera({ ...camera, angle: 0 })
+    announceAngle()
+  })
 
   // Hold to compare: pointer (mouse, pen, finger) or Space/Enter. Every way of letting go,
-  // leaving the button or the page losing focus goes back to the map.
+  // leaving the button or the page losing focus goes back to the map. A key hold ends with that
+  // key's keyup wherever the focus is: a mouse click on the map takes the focus but not the key.
   holdButton.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return
     event.preventDefault()
@@ -376,17 +427,30 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   holdButton.addEventListener('contextmenu', (event) => event.preventDefault())
   holdButton.addEventListener('keydown', (event) => {
     if (event.key !== ' ' && event.key !== 'Enter') return
+    // Also keeps the browser from turning Space/Enter into a click.
     event.preventDefault()
     if (event.repeat || holdKey) return
+    holdSticky = false
     holdKey = event.key
     showOriginal(true)
   })
-  holdButton.addEventListener('keyup', (event) => {
-    if (event.key !== holdKey) return
+  document.addEventListener('keyup', (event) => {
+    if (holdKey === undefined || event.key !== holdKey) return
     event.preventDefault()
     releaseOriginal()
   })
-  holdButton.addEventListener('blur', releaseOriginal)
+  holdButton.addEventListener('click', (event) => {
+    if (holdSticky) {
+      releaseOriginal()
+      return
+    }
+    // A pointer click has detail ≥ 1 and was already a press and release; Space/Enter never get
+    // here as a click (their keydown and keyup are cancelled). What remains is a click with no
+    // press in progress from assistive technology or a voice command.
+    if (event.detail !== 0 || holdKey !== undefined || holdPointer !== undefined) return
+    showOriginal(true)
+    holdSticky = showingOriginal
+  })
   window.addEventListener('blur', releaseOriginal)
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseOriginal() })
   doneButton.addEventListener('click', () => mark(true))

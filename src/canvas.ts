@@ -12,6 +12,7 @@ type SafariGestureEvent = Event & { scale: number; rotation?: number; clientX?: 
 const WHEEL_IDLE_MS = 300
 
 const sameView = (a: View, b: View) => a.zoom === b.zoom && a.x === b.x && a.y === b.y && a.angle === b.angle
+const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2)
 
 export class MotifCanvas {
   private readonly context: CanvasRenderingContext2D
@@ -23,7 +24,10 @@ export class MotifCanvas {
   private cssWidth = 0
   private cssHeight = 0
   private dpr = 1
-  private drag?: { pointer: number; x: number; y: number; camera: View; moved: boolean }
+  /** The size was read while visible and the ResizeObserver has reported nothing since. */
+  private measured = false
+  // (x, y) is where the pan is measured from; (lastX, lastY) the pointer's latest position.
+  private drag?: { pointer: number; x: number; y: number; lastX: number; lastY: number; camera: View; moved: boolean }
   private readonly pointers = new Map<number, Point>()
   private pinch?: TwoFingers & { ids: [number, number]; rotating: boolean }
   private wheelTimer?: ReturnType<typeof setTimeout>
@@ -36,29 +40,35 @@ export class MotifCanvas {
     private readonly onSelect: (fragment: Fragment | undefined) => void,
     private readonly onCamera: (camera: Camera) => void,
     private readonly paintLayers?: (context: CanvasRenderingContext2D) => void,
+    /** A pinch, trackpad gesture or wheel turn has finished (not called on every frame). */
+    private readonly onGestureEnd?: () => void,
   ) {
     this.context = canvas.getContext('2d')!
-    new ResizeObserver(() => this.resize()).observe(canvas)
+    new ResizeObserver(() => {
+      this.measured = false
+      this.resize()
+    }).observe(canvas)
     canvas.addEventListener('pointerdown', (event) => this.start(event))
     canvas.addEventListener('pointermove', (event) => this.move(event))
     canvas.addEventListener('pointerup', (event) => this.end(event))
+    canvas.addEventListener('pointercancel', (event) => this.cancel(event))
+    // Capture lost without a pointerup (another window took the mouse, for example).
+    canvas.addEventListener('lostpointercapture', (event) => this.dropDrag(event.pointerId))
     canvas.addEventListener('wheel', (event) => this.wheel(event), { passive: false })
     canvas.addEventListener('gesturestart', (event) => this.startGesture(event as SafariGestureEvent), { passive: false })
     canvas.addEventListener('gesturechange', (event) => this.changeGesture(event as SafariGestureEvent), { passive: false })
     canvas.addEventListener('gestureend', (event) => this.endGesture(event), { passive: false })
-    canvas.addEventListener('pointercancel', (event) => {
-      this.pointers.delete(event.pointerId)
-      if (this.pinch && !this.pinchActive()) this.endPinch()
-      if (event.pointerId !== this.drag?.pointer) return
-      this.drag = undefined
-      this.camera = viewOf(this.project?.camera ?? DEFAULT_CAMERA)
-      this.draw()
-    })
   }
 
   /** The dropper screen (with its own layer painter) can rotate; the drawing table cannot. */
   private get rotatable() {
     return !!this.paintLayers
+  }
+
+  /** The project's camera. The drawing table never turns, even if a stored camera carries an angle. */
+  private savedView(): View {
+    const view = viewOf(this.project?.camera ?? DEFAULT_CAMERA)
+    return this.rotatable ? view : { ...view, angle: 0 }
   }
 
   update(project?: Project, original?: HTMLCanvasElement, map?: HTMLCanvasElement) {
@@ -73,19 +83,24 @@ export class MotifCanvas {
       this.pointers.clear()
     }
     if (newImage || previous?.camera !== project?.camera) {
-      const camera = viewOf(project?.camera ?? DEFAULT_CAMERA)
+      const camera = this.savedView()
       // The dropper screen echoes every camera this canvas reports. Only an outside change
-      // (buttons, reset, another image) cancels a wheel or Safari gesture in progress.
+      // (buttons, keys, reset, another image) cancels a wheel or Safari gesture in progress;
+      // fingers or a mouse still down carry on from the new camera instead of undoing it.
       if (newImage || !sameView(camera, this.camera)) {
         clearTimeout(this.wheelTimer)
         this.wheelTimer = undefined
         this.gesture = undefined
+        this.rebase(camera)
       }
       this.camera = camera
     }
     if (!this.paintLayers && (previous?.map.labels !== project?.map.labels || previous?.progress !== project?.progress ||
         previous?.selectedId !== project?.selectedId)) this.buildOverlay()
-    this.resize()
+    // The ResizeObserver tracks the size: reading it again on every camera change would force a
+    // synchronous layout on each frame of a gesture.
+    if (this.measured && this.cssWidth && this.cssHeight && this.dpr === pixelRatio()) this.draw()
+    else this.resize()
   }
 
   zoom(step: number) {
@@ -99,7 +114,10 @@ export class MotifCanvas {
 
   setPaused(paused: boolean) {
     this.paused = paused
-    if (paused) this.cancelDraw()
+    if (!paused) return
+    this.cancelDraw()
+    // The ResizeObserver is ignored while paused: measure again on the next update.
+    this.measured = false
   }
 
   finishWheel() {
@@ -107,14 +125,16 @@ export class MotifCanvas {
     clearTimeout(this.wheelTimer)
     this.wheelTimer = undefined
     this.reportCamera()
+    this.onGestureEnd?.()
   }
 
   private resize() {
     if (this.paused) return
     const { width: cssWidth, height: cssHeight } = this.canvas.getBoundingClientRect()
+    this.measured = true
     this.cssWidth = cssWidth
     this.cssHeight = cssHeight
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2)
+    this.dpr = pixelRatio()
     const width = Math.round(this.cssWidth * this.dpr)
     const height = Math.round(this.cssHeight * this.dpr)
     if (this.canvas.width !== width) this.canvas.width = width
@@ -182,7 +202,8 @@ export class MotifCanvas {
   }
 
   private draw() {
-    this.cancelDraw()
+    // A frame pending during a pinch still has to apply the fingers; any other one is replaced by this draw.
+    if (!this.pinch) this.cancelDraw()
     if (this.paused) return
     const { context: ctx, dpr, project } = this
     const raster = project?.view === 'original' ? this.original : this.map
@@ -218,6 +239,7 @@ export class MotifCanvas {
     if (this.paused || this.frame !== undefined) return
     this.frame = requestAnimationFrame(() => {
       this.frame = undefined
+      this.followPinch()
       // The layer screen redraws through its camera callback. The main canvas
       // commits its camera only when the gesture ends.
       if (this.paintLayers) this.reportCamera()
@@ -324,6 +346,7 @@ export class MotifCanvas {
     if (!this.gesture) return
     this.gesture = undefined
     this.reportCamera()
+    this.onGestureEnd?.()
   }
 
   private reportCamera() {
@@ -334,14 +357,55 @@ export class MotifCanvas {
     if (turned || zoom !== saved.zoom || x !== saved.x || y !== saved.y) this.onCamera(this.report(this.camera))
   }
 
+  /**
+   * An outside camera (a rotate button pressed with another finger, a key, the zoom buttons)
+   * becomes the new starting point of the pinch or drag in progress, from where the fingers or
+   * the mouse are now. Otherwise the next move would recompute from the old start and undo it.
+   */
+  private rebase(camera: View) {
+    const { pinch, drag } = this
+    if (pinch) {
+      const a = this.pointers.get(pinch.ids[0]), b = this.pointers.get(pinch.ids[1])
+      if (a && b) this.pinch = { ...pinch, a, b, view: camera }
+    }
+    // The image moved under the pointer: lifting it is no longer a tap.
+    if (drag) this.drag = { ...drag, x: drag.lastX, y: drag.lastY, camera, moved: true }
+  }
+
   private pinchActive() {
     return !!this.pinch && this.pinch.ids.every((id) => this.pointers.has(id))
+  }
+
+  /**
+   * Applies the two fingers' latest positions. It runs once per frame (and before a finger
+   * leaves), with both fingers up to date: judged on each pointermove, when only one finger has
+   * moved yet, the segment seems to turn and a plain pinch could cross the rotation threshold.
+   */
+  private followPinch() {
+    const pinch = this.pinch
+    const a = pinch && this.pointers.get(pinch.ids[0]), b = pinch && this.pointers.get(pinch.ids[1])
+    if (!pinch || !a || !b) return
+    const next = twoFingerView(this.stage(), pinch, a, b, pinch.rotating)
+    if (this.rotatable && !pinch.rotating && passesRotationThreshold(pinch, a, b)) {
+      // A pinch becomes a rotation once the fingers turn past the threshold, without a jump.
+      this.pinch = { ...pinch, a, b, view: next, rotating: true }
+    }
+    this.camera = next
   }
 
   private endPinch() {
     this.pinch = undefined
     this.drag = undefined
     this.reportCamera()
+    this.onGestureEnd?.()
+  }
+
+  /** Ends a mouse or pen drag whose release never arrived, as a release without a tap. */
+  private dropDrag(pointer: number) {
+    const drag = this.drag
+    if (!drag || drag.pointer !== pointer || this.pinch) return
+    this.drag = undefined
+    if (drag.moved && !this.gesture) this.reportCamera()
   }
 
   private start(event: PointerEvent) {
@@ -360,26 +424,28 @@ export class MotifCanvas {
     }
     if (!event.isPrimary || event.button !== 0 || this.drag) return
     this.capture(event.pointerId)
-    this.drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, camera: this.camera, moved: false }
+    const { clientX: x, clientY: y } = event
+    this.drag = { pointer: event.pointerId, x, y, lastX: x, lastY: y, camera: this.camera, moved: false }
   }
 
   private move(event: PointerEvent) {
     if (this.pointers.has(event.pointerId)) this.pointers.set(event.pointerId, this.local(event))
     const pinch = this.pinch
     if (pinch) {
-      const a = this.pointers.get(pinch.ids[0]), b = this.pointers.get(pinch.ids[1])
-      if (!a || !b || !pinch.ids.includes(event.pointerId)) return
-      const next = twoFingerView(this.stage(), pinch, a, b, pinch.rotating)
-      if (this.rotatable && !pinch.rotating && passesRotationThreshold(pinch, a, b)) {
-        // A pinch becomes a rotation once the fingers turn past the threshold, without a jump.
-        this.pinch = { ...pinch, a, b, view: next, rotating: true }
-      }
-      this.camera = next
-      this.scheduleCameraDraw()
+      // A third finger does not take part; the two fingers are applied together on the next frame.
+      if (pinch.ids.includes(event.pointerId)) this.scheduleCameraDraw()
       return
     }
     const { drag, project } = this
     if (!drag || !project || drag.pointer !== event.pointerId) return
+    // A mouse or pen moving with no button down was released elsewhere (⌘Tab with the button
+    // held, for example): without this the map would follow the pointer when it comes back.
+    if (event.pointerType !== 'touch' && event.buttons === 0) {
+      this.dropDrag(event.pointerId)
+      return
+    }
+    drag.lastX = event.clientX
+    drag.lastY = event.clientY
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y
     if (Math.hypot(dx, dy) > 7) drag.moved = true
     if (!drag.moved || drag.camera.zoom === 1) return
@@ -388,6 +454,7 @@ export class MotifCanvas {
   }
 
   private end(event: PointerEvent) {
+    if (this.pinch?.ids.includes(event.pointerId)) this.followPinch()
     this.pointers.delete(event.pointerId)
     if (this.pinch) {
       if (!this.pinchActive()) this.endPinch()
@@ -403,5 +470,16 @@ export class MotifCanvas {
     // Inverse transform: works with any zoom, pan and rotation.
     const point = toImage(this.stage(), this.camera, this.local(event))
     this.onSelect(fragmentAt(project.map, point.x, point.y))
+  }
+
+  private cancel(event: PointerEvent) {
+    // A pinch interrupted by the system keeps what the fingers had done so far.
+    if (this.pinch?.ids.includes(event.pointerId)) this.followPinch()
+    this.pointers.delete(event.pointerId)
+    if (this.pinch && !this.pinchActive()) this.endPinch()
+    if (event.pointerId !== this.drag?.pointer) return
+    this.drag = undefined
+    this.camera = this.savedView()
+    this.draw()
   }
 }

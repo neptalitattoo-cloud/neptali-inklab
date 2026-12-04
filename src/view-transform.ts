@@ -27,6 +27,10 @@ export const MIN_ZOOM = 1
 export const MAX_ZOOM = 8
 /** Grados que deben girar los dedos antes de que un pellizco empiece a girar la imagen. */
 export const ROTATION_THRESHOLD = 10
+/** Separación de los dedos (px CSS) a partir de la cual basta el umbral en grados. */
+export const ROTATION_MIN_SPAN = 80
+/** Con los dedos más juntos, arco mínimo (separación × giro en radianes, px CSS) que deben recorrer. */
+export const ROTATION_MIN_ARC = 25
 /** Grados por píxel de rueda con Mayús y tope por evento. */
 const WHEEL_DEGREES_PER_PX = 0.15
 const WHEEL_MAX_STEP = 15
@@ -35,10 +39,11 @@ export function viewOf(camera: Camera): View {
   return { zoom: camera.zoom, x: camera.x, y: camera.y, angle: normalizeAngle(camera.angle ?? 0) }
 }
 
-/** Ángulo en [0, 360). */
+/** Ángulo en [0, 360). Un valor no finito da 0 para que un NaN no se propague a toda la vista. */
 export function normalizeAngle(degrees: number) {
-  const angle = degrees % 360
-  return angle < 0 ? angle + 360 : angle === 0 ? 0 : angle
+  if (!Number.isFinite(degrees)) return 0
+  // Nunca devuelve 360 (p. ej. con −1e-15) ni −0.
+  return ((degrees % 360) + 360) % 360
 }
 
 /** Texto del ángulo para la barra, p. ej. «45°» o «330°». */
@@ -175,9 +180,17 @@ export function twoFingerView(stage: Stage, start: TwoFingers, a: Point, b: Poin
   return gestureView(stage, start.view, from, to, ratio, degrees)
 }
 
-/** Si los dedos han girado lo bastante para pasar de pellizco a giro. */
+/**
+ * Si los dedos han girado lo bastante para pasar de pellizco a giro. Además del umbral en grados,
+ * con los dedos juntos el ángulo del segmento es ruidoso (8 px de temblor a 40 px ya son 11°), así
+ * que se exige una separación mínima o un arco mínimo. Se usa la separación menor (al empezar o
+ * ahora), porque el ángulo es tan preciso como el segmento más corto con el que se mide.
+ */
 export function passesRotationThreshold(start: TwoFingers, a: Point, b: Point) {
-  return Math.abs(angleDelta(fingerAngle(start.a, start.b), fingerAngle(a, b))) > ROTATION_THRESHOLD
+  const turn = Math.abs(angleDelta(fingerAngle(start.a, start.b), fingerAngle(a, b)))
+  if (!(turn > ROTATION_THRESHOLD)) return false
+  const span = Math.min(Math.hypot(start.b.x - start.a.x, start.b.y - start.a.y), Math.hypot(b.x - a.x, b.y - a.y))
+  return span >= ROTATION_MIN_SPAN || span * turn * Math.PI / 180 >= ROTATION_MIN_ARC
 }
 
 /** Grados para Mayús + rueda: la rueda vertical suele llegar como horizontal con Mayús. */

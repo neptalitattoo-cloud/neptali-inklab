@@ -104,6 +104,25 @@ describe('Ángulos', () => {
     expect(viewOf({ zoom: 2, x: 0.1, y: 0.9 })).toEqual({ zoom: 2, x: 0.1, y: 0.9, angle: 0 })
     expect(viewOf({ zoom: 1, x: 0.5, y: 0.5, angle: -90 }).angle).toBe(270)
   })
+
+  it('normalizeAngle nunca devuelve 360 ni −0 y un valor no finito da 0', () => {
+    // Antes, −1e-15 daba 360: sameView lo trataba como distinto de 0 y cancelaba gestos.
+    expect(normalizeAngle(-1e-15)).toBe(0)
+    expect(normalizeAngle(-Number.MIN_VALUE)).toBe(0)
+    for (const value of [NaN, Infinity, -Infinity]) expect(normalizeAngle(value)).toBe(0)
+    expect(Object.is(normalizeAngle(-720), 0)).toBe(true)
+    expect(normalizeAngle(-1e-9)).toBeCloseTo(360 - 1e-9, 12)
+    expect(normalizeAngle(360 * 1000 + 37)).toBe(37)
+    for (const value of [-1e-15, -1e-300, -359.9999999999999, 359.99999999999994, 719.9999999999999, -1e20, 1e20]) {
+      const angle = normalizeAngle(value)
+      expect(angle, String(value)).toBeGreaterThanOrEqual(0)
+      expect(angle, String(value)).toBeLessThan(360)
+      // Idempotente: el eco de la cámara compara ángulos ya normalizados.
+      expect(normalizeAngle(angle)).toBe(angle)
+    }
+    expect(viewOf({ zoom: 1, x: 0.5, y: 0.5, angle: NaN }).angle).toBe(0)
+    expect(clampView(view(NaN, 2))).toEqual(view(0, 2))
+  })
 })
 
 describe('Zoom, desplazamiento y límites con giro', () => {
@@ -202,6 +221,27 @@ describe('Gesto de dos dedos', () => {
     const s = start(a, b, view(0))
     expect(passesRotationThreshold(s, rotate(a, center, ROTATION_THRESHOLD - 1), rotate(b, center, ROTATION_THRESHOLD - 1))).toBe(false)
     expect(passesRotationThreshold(s, rotate(a, center, -(ROTATION_THRESHOLD + 1)), rotate(b, center, -(ROTATION_THRESHOLD + 1)))).toBe(true)
+  })
+
+  it('con los dedos juntos, un temblor que supera los 10° no basta: hace falta separación o arco', () => {
+    // Dedos a 40 px: un desvío de 8 px de un dedo ya son ≈11°, pero solo ≈8 px de arco.
+    const a = { x: 380, y: 250 }, b = { x: 420, y: 250 }
+    const s = start(a, b, view(0))
+    const tremor = { x: 420, y: 258 }
+    expect(Math.abs(angleDelta(0, Math.atan2(8, 40) * 180 / Math.PI))).toBeGreaterThan(ROTATION_THRESHOLD)
+    expect(passesRotationThreshold(s, a, tremor)).toBe(false)
+    // Ambos dedos en sentidos opuestos (≈22°) y separándose hasta 300 px: el ángulo se midió
+    // sobre un segmento de 40 px, así que sigue siendo un pellizco.
+    expect(passesRotationThreshold(s, { x: 250, y: 250 - 8 * 7.5 }, { x: 550, y: 250 + 8 * 7.5 })).toBe(false)
+    // Un giro deliberado con los dedos juntos sí pasa en cuanto el arco llega a 25 px (≈36° a 40 px).
+    const mid = { x: 400, y: 250 }
+    expect(passesRotationThreshold(s, rotate(a, mid, 30), rotate(b, mid, 30))).toBe(false)
+    expect(passesRotationThreshold(s, rotate(a, mid, 40), rotate(b, mid, 40))).toBe(true)
+    // Con los dedos a 80 px o más basta el umbral en grados; a 60 px, 11° (11,5 px de arco) no.
+    const wide = start({ x: 350, y: 250 }, { x: 450, y: 250 }, view(0))
+    expect(passesRotationThreshold(wide, rotate(wide.a, mid, 11), rotate(wide.b, mid, 11))).toBe(true)
+    const narrow = start({ x: 370, y: 250 }, { x: 430, y: 250 }, view(0))
+    expect(passesRotationThreshold(narrow, rotate(narrow.a, mid, 11), rotate(narrow.b, mid, 11))).toBe(false)
   })
 
   it('reducir por debajo del 100 % vuelve a centrar, con el giro conservado', () => {
