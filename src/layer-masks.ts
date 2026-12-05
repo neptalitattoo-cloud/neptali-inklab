@@ -1,5 +1,13 @@
 import type { FragmentMap } from './core/model'
+import { stencilMask, stencilRgba } from './core/stencil'
 import { rasterCanvas, releaseCanvas } from './image'
+
+/** Lienzo del esténcil (contornos de las capas en negro sobre blanco) del tamaño del mapa. */
+export function stencilCanvas(map: FragmentMap): HTMLCanvasElement {
+  const canvas = rasterCanvas(map.width, map.height)
+  canvas.getContext('2d')!.putImageData(new ImageData(stencilRgba(stencilMask(map)), map.width, map.height), 0, 0)
+  return canvas
+}
 
 const DIM = 1
 const DONE = 2

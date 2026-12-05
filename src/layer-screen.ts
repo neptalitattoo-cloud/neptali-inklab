@@ -1,5 +1,9 @@
 import './layer-screen.css'
 import { MotifCanvas } from './canvas'
+import {
+  comparison, isRecolor, renderBrandFilter, renderLayerCard, renderScore, setCompareButtons, type CompareView,
+} from './compare-view'
+import { lastLayerInk } from './core/compare'
 import { RESERVA_LABEL, type InventoryItem } from './core/inventory'
 import { DEFAULT_CAMERA, isPaperLayer } from './core/model'
 import type { Camera, LayerInk, Mode, Project } from './core/model'
@@ -42,6 +46,10 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   const sample = element('layer-swatch').parentElement!
   const log = element('layer-session-log')
   const layerList = element('layer-list')
+  const compareTools = element('layer-compare-tools')
+  const compareScore = element('layer-compare-score')
+  const compareCard = element('layer-compare')
+  const brandsBox = element<HTMLDetailsElement>('layer-brands-box')
   let project: Project | undefined
   let raster: HTMLCanvasElement | undefined
   let original: HTMLCanvasElement | undefined
@@ -54,7 +62,10 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   let chosen: PaletteRow | undefined
   let suggestedNext: PaletteRow | undefined
   let inkChoices: LayerInk[] = []
+  // The screen has been in native fullscreen during the current opening (so leaving it closes the screen).
   let native = false
+  // Counts openings: a fullscreen request still pending from an earlier opening must not touch this one.
+  let opening = 0
   // «Ver original» shows the uploaded image only while it is held (pointer or Space/Enter).
   let showingOriginal = false
   let holdPointer: number | undefined
@@ -65,10 +76,15 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   // The Escape that released a sticky original must not also close the screen through `cancel`.
   let keepOpen = false
   let announcedAngle = '0°'
+  // «Mapa · Original · Mis tintas · Catálogo Killer Ink». Vuelve a «Mapa» al abrir la pantalla.
+  let compareView: CompareView = 'mapa'
+
+  /** The uploaded image is on screen: held with «Ver original» or chosen in the comparison menu. */
+  const originalShown = () => (showingOriginal || compareView === 'original') && !!original
 
   const canvas = new MotifCanvas(element<HTMLCanvasElement>('layer-motif'), (fragment) => {
     if (fragment) choose(layers.find(({ index }) => index === fragment.paletteIndex))
-  }, (next) => changeCamera(next), (context) => { if (!showingOriginal) masks?.draw(context) }, announceAngle)
+  }, (next) => changeCamera(next), (context) => { if (!originalShown()) masks?.draw(context) }, announceAngle)
 
   function nameOf(layer: PaletteRow) {
     const { entry } = layer
@@ -76,12 +92,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   }
 
   function lastUsedInk(layer: PaletteRow) {
-    const log = project?.log ?? []
-    for (let i = log.length - 1; i >= 0; i--) {
-      const entry = log[i]
-      if (entry.action === 'hecho' && entry.hex === layer.entry.hex &&
-          entry.zoneIds.length === layer.zoneIds.length && entry.zoneIds.every((id, i) => layer.zoneIds[i] === id)) return entry.ink
-    }
+    return lastLayerInk(project?.log ?? [], layer)
   }
 
   function fail(error: unknown) {
@@ -99,8 +110,10 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
         gray = rasterCanvas(width, height)
         gray.getContext('2d')!.putImageData(new ImageData(pixels, width, height), 0, 0)
       }
-      const shown = showingOriginal && original ? 'original' : 'mapa'
-      canvas.update({ ...project, view: shown, camera }, original, (view === 'grises' && gray) || raster)
+      const shown = originalShown() ? 'original' : 'mapa'
+      // Mis tintas / Catálogo: the same map with each layer painted in its ink (grey of the same L* in Grises).
+      const inks = shown === 'mapa' && isRecolor(compareView) ? comparison.canvas(compareView, view === 'grises') : undefined
+      canvas.update({ ...project, view: shown, camera }, original, inks ?? ((view === 'grises' && gray) || raster))
     } catch (error) {
       fail(error)
     }
@@ -139,9 +152,46 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     if (on === showingOriginal) return
     showingOriginal = on
     holdButton.setAttribute('aria-pressed', String(on))
+    syncOriginal()
+    draw()
+  }
+
+  function syncOriginal() {
+    const on = originalShown()
     element('layer-original-badge').hidden = !on
     screen.classList.toggle('showing-original', on)
+  }
+
+  function changeCompare(next: CompareView) {
+    compareView = next
+    setCompareButtons(compareTools, next)
+    if (isRecolor(next)) void comparison.load()
+    // Mapa / Original: the recoloured canvas is not needed (up to ~16 MB on a 4 MP map).
+    else comparison.release()
+    syncOriginal()
+    syncLayerList()
+    renderCompare()
     draw()
+  }
+
+  /**
+   * «Original» chosen in the menu has no layers: the layer list is disabled with a visible hint instead
+   * of buttons that silently do nothing. Holding «Ver original» is momentary and leaves the list alone.
+   */
+  function syncLayerList() {
+    const off = compareView === 'original' && !!original
+    for (const button of layerList.querySelectorAll('button')) button.disabled = off
+    element('layer-list-hint').hidden = !off
+    element('layer-prompt').textContent = !layers.length ? 'No hay zonas para seleccionar. Revisa la configuración de capas.'
+      : off ? 'El original no tiene capas: vuelve a «Mapa» para elegir una.'
+      : 'Toca una zona del mapa o elige una capa de la lista.'
+  }
+
+  function renderCompare() {
+    if (!project) return
+    renderScore(compareScore, compareView)
+    renderLayerCard(compareCard, chosen && comparison.layer(chosen.index))
+    renderBrandFilter(brandsBox)
   }
 
   function releaseOriginal() {
@@ -235,8 +285,8 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   }
 
   function choose(layer: PaletteRow | undefined) {
-    // The original carries no map: no selections while it is shown.
-    if (layer === chosen || showingOriginal) return
+    // The original carries no map: no selections while it is shown (held or chosen in the menu).
+    if (layer === chosen || originalShown()) return
     chosen = layer
     sample.hidden = element('layer-ink-options').hidden = !layer
     element('layer-prompt').hidden = !!layer
@@ -252,6 +302,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
       button.setAttribute('aria-pressed', String(layers[i] === chosen))
     }
     renderMatches()
+    renderCompare()
     try {
       showProgress()
       draw()
@@ -261,7 +312,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   }
 
   function mark(done: boolean) {
-    if (!project || !chosen || showingOriginal) return
+    if (!project || !chosen || originalShown()) return
     const match = usedInk.value ? inkChoices[Number(usedInk.value)] : undefined
     const ink = done && match ? { label: match.label, components: match.components } : undefined
     const next = setLayerDone(project, chosen, layers.indexOf(chosen) + 1, done, ink)
@@ -290,8 +341,15 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     onToggle(true)
     document.addEventListener('gesturestart', preventPageZoom, { passive: false })
     document.documentElement.classList.add('layer-screen-open')
+    native = false
+    const current = ++opening
     if (screen.requestFullscreen && doc.fullscreenEnabled) {
-      void screen.requestFullscreen().then(() => { if (!dialog.open) leaveNativeFullscreen() }).catch(() => {})
+      // WebKit may queue the entering `fullscreenchange` until after a quick Escape has already left
+      // fullscreen: then both events report «not fullscreen». The resolved promise is the reliable sign.
+      void screen.requestFullscreen().then(() => {
+        if (!dialog.open) leaveNativeFullscreen()
+        else if (current === opening && fullscreenElement() === screen) native = true
+      }).catch(() => {})
     } else {
       try { screen.webkitRequestFullscreen?.() } catch { /* The fixed dialog is already open. */ }
     }
@@ -312,13 +370,17 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
         row.append(button)
         return row
       }))
-      element('layer-prompt').textContent = layers.length
-        ? 'Toca una zona del mapa o elige una capa de la lista.'
-        : 'No hay zonas para seleccionar. Revisa la configuración de capas.'
       showProgress()
       changeCamera(DEFAULT_CAMERA, false)
       announcedAngle = angleLabel(0)
       rotateStatus.textContent = ''
+      compareView = 'mapa'
+      setCompareButtons(compareTools, compareView)
+      syncOriginal()
+      syncLayerList()
+      renderCompare()
+      // Prefetch the full catalog (lazy chunk) for the layer card and the Catálogo view.
+      void comparison.load()
       changeView(project.mode)
     } catch (error) {
       fail(error)
@@ -338,6 +400,8 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     masks = undefined
     releaseCanvas(gray)
     gray = undefined
+    // The dropper's recoloured canvas; the drawing table asks for its own again if it needs one.
+    comparison.release()
     onToggle(false)
     openButton.focus({ preventScroll: true })
   }
@@ -346,6 +410,8 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     event.preventDefault()
   }
 
+  // Reads the current state, not the event's: a late exit event from the previous opening finds either
+  // this opening already in fullscreen or `native` still false (reset by open()), and closes nothing.
   function fullscreenChanged() {
     if (fullscreenElement() === screen) {
       if (!dialog.open) leaveNativeFullscreen()
@@ -406,6 +472,15 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   })
   document.addEventListener('fullscreenchange', fullscreenChanged)
   document.addEventListener('webkitfullscreenchange', fullscreenChanged)
+  compareTools.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-compare]')
+    if (button && dialog.open) changeCompare(button.dataset.compare as CompareView)
+  })
+  comparison.onChange(() => {
+    if (!dialog.open || !project) return
+    renderCompare()
+    draw()
+  })
   colorButton.addEventListener('click', () => changeView('color'))
   grayButton.addEventListener('click', () => changeView('grises'))
   zoomOut.addEventListener('click', () => canvas.zoom(2 / 3))
@@ -475,7 +550,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   return {
     update(
       snapshot: Project | undefined, image: HTMLCanvasElement | undefined, originalImage: HTMLCanvasElement | undefined,
-      rows: PaletteRow[], available: InventoryItem[], busy: boolean,
+      rows: PaletteRow[], available: readonly InventoryItem[], busy: boolean,
     ) {
       const previous = project
       const previousInks = inks
@@ -491,6 +566,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
       try {
         if (previousInks !== inks) renderMatches()
         if (project.log !== previous?.log) renderSessionLog(project.log, project.map.palette, log)
+        renderCompare()
         showProgress()
         draw()
       } catch (error) {

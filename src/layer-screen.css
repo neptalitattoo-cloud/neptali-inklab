@@ -210,3 +210,27 @@ html.layer-screen-open { overflow: hidden; overscroll-behavior: none; }
 @media (max-width: 350px) {
   .layer-toolbar .zoom-tools #layer-zoom-reset { min-width: 48px; }
 }
+
+/* Comparación: barra propia encima del lienzo (la barra superior ya está al límite en teléfonos). */
+.layer-map { display: flex; flex-direction: column; }
+.compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 4px clamp(8px, 2vw, 22px);
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.compare-tools button { min-height: 44px; min-width: 44px; padding-inline: 8px; }
+.compare-bar .compare-score { flex: 1 1 160px; min-width: 0; font-size: .8rem; }
+.layer-canvas-box { position: relative; flex: 1 1 auto; min-height: 0; }
+#layer-brands-box .check { padding-inline: 2px; }
+@media (max-width: 400px) {
+  .compare-tools button { padding-inline: 6px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .compare-bar { flex-wrap: nowrap; padding: 2px 8px; }
+  .compare-tools button { padding-inline: 6px; }
+  .compare-bar .compare-score { font-size: .72rem; line-height: 1.2; }
+}

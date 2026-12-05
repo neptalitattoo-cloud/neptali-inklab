@@ -15,6 +15,7 @@
         </div>
         <div class="top-actions">
           <span id="save-state" class="save-state" role="status">Abriendo proyecto…</span>
+          <button id="open-inks-page" type="button" aria-haspopup="dialog">Mis tintas</button>
           <button id="new-project" type="button" disabled>Nuevo proyecto</button>
         </div>
       </div>
@@ -41,19 +42,38 @@
               <h1 id="workspace-title">Mesa de dibujo</h1>
               <p id="file-detail"></p>
             </div>
-            <div id="view-tools" class="segmented" role="group" aria-label="Vista del dibujo" hidden>
-              <button id="show-original" type="button" aria-pressed="false">Dibujo original</button>
-              <button id="show-map" type="button" aria-pressed="true">Mapa</button>
+            <div id="view-tools" class="segmented view-tools" role="group" aria-label="Vista del dibujo" hidden>
+              <button id="show-map" type="button" aria-pressed="true">Zonas</button>
+              <button id="show-original" type="button" aria-pressed="false"><span class="sr-only">Dibujo original</span><span aria-hidden="true">Original</span></button>
+              <button id="show-stencil" type="button" aria-pressed="false">Esténcil</button>
+              <button id="show-inks" type="button" aria-pressed="false">Con tintas</button>
             </div>
-            <button id="open-layer-screen" type="button" class="primary" hidden>Pantalla completa · Cuentagotas</button>
+            <button id="open-layer-screen" type="button" class="primary" title="Pantalla completa · Cuentagotas" hidden><span class="open-full">Pantalla completa · </span>Cuentagotas</button>
           </div>
-          <div class="stage">
+          <div id="stage" class="stage">
+            <div id="stage-actions" class="stage-actions" hidden>
+              <button id="expand-map" type="button" aria-describedby="expand-map-hint">Ampliar</button>
+              <span id="expand-map-hint" hidden>Abre el cuentagotas a pantalla completa</span>
+              <button id="toggle-stage" type="button" aria-expanded="true" aria-controls="motif">Ocultar</button>
+            </div>
             <canvas id="motif" aria-label="Dibujo. Toca una zona para seleccionarla." hidden></canvas>
             <div id="welcome" class="welcome-image">
               <div class="empty-drawing" aria-hidden="true"><span>✦</span></div>
               <p>Aquí verás tu dibujo y su mapa.</p>
             </div>
             <span id="processing" class="processing" role="status" hidden>Preparando el mapa…</span>
+          </div>
+          <div id="compare-panel" class="compare-panel" hidden>
+            <div id="ink-tools" class="segmented ink-tools" role="group" aria-label="Pintar con">
+              <button id="show-mis-tintas" type="button" data-compare="mis-tintas" aria-pressed="false">Mis tintas</button>
+              <button id="show-catalogo" type="button" data-compare="catalogo" aria-pressed="false">Catálogo<span class="sr-only"> Killer Ink</span></button>
+            </div>
+            <p id="compare-score" class="compare-score" role="status"></p>
+            <section id="compare-layer" class="compare-layer" aria-label="Mis tintas frente al catálogo" hidden></section>
+            <details id="compare-brands-box" class="brands-box">
+              <summary>Marcas del catálogo <span class="helper" data-brand-count></span></summary>
+              <div data-brand-list></div>
+            </details>
           </div>
           <div id="palette-bar" class="palette-bar" hidden>
             <h2>Capas del mapa</h2>
@@ -210,6 +230,19 @@
           </details>
         </aside>
       </div>
+
+      <section id="cards-panel" class="cards-panel" aria-labelledby="cards-title" hidden>
+        <div class="cards-head">
+          <h2 id="cards-title">Cartas por zona</h2>
+          <p class="helper">Primero tus tintas; «Por comprar» solo si una del catálogo se parece bastante más.</p>
+        </div>
+        <p id="cards-note" class="cards-note" role="note"><strong>Colores aproximados.</strong> <span id="cards-origin"></span></p>
+        <details id="cards-order" class="order-box" open>
+          <summary></summary>
+          <ol class="order-list"></ol>
+        </details>
+        <ol id="cards-list" class="cards-list" role="list" aria-label="Cartas por zona, en orden de aplicación"></ol>
+      </section>
       <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
     </main>
 
@@ -242,8 +275,19 @@
           </div>
         </header>
         <div class="layer-map">
-          <canvas id="layer-motif" aria-label="Mapa del cuentagotas. Toca una zona para resaltar todas las de su capa."></canvas>
-          <span id="layer-original-badge" class="layer-map-badge" aria-hidden="true" hidden>Imagen original</span>
+          <div class="compare-bar">
+            <div id="layer-compare-tools" class="segmented compare-tools" role="group" aria-label="Comparar vistas">
+              <button type="button" data-compare="mapa" aria-pressed="true">Mapa</button>
+              <button type="button" data-compare="original" aria-pressed="false">Original</button>
+              <button type="button" data-compare="mis-tintas" aria-pressed="false">Mis tintas</button>
+              <button type="button" data-compare="catalogo" aria-pressed="false">Catálogo<span class="compare-brand"> Killer Ink</span></button>
+            </div>
+            <p id="layer-compare-score" class="compare-score" role="status"></p>
+          </div>
+          <div class="layer-canvas-box">
+            <canvas id="layer-motif" aria-label="Mapa del cuentagotas. Toca una zona para resaltar todas las de su capa."></canvas>
+            <span id="layer-original-badge" class="layer-map-badge" aria-hidden="true" hidden>Imagen original</span>
+          </div>
           <p id="layer-rotate-status" class="sr-only" role="status"></p>
         </div>
         <aside class="layer-inspector" aria-label="Capa y tintas">
@@ -264,10 +308,16 @@
               <p id="layer-no-inks" class="helper" hidden></p>
               <ol id="layer-ink-matches"></ol>
               <p id="layer-ink-reference" class="helper" hidden>Referencias digitales aproximadas. Un ΔE00 menor indica más parecido.</p>
+              <section id="layer-compare" class="compare-layer" aria-label="Mis tintas frente al catálogo" hidden></section>
             </div>
             <details id="layer-list-box">
               <summary>Elegir capa</summary>
+              <p id="layer-list-hint" class="helper" hidden>El original no tiene capas: vuelve a «Mapa», «Mis tintas» o «Catálogo» para elegir capa.</p>
               <ol id="layer-list" aria-label="Capas en orden de aplicación"></ol>
+            </details>
+            <details id="layer-brands-box" class="brands-box">
+              <summary>Marcas del catálogo <span class="helper" data-brand-count></span></summary>
+              <div data-brand-list></div>
             </details>
             <details id="layer-session-log-box">
               <summary>Registro de esta sesión <span class="helper">(hora de Viena)</span></summary>
@@ -360,6 +410,36 @@
           <button id="save-ink" type="submit" class="primary">Guardar tinta</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="inks-dialog" class="page-dialog" aria-labelledby="inks-title">
+      <div class="inks-page">
+        <div class="panel-heading dialog-heading">
+          <h2 id="inks-title">Mis tintas</h2>
+          <button id="close-inks" class="quiet" type="button" aria-label="Cerrar Mis tintas">✕</button>
+        </div>
+        <p class="helper">Marca las tintas que tienes. Las cartas y la vista «Con tintas» usan solo las marcadas y disponibles. Las de tus pedidos siempre son tuyas.</p>
+        <label class="standalone">Buscar
+          <input id="inks-search" type="search" placeholder="Marca, nombre o línea" spellcheck="false" autocomplete="off">
+        </label>
+        <div class="inks-filters">
+          <div class="standalone">
+            <label for="inks-brand">Marca</label>
+            <select id="inks-brand"><option value="">Todas las marcas</option></select>
+          </div>
+          <label class="check switch"><input id="inks-only-mine" type="checkbox" role="switch"><span>Ver solo las mías</span></label>
+        </div>
+        <button id="inks-add-set" type="button" aria-expanded="false" aria-controls="inks-set-box" hidden>Agregar un set de fábrica</button>
+        <div id="inks-set-box" class="inks-set-box" hidden>
+          <label class="standalone">Set de fábrica <select id="inks-set"></select></label>
+          <p id="inks-set-note" class="helper inks-set-note" role="note" hidden></p>
+          <button id="inks-set-add" type="button" class="primary">Añadir el set a Mis tintas</button>
+        </div>
+        <p id="inks-status" class="helper" role="status"></p>
+        <p id="inks-retry" class="helper catalog-status" hidden></p>
+        <p id="inks-feedback" class="helper" role="status" hidden></p>
+        <ul id="inks-list" class="inks-list" aria-label="Tintas: marca las que tienes"></ul>
+        <button id="inks-more" type="button" hidden>Mostrar más</button>
+      </div>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

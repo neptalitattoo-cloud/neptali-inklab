@@ -1,0 +1,4606 @@
+{
+ "_about": "Colores y pigmentos de fuentes oficiales por marca y nombre del catálogo Killer Ink. Generado por catalogo/tools/build_overrides.py (fuera del repo). Sin precios. Campos por tinta: hex, source (carta-oficial | foto-oficial), sourceUrl, confidence (alta | media | baja), line, note, pigments (lista; vacía = la marca no los publica), pigmentsStatus (publicados | no-publica | desconocido), pigmentsUrl, productUrl y reach opcional: 'restringida' si la ficha de seguridad de la versión que vende Killer Ink dice que lleva sustancias restringidas por REACH; si falta, 'ue-killer-ink'. scripts/catalogo-killer-ink.mjs avisa y descarta los valores fuera de estas listas.",
+ "brands": {
+  "World Famous Limitless": {
+   "Azalea": {
+    "hex": "#E87694",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 12",
+    "pigments": [
+     "CI 77891",
+     "CI 56110",
+     "CI 173995",
+     "CI 12475"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Begonia": {
+    "hex": "#741113",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 10",
+    "pigments": [
+     "CI 12475",
+     "CI 56300",
+     "CI 73907",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Bright Green v2": {
+    "hex": "#5BC110",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 17",
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 74265"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Brown 1": {
+    "hex": "#74472F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 25",
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 12475",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Brown 2": {
+    "hex": "#683F25",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 25",
+    "pigments": [
+     "CI 11780",
+     "CI 77891",
+     "CI 56300",
+     "CI 77266",
+     "CI 12475",
+     "CI 77491"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Camo Green": {
+    "hex": "#51451A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 18",
+    "pigments": [
+     "CI 21290",
+     "CI 77891",
+     "CI 11780",
+     "CI 77266",
+     "CI 69800",
+     "CI 12475"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Copper 1": {
+    "hex": "#AA5604",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 25",
+    "pigments": [
+     "CI 56300",
+     "CI 77491",
+     "CI 77891",
+     "CI 11780",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Copper 2": {
+    "hex": "#7D5124",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 25",
+    "pigments": [
+     "CI 56300",
+     "CI 77891",
+     "CI 12475",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Coral": {
+    "pigments": [
+     "CI 77891",
+     "CI 561170",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Cyan": {
+    "hex": "#1B4D93",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 20",
+    "pigments": [
+     "CI 77891",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Daffodil": {
+    "hex": "#FDBA12",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 16",
+    "pigments": [
+     "CI 56300",
+     "CI 77891",
+     "CI 561170"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Blue 1 v2": {
+    "hex": "#112461",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 20",
+    "pigments": [
+     "CI 69800",
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Blue 2 v2": {
+    "hex": "#120426",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 20",
+    "pigments": [
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Brown 1": {
+    "hex": "#391F16",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 26",
+    "pigments": [
+     "CI 77491",
+     "CI 12475",
+     "CI 77492",
+     "CI 21290",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Brown 3": {
+    "hex": "#231711",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 26",
+    "pigments": [
+     "CI 77266",
+     "CI 12475",
+     "CI 21290"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Brown 4": {
+    "hex": "#130C0B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 26",
+    "pigments": [
+     "CI 77266",
+     "CI 12475",
+     "CI 21290"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Gold": {
+    "hex": "#DE7E00",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 15",
+    "pigments": [
+     "CI 56300",
+     "CI 77891",
+     "CI 77492",
+     "CI 561170",
+     "CI 77491"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Green 2": {
+    "hex": "#007A42",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 17",
+    "pigments": [
+     "CI 74265",
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Grey 1": {
+    "pigments": [
+     "CI 77891",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Dark Magenta 1": {
+    "hex": "#8F002A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 11",
+    "pigments": [
+     "CI 73907",
+     "CI 77891",
+     "CI 561300",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Orange 1": {
+    "hex": "#BB2200",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 13",
+    "pigments": [
+     "CI 561170",
+     "CI 56110",
+     "CI 12475",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Pink 1 v2": {
+    "hex": "#9E213D",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 11",
+    "pigments": [
+     "CI 77891",
+     "CI 12475",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Pink 2": {
+    "hex": "#B43C48",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 11",
+    "pigments": [
+     "CI 77891",
+     "CI 77491",
+     "CI 56110",
+     "CI 12475"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Purple 1 v2": {
+    "hex": "#2F1D51",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
+    "pigments": [
+     "CI 77891",
+     "CI 73907",
+     "CI 69800",
+     "CI 173995"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Purple 2": {
+    "hex": "#2F001F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
+    "pigments": [],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Red 1": {
+    "hex": "#630003",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 9",
+    "pigments": [
+     "CI 73907",
+     "CI 561300",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Red 2": {
+    "hex": "#60130A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 9",
+    "pigments": [
+     "CI 12475",
+     "CI 56300",
+     "CI 561300",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Dark Violet 1 v2": {
+    "hex": "#1F215B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
+    "pigments": [
+     "CI 77891",
+     "CI 69800",
+     "CI 173995"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Deep Black": {
+    "hex": "#000000",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 2",
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Desert Sand": {
+    "hex": "#A27A36",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 25",
+    "pigments": [
+     "CI 77492",
+     "CI 77891",
+     "CI 12475",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Edo's Blue": {
+    "pigments": [
+     "CI 77891",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Elena's Purple": {
+    "pigments": [
+     "CI 77891",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Fiato White": {
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Fire Red": {
+    "hex": "#B2291E",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 9",
+    "pigments": [
+     "CI 56300",
+     "CI 12475",
+     "CI 77891",
+     "CI 11780",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Foxglove": {
+    "hex": "#A31E57",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 12",
+    "pigments": [
+     "CI 73907",
+     "CI 77891",
+     "CI 56110",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Gold": {
+    "hex": "#FBB300",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 15",
+    "pigments": [
+     "CI 56300",
+     "CI 77891",
+     "CI 11780"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Grey 1": {
+    "pigments": [
+     "CI 77891",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Hot Red": {
+    "hex": "#910000",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 9",
+    "pigments": [
+     "CI 12475",
+     "CI 73907",
+     "CI 21290",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Inked Blk": {
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Ivy Green": {
+    "hex": "#2B6733",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 17",
+    "pigments": [
+     "CI 56300",
+     "CI 77891",
+     "CI 74265",
+     "CI 69800",
+     "CI 561170"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Jenny's Red": {
+    "pigments": [
+     "CI 56110",
+     "CI 561300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "JF Blue": {
+    "hex": "#0F2364",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 21",
+    "pigments": [
+     "CI 69800",
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "JF Brown": {
+    "hex": "#86301A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 27",
+    "pigments": [
+     "CI 77491",
+     "CI 11780",
+     "CI 77891",
+     "CI 12475",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "JF Dark Brown": {
+    "hex": "#42241B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 27",
+    "pigments": [
+     "CI 11780",
+     "CI 12475",
+     "CI 77891",
+     "CI 56300",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "JF Green": {
+    "hex": "#002116",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 19",
+    "pigments": [
+     "CI 74265",
+     "CI 56300",
+     "CI 69800",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "JF Grey": {
+    "pigments": [
+     "CI 77891",
+     "CI 77266",
+     "CI 69800",
+     "CI 56300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "JF Magenta": {
+    "hex": "#590010",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 10",
+    "pigments": [
+     "CI 73907",
+     "CI 561300",
+     "CI 12475"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "JF Olive Green": {
+    "hex": "#41491A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 19",
+    "pigments": [
+     "CI 56300",
+     "CI 77891",
+     "CI 77266",
+     "CI 11780"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "JF Orange": {
+    "hex": "#EB3300",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 14",
+    "pigments": [
+     "CI 561170",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "JF Pink": {
+    "hex": "#A6003F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 12",
+    "pigments": [
+     "CI 77891",
+     "CI 73907",
+     "CI 56110",
+     "CI 561300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "JF Purple": {
+    "hex": "#32164B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 23",
+    "pigments": [
+     "CI 77891",
+     "CI 73907",
+     "CI 69800",
+     "CI 56110",
+     "CI 561300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "JF Turquoise": {
+    "hex": "#006E7B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 21",
+    "pigments": [
+     "CI 77891",
+     "CI 74265",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "JF Yellow Ochre": {
+    "hex": "#A46500",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 16",
+    "pigments": [
+     "CI 56300",
+     "CI 77491",
+     "CI 77891",
+     "CI 11780",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Kelly Green": {
+    "hex": "#007E09",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 17",
+    "pigments": [
+     "CI 56300",
+     "CI 74265",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Lava Red": {
+    "hex": "#B40016",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 9",
+    "pigments": [
+     "CI 12475",
+     "CI 77891",
+     "CI 173995",
+     "CI 561300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Blue 1 v2": {
+    "hex": "#9BC0E6",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 20",
+    "pigments": [
+     "CI 77891",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Blue 2 v2": {
+    "hex": "#4275B6",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 20",
+    "pigments": [
+     "CI 77891",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Brown 1": {
+    "hex": "#945B39",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 25",
+    "pigments": [
+     "CI 77891",
+     "CI 21290",
+     "CI 56110",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Flesh 1 v2": {
+    "hex": "#D0B496",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 24",
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 12475",
+     "CI 74265",
+     "CI 69800",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Flesh 2": {
+    "hex": "#BD9B7C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 24",
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 12475",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Green 1 v2": {
+    "hex": "#71BA3A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 17",
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 21290",
+     "CI 74265",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Grey 1 v2": {
+    "pigments": [
+     "CI 77891",
+     "CI 77266",
+     "CI 69800",
+     "CI 74265"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Light Magenta 1": {
+    "hex": "#BA1B68",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 11",
+    "pigments": [
+     "CI 77891",
+     "CI 73907",
+     "CI 173995",
+     "CI 12475",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Orange 1": {
+    "hex": "#FE611B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 13",
+    "pigments": [
+     "CI 77891",
+     "CI 21290",
+     "CI 561170"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Pink 1": {
+    "hex": "#EC92B0",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 11",
+    "pigments": [
+     "CI 77891",
+     "CI 12475"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Pink 2": {
+    "hex": "#DC5C7F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 11",
+    "pigments": [
+     "CI 77891",
+     "CI 12475"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Pink 3": {
+    "hex": "#EF697B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 11",
+    "pigments": [
+     "CI 77891",
+     "CI 56110",
+     "CI 21290"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Purple 1": {
+    "hex": "#9B67AF",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Purple 2 v2": {
+    "hex": "#776E94",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
+    "pigments": [
+     "CI 77891",
+     "CI 12475",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Purple 3": {
+    "hex": "#782D7D",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Red 1": {
+    "hex": "#BD002C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 9",
+    "pigments": [
+     "CI 12475",
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Violet 1 v2": {
+    "hex": "#657CB9",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
+    "pigments": [
+     "CI 77891",
+     "CI 69800",
+     "CI 173995"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Light Violet 2 v2": {
+    "hex": "#2B397B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
+    "pigments": [
+     "CI 77891",
+     "CI 69800",
+     "CI 73907"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Marco's Brown": {
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 56110",
+     "CI 77492",
+     "CI 77266",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Maroon": {
+    "hex": "#5C000E",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 9",
+    "pigments": [
+     "CI 73907",
+     "CI 561300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Marta's Pink": {
+    "pigments": [
+     "CI 77891",
+     "CI 12475",
+     "CI 561300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Mattia's Green": {
+    "pigments": [
+     "CI 77891",
+     "CI 74265",
+     "CI 21290"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Medium Blue 1 v2": {
+    "hex": "#22569C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 20",
+    "pigments": [
+     "CI 77891",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Medium Blue 2 v2": {
+    "hex": "#11377D",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 20",
+    "pigments": [
+     "CI 77891",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Medium Flesh 1": {
+    "hex": "#B07467",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 25",
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 77492",
+     "CI 173995",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Medium Green 1 v2": {
+    "hex": "#0D4D1F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 17",
+    "pigments": [
+     "CI 56300",
+     "CI 74265",
+     "CI 77891",
+     "CI 69800",
+     "CI 561170"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Medium Magenta 1": {
+    "hex": "#B20059",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 11",
+    "pigments": [
+     "CI 77891",
+     "CI 73907",
+     "CI 12475",
+     "CI 173995"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Medium Orange 1": {
+    "hex": "#F74800",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 13",
+    "pigments": [
+     "CI 561170"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Medium Pink 1": {
+    "hex": "#E5435D",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 11",
+    "pigments": [
+     "CI 77891",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Medium Purple 2": {
+    "hex": "#4D0041",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Medium Red 1": {
+    "hex": "#AC0000",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 9",
+    "pigments": [
+     "CI 12475"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Medium Yellow 1": {
+    "hex": "#F3A600",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 15",
+    "pigments": [
+     "CI 56300",
+     "CI 77891",
+     "CI 11780"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Medium Yellow 3": {
+    "hex": "#FE8C00",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 15",
+    "pigments": [
+     "CI 56300",
+     "CI 77891",
+     "CI 561170"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Michele Turco White": {
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Mixing White": {
+    "hex": "#FCFDFB",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 7",
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Nik's Grey": {
+    "pigments": [
+     "CI 77891",
+     "CI 77266",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Nikolay Dzhangirov Deepest Blue": {
+    "hex": "#0F0430",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 21",
+    "pigments": [
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Nikolay Dzhangirov Deepest Green": {
+    "hex": "#000D17",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 19",
+    "pigments": [
+     "CI 74265",
+     "CI 69800",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Nikolay Dzhangirov Deepest Purple": {
+    "hex": "#0A0A0F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 23",
+    "pigments": [
+     "CI 69800",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Nikolay Dzhangirov Deepest Red": {
+    "hex": "#13030A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 10",
+    "pigments": [
+     "CI 561300",
+     "CI 12475",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Nikolay Dzhangirov Deepest Turquoise": {
+    "hex": "#00102A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 21",
+    "pigments": [
+     "CI 74265",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Nikolay Dzhangirov PZDA Borozda": {
+    "hex": "#040508",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 3",
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Obsidian Outlining": {
+    "hex": "#000000",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 2",
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Obsidian Triple Black Outlining": {
+    "hex": "#000000",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 2",
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Orchid": {
+    "hex": "#2A161B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 23",
+    "pigments": [
+     "CI 73907",
+     "CI 11780",
+     "CI 69800",
+     "CI 56110",
+     "CI 21290"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho 1 v2": {
+    "pigments": [
+     "CI 77891",
+     "CI 69800",
+     "CI 77266",
+     "CI 74265"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Pancho 2 v2": {
+    "pigments": [
+     "CI 77891",
+     "CI 69800",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Pancho 3 v2": {
+    "pigments": [
+     "CI 77891",
+     "CI 77266",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Pancho 4 v2": {
+    "pigments": [
+     "CI 77891",
+     "CI 77266",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Pancho Blue": {
+    "hex": "#003A4C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 21",
+    "pigments": [
+     "CI 77891",
+     "CI 69800",
+     "CI 74265",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho Brown": {
+    "hex": "#4B2D24",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 27",
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 77491",
+     "CI 56110",
+     "CI 12475",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho Dope Red": {
+    "hex": "#4C1524",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 10",
+    "pigments": [
+     "CI 73907",
+     "CI 56110",
+     "CI 77891",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho Gold": {
+    "hex": "#BF7A34",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 16",
+    "pigments": [
+     "CI 77492",
+     "CI 77891",
+     "CI 12475",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho Grey": {
+    "hex": "#705249",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 27",
+    "pigments": [
+     "CI 77891",
+     "CI 77491",
+     "CI 77492",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho Light Blue": {
+    "hex": "#387B98",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 21",
+    "pigments": [
+     "CI 77891",
+     "CI 69800",
+     "CI 56300",
+     "CI 74265"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho Light Green": {
+    "hex": "#79BD6B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 19",
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 74265",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho Light Pink": {
+    "hex": "#EDA5B9",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 12",
+    "pigments": [
+     "CI 77891",
+     "CI 12475",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho Light Purple": {
+    "hex": "#637DB9",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 23",
+    "pigments": [
+     "CI 77891",
+     "CI 69800",
+     "CI 173995"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho Light Yellow": {
+    "hex": "#DEAE3C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 16",
+    "pigments": [
+     "CI 77891",
+     "CI 77492",
+     "CI 56300",
+     "CI 77266",
+     "CI 173995"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho Magenta": {
+    "hex": "#481143",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 23",
+    "pigments": [
+     "CI 77891",
+     "CI 173995",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho Peach": {
+    "hex": "#DD626B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 12",
+    "pigments": [
+     "CI 77891",
+     "CI 12475",
+     "CI 56300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho Pink": {
+    "hex": "#A53A4C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 12",
+    "pigments": [
+     "CI 77891",
+     "CI 77491",
+     "CI 173995"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pancho White v2": {
+    "hex": "#FFFFFF",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 8",
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pastel Green 1": {
+    "hex": "#53D1A9",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 17",
+    "pigments": [
+     "CI 77891",
+     "CI 74265"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pastel Green 2": {
+    "hex": "#009E64",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 17",
+    "pigments": [
+     "CI 77891",
+     "CI 74265"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Peach": {
+    "pigments": [
+     "CI 77891",
+     "CI 561170",
+     "CI 56110",
+     "CI 21290"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Pure Orange": {
+    "hex": "#F04600",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 13",
+    "pigments": [
+     "CI 561170",
+     "CI 11780"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Pure Yellow": {
+    "hex": "#FFFF00",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 15",
+    "pigments": [
+     "CI 56300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Red 1": {
+    "hex": "#A40000",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 9",
+    "pigments": [
+     "CI 12475",
+     "CI 56110",
+     "CI 561300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Red 2": {
+    "hex": "#860002",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 9",
+    "pigments": [
+     "CI 56110",
+     "CI 73907",
+     "CI 561300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Rose": {
+    "hex": "#C42129",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 10",
+    "pigments": [
+     "CI 56110",
+     "CI 77891",
+     "CI 73907",
+     "CI 11780"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Sasha O'Kharin - B-1": {
+    "pigments": [
+     "CI 77891",
+     "CI 77492",
+     "CI 77491",
+     "CI 56110",
+     "CI 56300",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - B-2": {
+    "pigments": [
+     "CI 77891",
+     "CI 561170",
+     "CI 56300",
+     "CI 73907",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - B-3": {
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 77492",
+     "CI 73907",
+     "CI 77266",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - B-4": {
+    "pigments": [
+     "CI 77891",
+     "CI 77266",
+     "CI 56300",
+     "CI 21290",
+     "CI 56110",
+     "CI 73907"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - G-1": {
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 56110",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - G-2": {
+    "pigments": [
+     "CI 77891",
+     "CI 11780",
+     "CI 56300",
+     "CI 77492",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - G-3": {
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 12475",
+     "CI 77266",
+     "CI 73907"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - G-4": {
+    "pigments": [
+     "CI 56300",
+     "CI 77266",
+     "CI 77891",
+     "CI 12475",
+     "CI 73907"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - R-1": {
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 77492",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - R-2": {
+    "pigments": [
+     "CI 77891",
+     "CI 77491",
+     "CI 56300",
+     "CI 56110",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - R-3": {
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 77491",
+     "CI 56110",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - R-4": {
+    "pigments": [
+     "CI 56300",
+     "CI 12475",
+     "CI 73907",
+     "CI 77266",
+     "CI 561300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - Y-1": {
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 77491",
+     "CI 77492"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - Y-2": {
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 77492",
+     "CI 56110",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - Y-3": {
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 173995",
+     "CI 77492",
+     "CI 77491",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Sasha O'Kharin - Y-4": {
+    "pigments": [
+     "CI 56300",
+     "CI 56110",
+     "CI 77891",
+     "CI 77266",
+     "CI 73907"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Silvano Fiato - Black": {
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Silvano Fiato - Dark": {
+    "pigments": [
+     "CI 77266",
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Silvano Fiato - Extra Light": {
+    "pigments": [
+     "CI 77891",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Silvano Fiato - Extreme Black": {
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Silvano Fiato - Light": {
+    "pigments": [
+     "CI 77266",
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   },
+   "Snap Dragon": {
+    "hex": "#F15822",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 14",
+    "pigments": [
+     "CI 56300",
+     "CI 77891",
+     "CI 561170",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Straight Green": {
+    "hex": "#002116",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 18",
+    "pigments": [
+     "CI 74265"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Straight White": {
+    "hex": "#FDFEFA",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
+    "confidence": "alta",
+    "line": "Limitless",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 7",
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
+   },
+   "Tommy's Yellow": {
+    "pigments": [
+     "CI 56300",
+     "CI 77891",
+     "CI 561170"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
+    "line": "Limitless"
+   }
+  },
+  "Unistar Colours": {
+   "Arctic Mist": {
+    "hex": "#5775B8",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Athletic Gold": {
+    "hex": "#FCDF58",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Banana Yellow": {
+    "hex": "#F2E8C3",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Basic Brown": {
+    "hex": "#431610",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Basic Brown 2": {
+    "hex": "#351911",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Basic Red": {
+    "hex": "#C03E29",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Basic Yellow": {
+    "hex": "#FEED53",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Battleship Blue": {
+    "hex": "#506D76",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Beetroot Purple": {
+    "hex": "#913756",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Beige": {
+    "hex": "#E6BF94",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Berry Splash": {
+    "hex": "#951731",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Blending White": {
+    "hex": "#FFFFFF",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Blue Clouds": {
+    "hex": "#C0D6EE",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Blue Gray 1": {
+    "hex": "#4D5660",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Blue Gray 2": {
+    "hex": "#333C45",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Blue Gray 3": {
+    "hex": "#4E545B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Blue Gray 4": {
+    "hex": "#262E41",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Blue Gray 5": {
+    "hex": "#313B45",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Brick Wall": {
+    "hex": "#763320",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Bubblegum Pink": {
+    "hex": "#B27C8C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Carnation Hue": {
+    "hex": "#F9C6AC",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Chocolate": {
+    "hex": "#371A15",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Coral 2": {
+    "hex": "#CD3E42",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Coral Red": {
+    "hex": "#B16551",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Coral Whisper": {
+    "hex": "#DC5D47",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Cosmic Blue": {
+    "hex": "#344289",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Dark Blue": {
+    "hex": "#1768A6",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Dark Green": {
+    "hex": "#495741",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Dark Ochre": {
+    "hex": "#936317",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Deep Lagoon": {
+    "hex": "#5D767A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Eggplant": {
+    "hex": "#432660",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Ember Flare": {
+    "hex": "#812B1C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Flamingo Pink": {
+    "hex": "#E73056",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Foxglove Pink": {
+    "hex": "#7E1742",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Galactic Echo": {
+    "hex": "#241E47",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Garden Fresh": {
+    "hex": "#8DA56C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Golden Yellow": {
+    "hex": "#F6B826",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Green Whisper": {
+    "hex": "#96AB4B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Heavy White": {
+    "hex": "#FFFFFF",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Hot Pink": {
+    "hex": "#A34156",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Inferno Blaze": {
+    "hex": "#EE7321",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Insekt Bright Blue": {
+    "hex": "#C1D4E3",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Insekt Deep Blue": {
+    "hex": "#194090",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Insekt True Blue": {
+    "hex": "#6EABDB",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Light Brown": {
+    "hex": "#7C6B4E",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Light Grayish Green": {
+    "hex": "#8E9E9D",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Light Green": {
+    "hex": "#ADD6B6",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Melon Orange": {
+    "hex": "#FABC58",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Mint Green": {
+    "hex": "#B0D9C6",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Misty Green": {
+    "hex": "#6A6E60",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Neon Pink": {
+    "hex": "#E61858",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Nightshade Blue": {
+    "hex": "#211B43",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Ocean Breeze": {
+    "hex": "#7888BC",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Ocean Wave": {
+    "hex": "#233160",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Olive": {
+    "hex": "#707551",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Orange": {
+    "hex": "#F28A0D",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Pink": {
+    "hex": "#E61858",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Process Blue": {
+    "hex": "#5874B7",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Pure Orange": {
+    "hex": "#E19A2C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Red Orange": {
+    "hex": "#B94421",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Ruby": {
+    "hex": "#8C2E2E",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Sage Purple": {
+    "hex": "#AA92C2",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Salmon": {
+    "hex": "#C73B4B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Shocking Pink": {
+    "hex": "#E6203E",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Skintone 1": {
+    "hex": "#BC858B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Skintone 10": {
+    "hex": "#67544F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Skintone 11": {
+    "hex": "#402021",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Skintone 12": {
+    "hex": "#271814",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Skintone 13": {
+    "hex": "#E1D5C7",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Skintone 2": {
+    "hex": "#9F866F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Skintone 3": {
+    "hex": "#956D53",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Skintone 4": {
+    "hex": "#A9836B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Skintone 5": {
+    "hex": "#CCB5AF",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Skintone 6": {
+    "hex": "#B2947C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Skintone 7": {
+    "hex": "#C7BDBA",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Skintone 8": {
+    "hex": "#A38E73",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Soft Pale Green": {
+    "hex": "#7F855F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Spicy Mustard": {
+    "hex": "#B6950D",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Sweet Raspberry": {
+    "hex": "#944852",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Tan": {
+    "hex": "#EBCA9F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Teal": {
+    "hex": "#83AC9F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Tobacco Brown": {
+    "hex": "#6B4F3A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Tomato Red": {
+    "hex": "#7F1B01",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Top Basic Coral": {
+    "hex": "#A92D24",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Top Basic Dark Blue": {
+    "hex": "#1F1F41",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Top Basic Dark Red": {
+    "hex": "#6A230E",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Top Basic Green Dark": {
+    "hex": "#46712C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Top Basic Green Light": {
+    "hex": "#4E8230",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Top Basic Light Orange": {
+    "hex": "#DA7C25",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Top Basic Orange": {
+    "hex": "#E7580E",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Top Basic Red": {
+    "hex": "#C62D1F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Top Basic White": {
+    "hex": "#FFFFFF",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Top Basic Yellow": {
+    "hex": "#EDB24A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   },
+   "Very Light Pink": {
+    "hex": "#CB8F9B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://unistarink.com/",
+    "confidence": "alta",
+    "note": "Hex publicado por el fabricante en unistarink.com"
+   }
+  },
+  "Kuro Sumi Imperial": {
+   "Alps Ice Blue": {
+    "hex": "#76B9CB",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 69800",
+     "CI 74265"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Alps Shadow V2": {
+    "hex": "#286882",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 74265",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Angel Greywash": {
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Atlantic": {
+    "hex": "#305AA8",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Blossom Fuchsia": {
+    "pigments": [
+     "CI 73907",
+     "CI 77891",
+     "CI 56300"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Blue Breath": {
+    "hex": "#A4C3E3",
+    "source": "foto-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/Kuro-Sumi-Imperial-Ink-Blue-Breath-22ml/en",
+    "confidence": "baja",
+    "line": "Imperial",
+    "note": "Foto oficial (aprox.) vía distribuidor: color del bote en la foto de producto",
+    "pigments": [
+     "CI 77891",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Calcite Grey": {
+    "hex": "#6E777D",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Clay Red": {
+    "hex": "#550F16",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 73907",
+     "CI 561300",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Crusader Red": {
+    "hex": "#AD1C22",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 12475"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Dai Lan": {
+    "hex": "#0C0E1A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 69800",
+     "CI 77891",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Deep Skin Tone": {
+    "pigments": [
+     "CI 77891",
+     "CI 77491",
+     "CI 56300",
+     "CI 56110",
+     "CI 77266",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Demon Black": {
+    "hex": "#070809",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Devil Black": {
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Dolomite Grey": {
+    "hex": "#A7ADAE",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Egyptian Sand": {
+    "hex": "#917137",
+    "source": "foto-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/Kuro-Sumi-Imperial-Ink-Egyptian-Sand-22ml/en",
+    "confidence": "baja",
+    "line": "Imperial",
+    "note": "Foto oficial (aprox.) vía distribuidor: color del bote en la foto de producto",
+    "pigments": [
+     "CI 77492",
+     "CI 77891",
+     "CI 69800",
+     "CI 12475"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Empire Red": {
+    "hex": "#BC4520",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 74265",
+     "CI 56300",
+     "CI 77891",
+     "CI 56110",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Empire Sunset": {
+    "hex": "#F25125",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 561170",
+     "CI 56300",
+     "CI 21290",
+     "CI 12475"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Fine Line Black": {
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Fir Green": {
+    "hex": "#144124",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 74265",
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Florentine Roof": {
+    "hex": "#91373A",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77491",
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Genetic Blue": {
+    "pigments": [
+     "CI 77891",
+     "CI 69800",
+     "CI 74265",
+     "CI 21290"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Golden Lemon": {
+    "hex": "#F09017",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 56300",
+     "CI 77891",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Goth Grey": {
+    "hex": "#404A54",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Green Snake": {
+    "hex": "#76B44B",
+    "source": "foto-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/Kuro-Sumi-Imperial-Ink-Green-Snake-22ml/en",
+    "confidence": "baja",
+    "line": "Imperial",
+    "note": "Foto oficial (aprox.) vía distribuidor: color del bote en la foto de producto",
+    "pigments": [
+     "CI 77891",
+     "CI 21290",
+     "CI 74265",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Grey Leaves": {
+    "hex": "#5B967C",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 69800",
+     "CI 74265",
+     "CI 21290",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Heaven White": {
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Hell Black": {
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Imperial Outlining": {
+    "hex": "#0A0B0D",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Imperial White": {
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Jade Teal V2": {
+    "hex": "#026160",
+    "source": "foto-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/Kuro-Sumi-Imperial-Ink-Jade-Teal-V2-22ml/en",
+    "confidence": "baja",
+    "line": "Imperial",
+    "note": "Foto oficial (aprox.) vía distribuidor: color del bote en la foto de producto",
+    "pigments": [
+     "CI 77891",
+     "CI 74265",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Khaki Grey": {
+    "hex": "#4B5857",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 77266",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Kiiro Yellow": {
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 21290"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Kin Brown": {
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 56110",
+     "CI 561300",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Klein Blue": {
+    "hex": "#252B5F",
+    "source": "foto-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/Kuro-Sumi-Imperial-Ink-Klein-Blue-22ml/en",
+    "confidence": "baja",
+    "line": "Imperial",
+    "note": "Foto oficial (aprox.) vía distribuidor: color del bote en la foto de producto",
+    "pigments": [
+     "CI 77891",
+     "CI 69800",
+     "CI 173995"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Lavender Secret": {
+    "hex": "#722F91",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Lilac Purple": {
+    "hex": "#8448A9",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Limestone Grey": {
+    "hex": "#252C36",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Loyal Gold": {
+    "hex": "#EFB717",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 56300",
+     "CI 77891",
+     "CI 12475"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Mango Pulp": {
+    "hex": "#E78000",
+    "source": "foto-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/Kuro-Sumi-Imperial-Ink-Mango-Pulp-22ml/en",
+    "confidence": "baja",
+    "line": "Imperial",
+    "note": "Foto oficial (aprox.) vía distribuidor: color del bote en la foto de producto",
+    "pigments": [
+     "CI 56300",
+     "CI 561170"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Marble Black": {
+    "hex": "#0B0D0E",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77266",
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Marble White": {
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Matcha Tea V2": {
+    "hex": "#274D23",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 21290",
+     "CI 74265",
+     "CI 77891",
+     "CI 69800",
+     "CI 561170"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Noble Pink": {
+    "hex": "#A8105E",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 73907",
+     "CI 561300",
+     "CI 173995"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Norway Woods": {
+    "hex": "#1B4657",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 74265",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Ochre Burn": {
+    "hex": "#631A16",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 56110",
+     "CI 56300",
+     "CI 77491",
+     "CI 21290",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Ochre Skin": {
+    "hex": "#BF6B51",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 77492",
+     "CI 77491"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Orange Ochre": {
+    "hex": "#CE5440",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 561170",
+     "CI 77491",
+     "CI 56300",
+     "CI 21290"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Pansy": {
+    "hex": "#0E0F1E",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Peony Pink": {
+    "hex": "#BC4966",
+    "source": "foto-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/Kuro-Sumi-Imperial-Ink-Peony-Pink-22ml/en",
+    "confidence": "baja",
+    "line": "Imperial",
+    "note": "Foto oficial (aprox.) vía distribuidor: color del bote en la foto de producto",
+    "pigments": [
+     "CI 77891",
+     "CI 12475"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Peony Red": {
+    "hex": "#DD1A42",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Pine Green": {
+    "hex": "#174E2B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 74265",
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Robe Gold V2": {
+    "hex": "#956B34",
+    "source": "foto-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/Kuro-Sumi-Imperial-Ink-Robe-Gold-V2-22ml/en",
+    "confidence": "baja",
+    "line": "Imperial",
+    "note": "Foto oficial (aprox.) vía distribuidor: color del bote en la foto de producto",
+    "pigments": [
+     "CI 77891",
+     "CI 56300",
+     "CI 77492",
+     "CI 12475",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Rosa Rosa": {
+    "hex": "#F25278",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 561170",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Saint Greywash": {
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Salmon": {
+    "hex": "#C5432E",
+    "source": "foto-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/Kuro-Sumi-Imperial-Ink-Salmon-22ml/en",
+    "confidence": "baja",
+    "line": "Imperial",
+    "note": "Foto oficial (aprox.) vía distribuidor: color del bote en la foto de producto",
+    "pigments": [
+     "CI 77891",
+     "CI 11780",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Serpentine Grey": {
+    "hex": "#4D565E",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Shadow Red": {
+    "hex": "#301815",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 56110",
+     "CI 21290",
+     "CI 77266",
+     "CI 77891",
+     "CI 11780"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Sinner Greywash": {
+    "pigments": [
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Songshi Teal": {
+    "hex": "#2E827B",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 74265",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Soy Gold": {
+    "hex": "#C98E27",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77492",
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Spring Green": {
+    "hex": "#074F18",
+    "source": "foto-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/Kuro-Sumi-Imperial-Ink-Spring-Green-22ml/en",
+    "confidence": "baja",
+    "line": "Imperial",
+    "note": "Foto oficial (aprox.) vía distribuidor: color del bote en la foto de producto",
+    "pigments": [
+     "CI 74265",
+     "CI 21290"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Tulip Orange": {
+    "hex": "#DE2B23",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 561170",
+     "CI 12475",
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Tyrian Purple": {
+    "hex": "#471B4F",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Ultramarine": {
+    "hex": "#264180",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 77891",
+     "CI 69800"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   },
+   "Warm Skin Tone": {
+    "pigments": [
+     "CI 77891",
+     "CI 77492",
+     "CI 77491",
+     "CI 77266"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
+    "line": "Imperial"
+   },
+   "Warrior Red": {
+    "hex": "#BA1D24",
+    "source": "carta-oficial",
+    "sourceUrl": "https://www.nordictattoosupplies.com/REACH-Database/Kuro-Sumi",
+    "confidence": "media",
+    "line": "Imperial",
+    "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
+    "pigments": [
+     "CI 56110"
+    ],
+    "pigmentsStatus": "publicados",
+    "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
+   }
+  },
+  "Kokkai Sumi": {
+   "Akaneiro Red": {
+    "hex": "#461009",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/akaneiro-red-reach-compliant",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 49), revisar",
+    "productUrl": "https://kokkaisumi.com/products/akaneiro-red-reach-compliant"
+   },
+   "Algae": {
+    "hex": "#8C9A7A",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/algae-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/algae-reach-compliant"
+   },
+   "Atsui Pink": {
+    "hex": "#CB3348",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/atsui-pink-reach-compliant",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 36), revisar",
+    "productUrl": "https://kokkaisumi.com/products/atsui-pink-reach-compliant"
+   },
+   "Blood Star": {
+    "hex": "#F12B3F",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/blood-star-reach-compliant",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 40), revisar",
+    "productUrl": "https://kokkaisumi.com/products/blood-star-reach-compliant"
+   },
+   "Deep Blue Sea": {
+    "hex": "#030423",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/deep-blue-sea-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/deep-blue-sea-reach-compliant"
+   },
+   "Deep Fuchsia": {
+    "hex": "#984673",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/deep-fuchsia-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/deep-fuchsia-reach-compliant"
+   },
+   "Emerald Sea": {
+    "hex": "#032312",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/emerald-sea-reach-compliant",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 50), revisar",
+    "productUrl": "https://kokkaisumi.com/products/emerald-sea-reach-compliant"
+   },
+   "Hannya Red": {
+    "hex": "#D80912",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/hannya-red-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/hannya-red-reach-compliant"
+   },
+   "Jade": {
+    "hex": "#04411A",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/jade-reach-compliant",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 38), revisar",
+    "productUrl": "https://kokkaisumi.com/products/jade-reach-compliant"
+   },
+   "Kaiyo Green": {
+    "hex": "#2C7564",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/kaiyo-green-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/kaiyo-green-reach-compliant"
+   },
+   "Koi Red": {
+    "hex": "#BB020D",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/koi-red-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/koi-red-reach-compliant"
+   },
+   "Magenta Dottyback": {
+    "hex": "#A84F83",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/magenta-dottyback-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/magenta-dottyback-reach-compliant"
+   },
+   "Mizu Blue": {
+    "hex": "#45A7A3",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/mizu-blue-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/mizu-blue-reach-compliant"
+   },
+   "Momo Coral": {
+    "hex": "#F55F6C",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/momo-coral-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/momo-coral-reach-compliant"
+   },
+   "Murasaki Mist": {
+    "hex": "#976CA6",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/murasaki-mist-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/murasaki-mist-reach-compliant"
+   },
+   "Pink Horizon": {
+    "hex": "#DC5D71",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/pink-horizon-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/pink-horizon-reach-compliant"
+   },
+   "Purple Starfish": {
+    "hex": "#501A82",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/purple-starfish-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/purple-starfish-reach-compliant"
+   },
+   "Purple Urchin": {
+    "hex": "#473D55",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/purple-urchin-reach-compliant",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 44), revisar",
+    "productUrl": "https://kokkaisumi.com/products/purple-urchin-reach-compliant"
+   },
+   "Red Tide": {
+    "hex": "#930608",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/red-tide-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/red-tide-reach-compliant"
+   },
+   "Sakura Pink": {
+    "hex": "#D85D84",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/sakura-pink-reach-compliant",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 39), revisar",
+    "productUrl": "https://kokkaisumi.com/products/sakura-pink-reach-compliant"
+   },
+   "Salmon Orange": {
+    "hex": "#F3440D",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/salmon-orange-reach-compliant",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 54), revisar",
+    "productUrl": "https://kokkaisumi.com/products/salmon-orange-reach-compliant"
+   },
+   "Scarlet Wave": {
+    "hex": "#800408",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/scarlet-wave-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/scarlet-wave-reach-compliant"
+   },
+   "Sea Anemone Violet": {
+    "hex": "#4C0448",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/sea-anemone-violet-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/sea-anemone-violet-reach-compliant"
+   },
+   "Sea Dragon Green": {
+    "hex": "#0E4A3B",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/sea-dragon-green-reach-compliant",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 43), revisar",
+    "productUrl": "https://kokkaisumi.com/products/sea-dragon-green-reach-compliant"
+   },
+   "Sea Grass": {
+    "hex": "#097C36",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/sea-grass-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/sea-grass-reach-compliant"
+   },
+   "Seal Brown": {
+    "hex": "#381612",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/seal-brown-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/seal-brown-reach-compliant"
+   },
+   "Sunbeam": {
+    "hex": "#F2D431",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/sunbeam-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/sunbeam-reach-compliant"
+   },
+   "Sunken Treasure": {
+    "hex": "#F98002",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/sunken-treasure-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/sunken-treasure-reach-compliant"
+   },
+   "Sunset Orange": {
+    "hex": "#F83603",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/sunset-orange-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/sunset-orange-reach-compliant"
+   },
+   "Taiyo Yellow": {
+    "hex": "#FCB811",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/taiyo-yellow-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/taiyo-yellow-reach-compliant"
+   },
+   "Tan Line": {
+    "hex": "#BD987B",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/tan-line-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/tan-line-reach-compliant"
+   },
+   "Tide Teal": {
+    "hex": "#143A4B",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/tide-teal-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/tide-teal-reach-compliant"
+   },
+   "Ultramarine": {
+    "hex": "#3771BB",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/ultramarine-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/ultramarine-reach-compliant"
+   },
+   "Umi Blue": {
+    "hex": "#172C7E",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/umi-blue-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/umi-blue-reach-compliant"
+   },
+   "Wasabi Wave": {
+    "hex": "#84C23A",
+    "source": "foto-oficial",
+    "sourceUrl": "https://kokkaisumi.com/products/wasabi-wave-reach-compliant",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://kokkaisumi.com/products/wasabi-wave-reach-compliant"
+   }
+  },
+  "Intenze": {
+   "Gen-Z 19 Color - Bright Red": {
+    "hex": "#C51E26",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-bright-red",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-bright-red"
+   },
+   "Gen-Z 19 Color - Golden Yellow": {
+    "hex": "#FAAD2B",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-golden-yellow",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-golden-yellow"
+   },
+   "Gen-Z 19 Color - Hard Orange": {
+    "hex": "#E55038",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-hard-orange",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-hard-orange"
+   },
+   "Gen-Z 19 Color - Lemon Yellow": {
+    "hex": "#FAD629",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-lemon-yellow",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-lemon-yellow"
+   },
+   "Gen-Z 19 Color - Light Magenta": {
+    "hex": "#9C1C68",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-light-magenta",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-light-magenta"
+   },
+   "Gen-Z 19 Color - Soft Orange": {
+    "hex": "#F94F25",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-soft-orange",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-soft-orange"
+   },
+   "Gen-Z Blue Sky": {
+    "hex": "#347CB4",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/blue-sky-tattoo-ink",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; la foto es de la versión no UE del mismo nombre",
+    "productUrl": "https://intenzetattooink.com/products/blue-sky-tattoo-ink"
+   },
+   "Gen-Z Color Lining - Magenta": {
+    "hex": "#9E2174",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-lining-magenta",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-lining-magenta"
+   },
+   "Gen-Z Color Lining - Red Light": {
+    "hex": "#F91E14",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-lining-red-light",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 62), revisar",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-lining-red-light"
+   },
+   "Gen-Z Color Lining - Yellow": {
+    "hex": "#F1B93E",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/intenze-lining-yellow-color-lining-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; la foto es de la versión no UE del mismo nombre",
+    "productUrl": "https://intenzetattooink.com/products/intenze-lining-yellow-color-lining-series"
+   },
+   "Gen-Z Pastel Color - Banana Cream": {
+    "hex": "#F1D332",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-banana-cream",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 48), revisar",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-banana-cream"
+   },
+   "Gen-Z Pastel Color - Creamsicle": {
+    "hex": "#EF8D27",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-creamsicle",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 56), revisar",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-creamsicle"
+   },
+   "Gen-Z Pastel Color - Just Pink": {
+    "hex": "#E5B5D9",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-just-pink",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-just-pink"
+   },
+   "Gen-Z Pastel Color - Peach": {
+    "hex": "#F08426",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-peach",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 62), revisar",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-peach"
+   },
+   "Gen-Z Pastel Color - Rose Pink": {
+    "hex": "#EA97B5",
+    "source": "foto-oficial",
+    "sourceUrl": "https://intenzetattooink.com/products/gen-z-rose-pink",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://intenzetattooink.com/products/gen-z-rose-pink"
+   }
+  },
+  "Raw Platinum Pigments": {
+   "Agave": {
+    "hex": "#666642",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/agave",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/agave"
+   },
+   "Anna Banana": {
+    "hex": "#ECDB53",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/anna-banana-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/anna-banana-platinum-series"
+   },
+   "Avocado": {
+    "hex": "#7D783E",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/avocado-platinum-series-1",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/avocado-platinum-series-1"
+   },
+   "Baja Blast": {
+    "hex": "#2F507D",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/baja-blast-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/baja-blast-platinum-series"
+   },
+   "Barney": {
+    "hex": "#6B64AC",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/barney-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/barney-platinum-series"
+   },
+   "Big Bird": {
+    "hex": "#D4AC13",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/big-bird-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/big-bird-platinum-series"
+   },
+   "Black Cherry": {
+    "hex": "#341C15",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/black-cherry-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/black-cherry-platinum-series"
+   },
+   "Blush": {
+    "hex": "#D95F70",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/blush-platinum-series",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 35), revisar",
+    "productUrl": "https://rawpigments.co/products/blush-platinum-series"
+   },
+   "Bubbalicious": {
+    "hex": "#A24F61",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/bubblicious",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; la foto es de la versión no UE del mismo nombre",
+    "productUrl": "https://rawpigments.co/products/bubblicious"
+   },
+   "Clockwork": {
+    "hex": "#D85713",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/clockwork-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/clockwork-platinum-series"
+   },
+   "Deja Blue": {
+    "hex": "#23408E",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/deja-blue-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/deja-blue-platinum-series"
+   },
+   "Gator Green": {
+    "hex": "#3E4032",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/gator-green-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/gator-green-platinum-series"
+   },
+   "Goblin Green": {
+    "hex": "#A0A361",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/goblin-green-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/goblin-green-platinum-series"
+   },
+   "Golden Nugget": {
+    "hex": "#E59B23",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/golden-nugget-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/golden-nugget-platinum-series"
+   },
+   "Hammerhead": {
+    "hex": "#316472",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/hammer-head-platinum",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 43), revisar",
+    "productUrl": "https://rawpigments.co/products/hammer-head-platinum"
+   },
+   "Jade": {
+    "hex": "#5E9580",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/jade-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/jade-platinum-series"
+   },
+   "James Brown": {
+    "hex": "#4C261F",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/james-brown-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/james-brown-platinum-series"
+   },
+   "Lavender": {
+    "hex": "#735BA5",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/lavender-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/lavender-platinum-series"
+   },
+   "Lemon Drop": {
+    "hex": "#E4CF30",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/lemodrop-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/lemodrop-platinum-series"
+   },
+   "Lilac": {
+    "hex": "#CABED4",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/lilac-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/lilac-platinum-series"
+   },
+   "Lotus": {
+    "hex": "#3C357A",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/lotus-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/lotus-platinum-series"
+   },
+   "Magenta": {
+    "hex": "#560911",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/magents-platinum-series",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 52), revisar",
+    "productUrl": "https://rawpigments.co/products/magents-platinum-series"
+   },
+   "Matador": {
+    "hex": "#9E0D14",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/matador-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/matador-platinum-series"
+   },
+   "Mauve": {
+    "hex": "#969CB8",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/mauve-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/mauve-platinum-series"
+   },
+   "Mint": {
+    "hex": "#B3CBBD",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/mint-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/mint-platinum-series"
+   },
+   "Ogre": {
+    "hex": "#547A59",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/ogre-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/ogre-platinum-series"
+   },
+   "Peach": {
+    "hex": "#EDE9B2",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/peach-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/peach-platinum-series"
+   },
+   "Pink Blossom": {
+    "hex": "#F0C8D6",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/blossom-platinum-series",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 36), revisar",
+    "productUrl": "https://rawpigments.co/products/blossom-platinum-series"
+   },
+   "Pink Slip": {
+    "hex": "#CE7A9B",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/pink-slip-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/pink-slip-platinum-series"
+   },
+   "Pinky": {
+    "hex": "#AC475B",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/dusty-rose-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/dusty-rose-platinum-series"
+   },
+   "Purple Jam": {
+    "hex": "#673D89",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/purple-haze-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/purple-haze-platinum-series"
+   },
+   "Red Rum": {
+    "hex": "#BB0F0E",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/red-rum-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/red-rum-platinum-series"
+   },
+   "Sangria": {
+    "hex": "#2E1614",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/shamrock-shake-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/shamrock-shake-platinum-series"
+   },
+   "Sewage": {
+    "hex": "#3F3C14",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/sewage-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/sewage-platinum-series"
+   },
+   "Shamrock Shake": {
+    "hex": "#84BAA8",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/seafoam-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/seafoam-platinum-series"
+   },
+   "Tangerine": {
+    "hex": "#D48157",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/tangerine-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/tangerine-platinum-series"
+   },
+   "Teal": {
+    "hex": "#0C4A51",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/teal-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/teal-platinum-series"
+   },
+   "Tropicana": {
+    "hex": "#E87836",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/tropicana-platinum-series",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://rawpigments.co/products/tropicana-platinum-series"
+   },
+   "Violet": {
+    "hex": "#2B1524",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/violet-platinum-series",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 57), revisar",
+    "productUrl": "https://rawpigments.co/products/violet-platinum-series"
+   },
+   "Yellow Oxide": {
+    "hex": "#93710F",
+    "source": "foto-oficial",
+    "sourceUrl": "https://rawpigments.co/products/yellow-oxide",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 40), revisar",
+    "productUrl": "https://rawpigments.co/products/yellow-oxide"
+   }
+  },
+  "Dynamic Color (Platinum)": {
+   "Atomic Green": {
+    "hex": "#D7D616",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/atomic-green-dynamic-platinum",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 42), revisar",
+    "productUrl": "https://dynamiccolor.com/products/atomic-green-dynamic-platinum"
+   },
+   "Azure Blue": {
+    "hex": "#1E63B5",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/azure-blue-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/azure-blue-dynamic-platinum"
+   },
+   "Baby Blue": {
+    "hex": "#4AC8D5",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/baby-blue-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/baby-blue-dynamic-platinum"
+   },
+   "Blue Abyss": {
+    "hex": "#494755",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/blue-abyss-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/blue-abyss-dynamic-platinum"
+   },
+   "Bright Orange": {
+    "hex": "#F98925",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/bright-orange-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/bright-orange-dynamic-platinum"
+   },
+   "Brown": {
+    "hex": "#834433",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/brown-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/brown-dynamic-platinum"
+   },
+   "Candy Apple Red": {
+    "hex": "#C3382E",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/candy-apple-red-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/candy-apple-red-dynamic-platinum"
+   },
+   "Carrot Orange": {
+    "hex": "#E95925",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/carrot-orange-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/carrot-orange-dynamic-platinum"
+   },
+   "Chocolate": {
+    "hex": "#56423C",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/chocolate-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/chocolate-dynamic-platinum"
+   },
+   "Cobalt Blue": {
+    "hex": "#2361A9",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/cobalt-blue-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/cobalt-blue-dynamic-platinum"
+   },
+   "Crimson Red": {
+    "hex": "#BE342E",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/crimson-red-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/crimson-red-dynamic-platinum"
+   },
+   "Deep Pink": {
+    "hex": "#EC4546",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/deep-pink-dynamic-platinum",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 38), revisar",
+    "productUrl": "https://dynamiccolor.com/products/deep-pink-dynamic-platinum"
+   },
+   "Emerald Green": {
+    "hex": "#359480",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/emerald-green-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/emerald-green-dynamic-platinum"
+   },
+   "Forest Green": {
+    "hex": "#4A6047",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/forest-green-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/forest-green-dynamic-platinum"
+   },
+   "Highlighter Yellow": {
+    "hex": "#F8CA12",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/highlighter-yellow-viking-dynamic",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/highlighter-yellow-viking-dynamic"
+   },
+   "Lavender": {
+    "hex": "#DDC2E1",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/lavender-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/lavender-dynamic-platinum"
+   },
+   "Mint": {
+    "hex": "#B1E8DF",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/mint-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/mint-dynamic-platinum"
+   },
+   "Nude": {
+    "hex": "#DD9B7D",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/nude-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/nude-dynamic-platinum"
+   },
+   "Pink": {
+    "hex": "#E2363B",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/pink-dynamic-platinum",
+    "confidence": "baja",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante; lejos de lo que sugiere el nombre (ΔE 48), revisar",
+    "productUrl": "https://dynamiccolor.com/products/pink-dynamic-platinum"
+   },
+   "Pure Red": {
+    "hex": "#C72F28",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/pure-red-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/pure-red-dynamic-platinum"
+   },
+   "Purple": {
+    "hex": "#6E5CAC",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/purple-viking-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/purple-viking-dynamic-platinum"
+   },
+   "Red Grape": {
+    "hex": "#CA4489",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/red-grape-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/red-grape-dynamic-platinum"
+   },
+   "Ruby Port": {
+    "hex": "#69212F",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/ruby-port-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/ruby-port-dynamic-platinum"
+   },
+   "Scarlet Red": {
+    "hex": "#CA493A",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/scarlet-red-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/scarlet-red-dynamic-platinum"
+   },
+   "Sedona Orange": {
+    "hex": "#DF432A",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/sedona-orange-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/sedona-orange-dynamic-platinum"
+   },
+   "Skin": {
+    "hex": "#E1A991",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/skin-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/skin-dynamic-platinum"
+   },
+   "Sunflower Yellow": {
+    "hex": "#FBC503",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/sunflower-yellow-dynamic-platinum",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/sunflower-yellow-dynamic-platinum"
+   }
+  },
+  "Viking Ink by Dynamic": {
+   "Highlighter Yellow": {
+    "hex": "#F9CA11",
+    "source": "foto-oficial",
+    "sourceUrl": "https://dynamiccolor.com/products/highlighter-yellow-viking-dynamic",
+    "confidence": "media",
+    "note": "Foto oficial (aprox.): color del bote o la muestra en la foto de producto de la web del fabricante",
+    "productUrl": "https://dynamiccolor.com/products/highlighter-yellow-viking-dynamic"
+   }
+  }
+ }
+}
