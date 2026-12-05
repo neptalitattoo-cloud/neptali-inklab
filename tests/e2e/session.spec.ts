@@ -1183,6 +1183,70 @@ for (const example of [
   })
 }
 
+test('pantalla completa nativa: salir sin keydown cierra aunque el evento de entrada llegue tarde o mezclado', async ({ page, browserName, isMobile }) => {
+  // Mobile WebKit (like Safari on iPhone) drops the Fullscreen API, fakes included: there the screen
+  // is only the fixed dialog, covered by «el diálogo fijo distingue arrastre y zoom…».
+  test.skip(browserName === 'webkit' && isMobile, 'sin API de pantalla completa en WebKit móvil')
+  // WebKit: Escape leaves native fullscreen without a keydown, and the entering `fullscreenchange`
+  // can be dispatched only after that, so every event reads «not fullscreen». Deterministic fake:
+  // the promise resolves at once and the events wait in a queue until the test flushes them.
+  await page.addInitScript(() => {
+    let current: Element | null = null
+    let queued = 0
+    const flush = () => { for (; queued > 0; queued--) document.dispatchEvent(new Event('fullscreenchange')) }
+    Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => true, configurable: true })
+    Object.defineProperty(Document.prototype, 'fullscreenElement', { get: () => current, configurable: true })
+    Object.defineProperty(Element.prototype, 'requestFullscreen', {
+      configurable: true,
+      value(this: Element) { current = this; queued++; return Promise.resolve() },
+    })
+    Object.defineProperty(Document.prototype, 'exitFullscreen', {
+      configurable: true,
+      value() { current = null; queued++; return Promise.resolve() },
+    })
+    Object.assign(window, {
+      fakeFullscreen: {
+        flush,
+        /** The browser's own Escape: out of fullscreen, no keydown, then the queued events. */
+        escape() { if (current) { current = null; queued++ } flush() },
+        active: () => current !== null,
+      },
+    })
+  })
+  type Fake = { fakeFullscreen: { flush(): void, escape(): void, active(): boolean } }
+  const fake = (action: 'flush' | 'escape') => page.evaluate((name) => (window as unknown as Fake).fakeFullscreen[name](), action)
+  const active = () => page.evaluate(() => (window as unknown as Fake).fakeFullscreen.active())
+  await open(page)
+  await page.locator('#image-input').setInputFiles(grayFile())
+  await page.locator('#gray-limit').selectOption('2')
+  await expect(page.locator('#palette-count')).toHaveText('Detectadas 2 capas')
+  await saved(page)
+  const dialog = page.getByRole('dialog', { name: 'Cuentagotas' })
+
+  // First opening: the entering event has not arrived yet when the browser's Escape leaves fullscreen.
+  await openDropper(page)
+  await expect(dialog).toBeVisible()
+  expect(await active()).toBe(true)
+  await fake('escape')
+  await expect(dialog).toBeHidden()
+
+  // «Salir» and reopen before the previous exit's event arrives: that late event must not close the new one.
+  await openDropper(page)
+  await fake('flush')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Salir', exact: true }).tap()
+  await expect(dialog).toBeHidden()
+  expect(await active()).toBe(false)
+  await openDropper(page)
+  await expect(dialog).toBeVisible()
+  await fake('flush')
+  await expect(dialog).toBeVisible()
+  expect(await active()).toBe(true)
+  // …and the browser's Escape in this opening still closes it.
+  await fake('escape')
+  await expect(dialog).toBeHidden()
+})
+
 test('el diálogo fijo distingue arrastre y zoom, permite elegir por teclado y excluye la reserva del total', async ({ page, context, browserName }) => {
   await page.addInitScript(() => {
     Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined })

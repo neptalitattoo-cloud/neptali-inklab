@@ -62,7 +62,10 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   let chosen: PaletteRow | undefined
   let suggestedNext: PaletteRow | undefined
   let inkChoices: LayerInk[] = []
+  // The screen has been in native fullscreen during the current opening (so leaving it closes the screen).
   let native = false
+  // Counts openings: a fullscreen request still pending from an earlier opening must not touch this one.
+  let opening = 0
   // «Ver original» shows the uploaded image only while it is held (pointer or Space/Enter).
   let showingOriginal = false
   let holdPointer: number | undefined
@@ -338,8 +341,15 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     onToggle(true)
     document.addEventListener('gesturestart', preventPageZoom, { passive: false })
     document.documentElement.classList.add('layer-screen-open')
+    native = false
+    const current = ++opening
     if (screen.requestFullscreen && doc.fullscreenEnabled) {
-      void screen.requestFullscreen().then(() => { if (!dialog.open) leaveNativeFullscreen() }).catch(() => {})
+      // WebKit may queue the entering `fullscreenchange` until after a quick Escape has already left
+      // fullscreen: then both events report «not fullscreen». The resolved promise is the reliable sign.
+      void screen.requestFullscreen().then(() => {
+        if (!dialog.open) leaveNativeFullscreen()
+        else if (current === opening && fullscreenElement() === screen) native = true
+      }).catch(() => {})
     } else {
       try { screen.webkitRequestFullscreen?.() } catch { /* The fixed dialog is already open. */ }
     }
@@ -400,6 +410,8 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     event.preventDefault()
   }
 
+  // Reads the current state, not the event's: a late exit event from the previous opening finds either
+  // this opening already in fullscreen or `native` still false (reset by open()), and closes nothing.
   function fullscreenChanged() {
     if (fullscreenElement() === screen) {
       if (!dialog.open) leaveNativeFullscreen()
