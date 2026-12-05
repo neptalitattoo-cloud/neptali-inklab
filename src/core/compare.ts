@@ -11,7 +11,7 @@
 // - La capa de papel (Gris 0) queda como reserva de piel en las dos vistas y no cuenta en la fidelidad.
 // - Fidelidad: ΔE00 medio ponderado por píxeles de cada capa frente al color de la capa en el mapa.
 import { deltaE2000, hexToRgb, labToHex, neutralHex, rgbToLab } from './color-space'
-import { MIX_PRESETS, OWNED_ITEMS, RESERVA_LABEL, type InventoryItem } from './inventory'
+import { MIX_PRESETS, OWNED_ITEMS, REFERENCE_HEX, RESERVA_LABEL, type InventoryItem } from './inventory'
 import { isPaperLayer } from './model'
 import type { FragmentMap, InkAssignment, Lab, LayerInk, PaletteEntry, Progress, SessionLogEntry } from './model'
 import type { PaletteRow } from './order'
@@ -31,10 +31,36 @@ export interface CatalogInk {
   size?: string
   inStock: boolean
   searchUrl: string
-  /** Aproximado por el nombre del producto, no es una muestra medida. */
+  /** Aproximado (carta oficial, foto oficial o nombre del producto, ver `source`), no es una muestra medida. */
   approxHex: string
   approxLab: Lab
-  confidence: 'media' | 'baja'
+  confidence: CatalogConfidence
+  // Campos opcionales del contrato de datos (docs/CATALOGO.md). Si faltan en el JSON se rellenan aquí.
+  /** Línea o serie del fabricante; undefined si el JSON no la trae. */
+  line?: string
+  /** Página del producto en la tienda; null si no se conoce (se usa searchUrl). */
+  productUrl: string | null
+  /** De dónde sale el color: 'estimado' si el JSON no lo dice. */
+  source: CatalogSource
+  sourceUrl: string | null
+  /** Pigmentos publicados (p. ej. «CI 77266»); null si no hay dato. */
+  pigments: string[] | null
+  pigmentsStatus: PigmentsStatus
+  /** 'ue-killer-ink': versión UE vendida por Killer Ink DE (por defecto en el catálogo de Killer Ink). */
+  reach: ReachStatus
+}
+
+export type CatalogConfidence = 'alta' | 'media' | 'baja'
+export type CatalogSource = 'carta-oficial' | 'foto-oficial' | 'estimado'
+export type PigmentsStatus = 'publicados' | 'no-publica' | 'desconocido'
+export type ReachStatus = 'ue-killer-ink' | 'restringida' | 'desconocido'
+
+/** Set de fábrica (opcional en el JSON): todas sus tintas se pueden añadir de una vez a Mis tintas. */
+export interface CatalogSet {
+  id: string
+  brand: string
+  name: string
+  inkIds: string[]
 }
 
 export type PickSource = 'propia' | 'mezcla' | 'reserva' | 'catalogo' | 'ninguna'
@@ -88,11 +114,19 @@ export const FIDELITY_LIMITS = { veryClose: 3, acceptable: 8 } as const
  */
 export const MIN_GAIN = 2
 
+/** Color de referencia de un negro o blanco propio sin hex ni equivalente en el catálogo (inventory.ts). */
+export { REFERENCE_HEX }
+
 /**
- * Color de referencia de un negro o blanco propio sin hex ni equivalente en el catálogo. Son los mismos
- * valores que usa scripts/catalogo-killer-ink.mjs para «black» y «white» (familias schwarz y weiss).
+ * Dos negros (L* < 25) o dos blancos (L* > 85) casi neutros (C* < 8). Sus colores salen del nombre
+ * («black», «white» y variantes #0A0A0A–#151515): cambiar uno por otro no es una mejora real, así que nunca
+ * se propone comprar otro negro o blanco en lugar del propio.
  */
-export const REFERENCE_HEX = { negro: '#151515', blanco: '#F6F6F2' } as const
+export function sameNeutralExtreme(first: Lab, second: Lab): boolean {
+  const neutral = (lab: Lab) => Math.hypot(lab.a, lab.b) < 8
+  if (!neutral(first) || !neutral(second)) return false
+  return (first.l < 25 && second.l < 25) || (first.l > 85 && second.l > 85)
+}
 
 const WHITE: Lab = { l: 100, a: 0, b: 0 }
 
@@ -104,21 +138,65 @@ const hexLab = (hex: string) => rgbToLab(...hexToRgb(hex))
 
 // ---------------------------------------------------------------- catálogo y marcas
 
-/** Convierte el JSON versionado (src/core/catalogo-killer-ink-completo.json) en tintas tipadas. */
-export function parseCatalog(raw: { inks: readonly unknown[] }): CatalogInk[] {
+type RawCatalog = { inks: readonly unknown[]; sets?: readonly unknown[]; provider?: unknown }
+
+const oneOf = <T extends string>(value: unknown, options: readonly T[], fallback: T): T =>
+  options.includes(value as T) ? value as T : fallback
+const text = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : undefined
+const httpUrl = (value: unknown) => {
+  const url = text(value)
+  return url && /^https?:\/\//i.test(url) ? url : null
+}
+
+/**
+ * Convierte el JSON versionado (src/core/catalogo-killer-ink-completo.json) en tintas tipadas. Los campos
+ * opcionales del contrato (line, productUrl, source, sourceUrl, pigments, pigmentsStatus, reach) toman
+ * valores por defecto si faltan: source 'estimado'; pigments null (sin dato) o [] (la marca no los
+ * publica); pigmentsStatus 'publicados' si hay pigmentos, 'no-publica' con la lista vacía y 'desconocido'
+ * si falta; reach 'ue-killer-ink' si el catálogo es de Killer Ink (lo vende Killer Ink DE, versión UE) y
+ * 'desconocido' si no.
+ */
+export function parseCatalog(raw: RawCatalog): CatalogInk[] {
+  const killerInk = raw.provider === undefined || /killer ink/i.test(String(raw.provider))
   return raw.inks.flatMap((value) => {
-    const ink = value as Partial<CatalogInk> & { approxLab?: Partial<Lab> }
+    const ink = value as Partial<Record<keyof CatalogInk, unknown>> & { approxLab?: Partial<Lab> }
     const lab = ink.approxLab
-    if (!ink.id || !ink.brand || !ink.name || !ink.approxHex || !/^#[0-9a-f]{6}$/i.test(ink.approxHex)) return []
-    const approxLab = lab && [lab.l, lab.a, lab.b].every(Number.isFinite) ? lab as Lab : hexLab(ink.approxHex)
+    const approxHex = text(ink.approxHex)
+    const id = text(ink.id), brand = text(ink.brand), name = text(ink.name)
+    if (!id || !brand || !name || !approxHex || !/^#[0-9a-f]{6}$/i.test(approxHex)) return []
+    const approxLab = lab && [lab.l, lab.a, lab.b].every(Number.isFinite) ? lab as Lab : hexLab(approxHex)
     // `families` (todas las de la tienda, la principal primero); los JSON antiguos solo traen `family`.
     const families = Array.isArray(ink.families) ? ink.families.filter((family): family is string => typeof family === 'string')
-      : ink.family ? [ink.family] : []
+      : typeof ink.family === 'string' ? [ink.family] : []
+    const pigments = Array.isArray(ink.pigments)
+      ? ink.pigments.filter((pigment): pigment is string => typeof pigment === 'string' && !!pigment.trim()).map((pigment) => pigment.trim())
+      : null
+    const pigmentsStatus = oneOf(ink.pigmentsStatus, ['publicados', 'no-publica', 'desconocido'] as const,
+      pigments?.length ? 'publicados' : pigments ? 'no-publica' : 'desconocido')
     return [{
-      id: ink.id, brand: ink.brand, name: ink.name, family: families[0] ?? '', families, size: ink.size,
-      inStock: ink.inStock !== false, searchUrl: ink.searchUrl ?? '', approxHex: ink.approxHex.toUpperCase(), approxLab,
-      confidence: ink.confidence === 'baja' ? 'baja' : 'media',
+      id, brand, name, family: families[0] ?? '', families, size: text(ink.size),
+      inStock: ink.inStock !== false, searchUrl: text(ink.searchUrl) ?? '', approxHex: approxHex.toUpperCase(), approxLab,
+      confidence: oneOf(ink.confidence, ['alta', 'media', 'baja'] as const, 'media'),
+      line: text(ink.line),
+      productUrl: httpUrl(ink.productUrl),
+      source: oneOf(ink.source, ['carta-oficial', 'foto-oficial', 'estimado'] as const, 'estimado'),
+      sourceUrl: httpUrl(ink.sourceUrl),
+      pigments,
+      pigmentsStatus,
+      reach: oneOf(ink.reach, ['ue-killer-ink', 'restringida', 'desconocido'] as const, killerInk ? 'ue-killer-ink' : 'desconocido'),
     }]
+  })
+}
+
+/** Sets de fábrica del JSON (opcional). Solo conserva las tintas que existen en el catálogo. */
+export function parseCatalogSets(raw: RawCatalog, inks: readonly CatalogInk[] = parseCatalog(raw)): CatalogSet[] {
+  if (!Array.isArray(raw.sets)) return []
+  const known = new Set(inks.map(({ id }) => id))
+  return raw.sets.flatMap((value) => {
+    const set = value as Partial<Record<keyof CatalogSet, unknown>>
+    const id = text(set.id), brand = text(set.brand), name = text(set.name)
+    const inkIds = Array.isArray(set.inkIds) ? set.inkIds.filter((ink): ink is string => typeof ink === 'string' && known.has(ink)) : []
+    return id && brand && name && inkIds.length ? [{ id, brand, name, inkIds: [...new Set(inkIds)] }] : []
   })
 }
 
@@ -146,7 +224,8 @@ export function nameKey(brand: string, name: string): string {
   return words(name.replace(/\d+\s*ml\b/gi, ' ')).filter((word) => !FILLER.has(word) && !brandWords.has(word)).join(' ')
 }
 
-const inkKey = (brand: string, name: string) => brandKey(brand) + '|' + nameKey(brand, name)
+/** Clave «marca|nombre» para reconocer la misma tinta en Mis tintas y en el catálogo. */
+export const inkKey = (brand: string, name: string) => brandKey(brand) + '|' + nameKey(brand, name)
 
 /**
  * El ítem propio (no wishlist: botes con o sin color, importados, manuales y diluyentes) que corresponde
@@ -396,7 +475,9 @@ export function catalogPick(entry: PaletteEntry, candidates: readonly CatalogCan
   const bestBuy = bestCandidate(target, candidates.filter(({ owned }) => !owned))
   let current: InkPick | undefined = mine?.owned ? mine : undefined
   if (bestOwned && (!current || current.score - bestOwned.score >= MIN_GAIN)) current = candidatePick(bestOwned)
-  if (bestBuy && (!current || current.score - bestBuy.score >= MIN_GAIN)) current = candidatePick(bestBuy)
+  if (bestBuy && (!current || (current.score - bestBuy.score >= MIN_GAIN && !sameNeutralExtreme(current.lab, bestBuy.lab)))) {
+    current = candidatePick(bestBuy)
+  }
   return current ?? nonePick(target)
 }
 

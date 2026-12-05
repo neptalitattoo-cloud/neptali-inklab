@@ -1,9 +1,10 @@
 // Estado compartido y piezas de interfaz de la comparación «Original · Mis tintas · Catálogo Killer Ink»
 // para la mesa de dibujo y el cuentagotas. El cálculo está en core/compare.ts.
-import { loadFullCatalog } from './core/catalog-full'
+import { buildZoneCards, type ZoneCard } from './core/cards'
+import { loadCatalogSets, loadFullCatalog } from './core/catalog-full'
 import {
   catalogBrands, compareLayers, displayHex, fidelity, fidelityLabel, layerAssignments, layerLut, MIN_GAIN, recolorPixels,
-  type CatalogInk, type CompareView, type Fidelity, type InkPick, type LayerComparison, type RecolorView,
+  type CatalogInk, type CatalogSet, type CompareView, type Fidelity, type InkPick, type LayerComparison, type RecolorView,
 } from './core/compare'
 import type { InventoryItem } from './core/inventory'
 import type { FragmentMap, Progress, Project, SessionLogEntry } from './core/model'
@@ -65,6 +66,9 @@ export class ComparisonStore {
   private log: readonly SessionLogEntry[] = []
   private progress: Readonly<Record<string, Progress>> = {}
   private cached?: LayerComparison[]
+  private cachedCards?: ZoneCard[]
+  /** Sets de fábrica del catálogo (vacío si el JSON no trae `sets`). */
+  sets: CatalogSet[] = []
   private base?: Uint32Array
   private image?: ImageData
   private slot?: { signature: string; canvas: HTMLCanvasElement }
@@ -74,7 +78,7 @@ export class ComparisonStore {
     const map = project?.map
     if (map !== this.map || raster !== this.raster) this.release()
     const log = project?.log ?? [], progress = project?.progress ?? {}
-    if (map !== this.map || rows !== this.rows || items !== this.items || log !== this.log || progress !== this.progress) this.cached = undefined
+    if (map !== this.map || rows !== this.rows || items !== this.items || log !== this.log || progress !== this.progress) this.invalidate()
     this.map = map
     this.raster = raster
     this.rows = rows
@@ -90,10 +94,11 @@ export class ComparisonStore {
   /** Descarga el catálogo completo (una vez). Avisa a los oyentes al terminar o fallar. */
   load(): Promise<void> {
     if (this.catalog) return Promise.resolve()
-    this.loading ??= loadFullCatalog().then((catalog) => {
+    this.loading ??= loadFullCatalog().then(async (catalog) => {
+      this.sets = await loadCatalogSets().catch(() => [])
       this.catalog = catalog
       this.error = undefined
-      this.cached = undefined
+      this.invalidate()
       this.notify()
     }, (error: unknown) => {
       this.loading = undefined
@@ -109,6 +114,24 @@ export class ComparisonStore {
 
   private notify() {
     for (const listener of this.listeners) listener()
+  }
+
+  private invalidate() {
+    this.cached = undefined
+    this.cachedCards = undefined
+  }
+
+  /**
+   * Cartas por zona (core/cards.ts) con las tintas disponibles, el catálogo (si ya llegó) y el filtro de
+   * marcas. Misma caché que layers(): un array nuevo solo si cambia algo.
+   */
+  cards(): ZoneCard[] {
+    if (!this.map) return []
+    this.cachedCards ??= buildZoneCards({
+      rows: this.rows, map: this.map, items: this.items, catalog: this.catalog ?? [], excluded: this.excluded,
+      assignments: layerAssignments(this.rows, this.map, this.log, this.progress),
+    })
+    return this.cachedCards
   }
 
   layers(): LayerComparison[] {
@@ -135,7 +158,7 @@ export class ComparisonStore {
   setExcluded(excluded: Set<string>) {
     this.excluded = excluded
     saveExcludedBrands(excluded)
-    this.cached = undefined
+    this.invalidate()
     this.notify()
   }
 

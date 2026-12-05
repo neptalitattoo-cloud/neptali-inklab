@@ -3,6 +3,7 @@ import path from 'node:path'
 import { expect, test as base } from '@playwright/test'
 import type { Page, TestInfo } from '@playwright/test'
 import { PNG } from 'pngjs'
+import { hexToRgb, labToHex, rgbToLab } from '../../src/core/color-space'
 
 const test = base.extend({
   context: async ({ context, browserName, playwright, headless, launchOptions, viewport, isMobile, hasTouch, deviceScaleFactor, baseURL }, use) => {
@@ -198,7 +199,8 @@ test('PNG y sombras independientes con el mismo cap, recarga y proyecto nuevo', 
   await page.getByRole('button', { name: 'Dibujo original', exact: true }).tap()
   await tapMotif(page, 172, 190)
   await expect(id(page)).toHaveText('F-0001')
-  await page.getByRole('button', { name: 'Mapa', exact: true }).tap()
+  // La pestaña del mapa se llama «Zonas» desde el rediseño de cartas (antes «Mapa»).
+  await page.getByRole('button', { name: 'Zonas', exact: true }).tap()
   await expect(id(page)).toHaveText('F-0001')
   await expect(page.locator('#fragment-tone')).toHaveText('gris 5 de 10')
   await expect(page.locator('#fragment-area')).toHaveText('267,97 mm²')
@@ -1981,21 +1983,28 @@ test('comparar en el cuentagotas con la payasa en grises: lavados propios frente
   await view('Catálogo Killer Ink')
   const catalog = await fidelity()
   console.log(`Fidelidad de la payasa (${info.project.name}): Mis tintas ΔE ${mine.toFixed(2)} · Catálogo ΔE ${catalog.toFixed(2)}`)
+  // El catálogo parte de Mis tintas y solo cambia con una mejora de 2 ΔE00: nunca queda peor.
+  expect(catalog).toBeLessThanOrEqual(mine + 1e-9)
   const catalogHex = (await card.locator('.compare-row[data-kind=catalog]').getAttribute('data-hex'))!
   expectColor(await layerPixel(page, point, map), withVeil(rgb(catalogHex), veil))
   await compareScreenshot(page, info, 'comparar-payasa-catalogo')
   expect(await compareLayout(page)).toMatchObject({ fits: true, small: [] })
 })
 
+// Desde el rediseño de cartas, la mesa tiene las pestañas «Zonas · Original · Esténcil · Con tintas» y
+// «Mis tintas | Catálogo» es un selector dentro de «Con tintas» (antes eran botones de la misma fila).
 test('comparar en la mesa de dibujo: Mis tintas y Catálogo Killer Ink con puntuación y tarjeta de capa', async ({ page }, info) => {
   await open(page)
   await page.getByRole('button', { name: 'Ejemplo a color' }).tap()
   await expect(page.locator('#palette .layer-title').first()).toBeVisible()
+  await saved(page)
+  const map = await readLayers(page)
   const tools = page.getByRole('group', { name: 'Vista del dibujo' })
-  // Se lee «Original · Mapa · Mis tintas · Catálogo»; los nombres accesibles son los completos.
+  const inks = page.getByRole('group', { name: 'Pintar con' })
+  // Se lee «Zonas · Original · Esténcil · Con tintas»; los nombres accesibles son los completos.
   await expect(tools.getByRole('button')).toHaveCount(4)
   await expect(tools.locator('[aria-hidden=true]')).toHaveText('Original')
-  for (const name of ['Dibujo original', 'Mapa', 'Mis tintas', 'Catálogo Killer Ink']) {
+  for (const name of ['Zonas', 'Dibujo original', 'Esténcil', 'Con tintas']) {
     const box = (await tools.getByRole('button', { name, exact: true }).boundingBox())!
     expect(box.height, name).toBeGreaterThanOrEqual(44)
     expect(box.width, name).toBeGreaterThanOrEqual(44)
@@ -2005,28 +2014,323 @@ test('comparar en la mesa de dibujo: Mis tintas y Catálogo Killer Ink con puntu
   const panel = page.locator('#compare-panel')
   await expect(panel).toBeHidden()
 
-  await tools.getByRole('button', { name: 'Mis tintas' }).tap()
-  await expect(tools.getByRole('button', { name: 'Mis tintas' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(tools.getByRole('button', { name: 'Mapa', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  // Con tintas abre Mis tintas. La tarjeta no se queda en «Cargando catálogo…» (auditoría, hallazgo 3).
+  await tools.getByRole('button', { name: 'Con tintas' }).tap()
+  await expect(tools.getByRole('button', { name: 'Con tintas' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(inks.getByRole('button', { name: 'Mis tintas' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(tools.getByRole('button', { name: 'Zonas', exact: true })).toHaveAttribute('aria-pressed', 'false')
   await expect(scoreLine).toContainText(/Fidelidad: ΔE medio \d+,\d/)
   const mine = Number(await scoreLine.getAttribute('data-score'))
-  await tapMotif(page, 317, 409, 512, 512)
-  await expect(page.locator('#compare-layer .compare-row[data-kind=mine]')).toBeVisible()
+  const point = map.points[0]
+  await tapMotif(page, point.x, point.y, map.width, map.height)
+  const mineRow = page.locator('#compare-layer .compare-row[data-kind=mine]')
+  await expect(mineRow).toBeVisible()
+  await expect(page.locator('#compare-layer .compare-gain')).not.toContainText('Cargando')
+  await expect(page.locator('#compare-layer .compare-gain')).toHaveAttribute('data-gain', /\d/)
+  // El lienzo de la mesa está recoloreado: un píxel de la capa elegida tiene el color de Mis tintas, tal
+  // cual o bajo el velo naranja (55/255) si cae en la zona seleccionada. Se mira el punto de esa capa más
+  // alejado del toque, lejos de la etiqueta de la zona.
+  const tint = (hex: string) => rgb(hex).map((channel, i) => channel * (1 - 55 / 255) + [255, 118, 63][i] * 55 / 255)
+  const probe = map.points.filter(({ index }) => index === point.index)
+    .sort((a, b) => Math.hypot(b.x - point.x, b.y - point.y) - Math.hypot(a.x - point.x, a.y - point.y))[0]
+  const painted = async (hex: string) => {
+    const pixel = await motifPixel(page, probe, map)
+    const close = (expected: number[]) => expected.every((channel, i) => Math.abs(pixel[i] - channel) <= 6)
+    expect(close(rgb(hex)) || close(tint(hex)), `${pixel} ≈ ${hex}`).toBe(true)
+  }
+  await painted((await mineRow.getAttribute('data-hex'))!)
 
-  await tools.getByRole('button', { name: 'Catálogo Killer Ink' }).tap()
+  await inks.getByRole('button', { name: 'Catálogo Killer Ink' }).tap()
   await expect(scoreLine).toContainText(/Fidelidad: ΔE medio \d+,\d · (muy fiel|aceptable|lejos) · colores aproximados/)
   expect(Number(await scoreLine.getAttribute('data-score'))).toBeLessThanOrEqual(mine)
-  await expect(page.locator('#compare-layer .compare-row[data-kind=catalog]')).toBeVisible()
+  const catalogRow = page.locator('#compare-layer .compare-row[data-kind=catalog]')
+  await expect(catalogRow).toBeVisible()
+  await painted((await catalogRow.getAttribute('data-hex'))!)
   expect(await fits()).toBe(true)
   await screenshot(page, info, 'comparar-osito-mesa-catalogo')
 
   await tools.getByRole('button', { name: 'Dibujo original' }).tap()
   await expect(panel).toBeHidden()
-  await expect(tools.getByRole('button', { name: 'Catálogo Killer Ink' })).toHaveAttribute('aria-pressed', 'false')
-  await tools.getByRole('button', { name: 'Mis tintas' }).tap()
+  await expect(tools.getByRole('button', { name: 'Con tintas' })).toHaveAttribute('aria-pressed', 'false')
+  // Volver a «Con tintas» recuerda el catálogo.
+  await tools.getByRole('button', { name: 'Con tintas' }).tap()
   await expect(tools.getByRole('button', { name: 'Dibujo original' })).toHaveAttribute('aria-pressed', 'false')
   await expect(panel).toBeVisible()
-  await tools.getByRole('button', { name: 'Mapa', exact: true }).tap()
+  await expect(inks.getByRole('button', { name: 'Catálogo Killer Ink' })).toHaveAttribute('aria-pressed', 'true')
+  await tools.getByRole('button', { name: 'Zonas', exact: true }).tap()
   await expect(panel).toBeHidden()
   expect(await fits()).toBe(true)
+})
+
+// ---------------------------------------------------------------- Cartas por zona, pestañas y Mis tintas
+
+/** Proporción de píxeles con color (máx − mín > 40) en el lienzo de la mesa. */
+function motifColorShare(page: Page) {
+  return page.locator('#motif').evaluate(async (element) => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    const canvas = element as HTMLCanvasElement
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+    let colored = 0, painted = 0
+    for (let i = 0; i < data.length; i += 16) {
+      if (!data[i + 3]) continue
+      painted++
+      if (Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) > 40) colored++
+    }
+    return painted ? colored / painted : 0
+  })
+}
+
+/** Sin desplazamiento horizontal; botones ≥ 44 × 44 px y enlaces ≥ 44 px de alto dentro del selector. */
+function cardsLayout(page: Page, selector: string) {
+  return page.evaluate((selector) => {
+    const targets = [...document.querySelectorAll<HTMLElement>(`${selector} button, ${selector} a[href]`)]
+      .filter((target) => target.getClientRects().length > 0)
+    return {
+      fits: document.documentElement.scrollWidth <= innerWidth,
+      small: targets.filter((target) => {
+        const box = target.getBoundingClientRect()
+        return box.height < 44 || (target.tagName === 'BUTTON' && box.width < 44)
+      }).map((target) => {
+        const box = target.getBoundingClientRect()
+        return `${target.tagName} ${target.textContent!.trim()} ${Math.round(box.width)}×${Math.round(box.height)}`
+      }),
+    }
+  }, selector)
+}
+
+/** Captura de la ventana con `target` arriba, en INKLAB_SCREENSHOTS o en los resultados de la prueba. */
+async function cardsScreenshot(page: Page, info: TestInfo, frame: string, target?: ReturnType<Page['locator']>) {
+  const directory = process.env.INKLAB_SCREENSHOTS
+  const file = `${frame}-${info.project.name}.png`
+  if (directory) await mkdir(directory, { recursive: true })
+  if (target) await target.evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  await page.screenshot({ path: directory ? path.join(directory, file) : info.outputPath(file) })
+}
+
+async function openCards(page: Page, button: string) {
+  await open(page)
+  await page.locator(button).tap()
+  await expect(page.locator('#palette button').first()).toBeVisible()
+  await saved(page)
+  const cards = page.locator('#cards-list > li.zone-cards')
+  await expect(cards.first()).toBeVisible()
+  // El catálogo (fragmento diferido) llega después: entonces el aviso cita su origen.
+  await expect(page.locator('#cards-origin')).toContainText('Catálogo de Killer Ink')
+  return cards
+}
+
+const SIMILARITY_LABEL = /^(IDÉNTICA|MUY PARECIDA|PARECIDA|APROXIMADA|LEJANA)$/
+const SOURCE = /^(Carta oficial|Foto oficial \(aprox\.\)|Estimado por el nombre|Color indicado por ti \(aprox\.\))/
+
+test('cartas por zona con el osito: insignia, parecido, fuente, muestras, tienda, chips y pestañas', async ({ page }, info) => {
+  const cards = await openCards(page, '#example-color-button')
+  const map = await readLayers(page)
+  const count = await cards.count()
+  // Los chips de zona son la fila «Capas del mapa» (el osito no tiene capa de papel: una por carta).
+  const chips = page.getByRole('list', { name: 'Capas en orden de aplicación' }).locator('button[data-index]')
+  await expect(chips).toHaveCount(count)
+  await expect(page.locator('#cards-order summary')).toHaveText(`Orden de aplicación: ${count} pasos, de oscuro a claro`)
+  await expect(page.locator('#cards-order ol > li')).toHaveCount(count)
+  await expect(page.locator('#cards-note')).toContainText('Colores aproximados.')
+
+  // Carta de tinta propia: nombre, marca, insignia, «Parecido NN %», dato, pigmentos, zona y tres muestras.
+  const own = cards.first().locator('.ink-card[data-kind=propia]')
+  await expect(own.locator('.ink-name')).not.toBeEmpty()
+  await expect(own.locator('.ink-brand')).not.toBeEmpty()
+  await expect(own.locator('.ink-badge')).toHaveText(SIMILARITY_LABEL)
+  const facts = own.locator('.ink-fact')
+  await expect(facts.locator('dt')).toHaveText(['Parecido', 'Dato', 'Pigmentos', 'Zona'])
+  await expect(facts.nth(0).locator('dd')).toHaveText(/^\d{1,3} % · ΔE00 \d+,\d$/)
+  await expect(facts.nth(1).locator('dd')).toHaveText(SOURCE)
+  await expect(facts.nth(2).locator('dd')).toHaveText(/^(CI \d+|La marca no publica pigmentos|Pigmentos no disponibles)/)
+  await expect(facts.nth(3).locator('dd')).toHaveText(/^(< 1|[\d,]+) % del diseño$/)
+  await expect(own.locator('.ink-sample')).toHaveText(['Diseño', 'Recién hecha', 'Sanada'])
+  await expect(own.locator('figcaption')).toContainText('aproximada')
+  const percent = Number((await facts.nth(0).locator('strong').textContent())!.replace(' %', ''))
+  const score = Number(await own.getAttribute('data-score'))
+  expect(percent).toBe(Math.max(0, Math.min(100, Math.round(100 - 5 * score))))
+  await expect(own.getByRole('button', { name: /^Guardar carta/ })).toBeVisible()
+
+  // «Por comprar»: carta aparte con su tienda (target _blank, rel noopener) y la etiqueta UE de Killer Ink DE.
+  const buyZone = cards.filter({ has: page.locator('.ink-card[data-kind=comprar]') }).first()
+  const buy = buyZone.locator('.ink-card[data-kind=comprar]')
+  await expect(buy).toBeVisible()
+  await expect(buy.locator('.ink-tag.buy')).toHaveText('Por comprar')
+  await expect(buy.locator('.ink-tag.eu')).toHaveText('Versión UE (Killer Ink DE)')
+  const shop = buy.getByRole('link', { name: /^Tienda ↗: / })
+  await expect(shop).toHaveAttribute('href', /^https:\/\/www\.killerinktattoo\.de\//)
+  await expect(shop).toHaveAttribute('target', '_blank')
+  await expect(shop).toHaveAttribute('rel', /noopener/)
+  const ownScore = Number(await buyZone.locator('.ink-card[data-kind=propia]').getAttribute('data-score'))
+  const mixTo = await buyZone.locator('.mix-card').count() ? Number(await buyZone.locator('.mix-card').getAttribute('data-to')) : Infinity
+  expect(Math.min(ownScore, mixTo) - Number(await buy.getAttribute('data-score'))).toBeGreaterThanOrEqual(2)
+  // Ninguna tinta propia como «Por comprar».
+  for (const name of await page.locator('.ink-card[data-kind=comprar] .ink-name').allTextContents()) {
+    expect(name, name).not.toMatch(/^(Barcelona Red|Union Black|Nice Blue|Golden Memory|Blue Shark)$/i)
+  }
+
+  // Nota de alergia en una zona roja.
+  await expect(page.locator('.ink-note.allergy').first()).toHaveText(/pigmentos rojos.*prueba de parche/)
+
+  // Chips: tocar uno selecciona la capa (su zona más grande) y marca su carta.
+  const chip = chips.nth(Math.min(2, count - 1))
+  await chip.tap()
+  await expect(chip).toHaveAttribute('aria-pressed', 'true')
+  const index = (await chip.getAttribute('data-index'))!
+  await expect(page.locator(`#cards-list > li[data-index="${index}"]`)).toHaveClass(/is-selected/)
+  await expect(page.locator('#fragment-tone')).toHaveText(map.palette[Number(index)].hex)
+  await expect(page.locator('#palette [aria-pressed=true]')).toHaveCount(1)
+  // El % del chip es el mismo que «Zona» en la carta (sin papel).
+  const share = (await chip.locator('small').first().textContent())!.split(' · ')[0]
+  await expect(page.locator(`#cards-list > li[data-index="${index}"] .ink-fact`).nth(3).locator('dd').first()).toHaveText(`${share} del diseño`)
+
+  // Pestañas: Esténcil (negro sobre blanco) y Con tintas cambian el lienzo.
+  const tools = page.getByRole('group', { name: 'Vista del dibujo' })
+  const zones = await motifColorShare(page)
+  expect(zones).toBeGreaterThan(0.2)
+  await tools.getByRole('button', { name: 'Esténcil' }).tap()
+  await expect(tools.getByRole('button', { name: 'Esténcil' })).toHaveAttribute('aria-pressed', 'true')
+  // Solo queda color en el resaltado de la zona elegida.
+  expect(await motifColorShare(page)).toBeLessThan(zones / 3)
+  const probe = map.points.find(({ index: layer }) => String(layer) !== index)!
+  expectColor(await motifPixel(page, probe, map), [255, 255, 255], 2)
+  await cardsScreenshot(page, info, 'cartas-osito-estencil', page.locator('.workspace-head'))
+  await tools.getByRole('button', { name: 'Con tintas' }).tap()
+  await expect(page.locator('#compare-score')).toContainText(/Fidelidad: ΔE medio/)
+  expect(await motifPixel(page, probe, map)).not.toEqual([255, 255, 255])
+  expect(await motifColorShare(page)).toBeGreaterThan(0.2)
+  await cardsScreenshot(page, info, 'cartas-osito-con-tintas', page.locator('.workspace-head'))
+
+  // Ocultar pliega el mapa; Ampliar abre el cuentagotas a pantalla completa.
+  await page.getByRole('button', { name: 'Ocultar' }).tap()
+  await expect(page.locator('#motif')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Mostrar' })).toHaveAttribute('aria-expanded', 'false')
+  await page.getByRole('button', { name: 'Mostrar' }).tap()
+  await expect(page.locator('#motif')).toBeVisible()
+  await page.getByRole('button', { name: 'Ampliar' }).tap()
+  const dialog = page.getByRole('dialog', { name: 'Cuentagotas' })
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  // Diseño y accesibilidad: sin desbordes ni objetivos táctiles pequeños en pestañas, chips y cartas.
+  expect(await cardsLayout(page, ':is(#view-tools, #stage-actions, #palette-bar, #compare-panel, #cards-panel)')).toMatchObject({ fits: true, small: [] })
+  await tools.getByRole('button', { name: 'Zonas', exact: true }).tap()
+  await cardsScreenshot(page, info, 'cartas-osito-cartas', page.locator('#cards-panel'))
+
+  // Guardar carta: sin Web Share descarga un PNG.
+  await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }))
+  const download = page.waitForEvent('download')
+  await own.getByRole('button', { name: /^Guardar carta/ }).tap()
+  expect((await download).suggestedFilename()).toMatch(/^carta-capa-1-[a-z0-9-]+\.png$/)
+})
+
+test('cartas por zona con la payasa en grises: lavado por gotas, esténcil y Mis tintas', async ({ page }, info) => {
+  const cards = await openCards(page, '#example-button')
+  const layers = await readLayers(page)
+  // El papel (Gris 0) no lleva carta: una carta por capa con tinta.
+  const inked = layers.palette.filter((entry) => !(entry.kind === 'gris' && entry.value === 0))
+  await expect(cards).toHaveCount(inked.length)
+  // Un gris medio: el lavado de Union Black con Shading Solution por gotas mejora a la tinta sola.
+  const mix = page.locator('.mix-card').first()
+  await expect(mix).toBeVisible()
+  await expect(mix.locator('.mix-recipe')).toHaveText(/^\d gotas? Union Black( Ink)? \+ \d gotas? Shading Solution = \d gotas · Mezcla$/)
+  await expect(mix.locator('.mix-gain')).toHaveText(/^Mejora ΔE \d+,\d → \d+,\d frente a la mejor tinta sola$/)
+  expect(Number(await mix.getAttribute('data-from')) - Number(await mix.getAttribute('data-to'))).toBeGreaterThanOrEqual(2)
+  await expect(mix.locator('.ink-tag')).toContainText(['aproximado'])
+  await cardsScreenshot(page, info, 'cartas-payasa-cartas', page.locator('#cards-panel'))
+  expect(await cardsLayout(page, '#cards-panel')).toMatchObject({ fits: true, small: [] })
+  const tools = page.getByRole('group', { name: 'Vista del dibujo' })
+  await tools.getByRole('button', { name: 'Esténcil' }).tap()
+  await expect(tools.getByRole('button', { name: 'Esténcil' })).toHaveAttribute('aria-pressed', 'true')
+  await cardsScreenshot(page, info, 'cartas-payasa-estencil', page.locator('.workspace-head'))
+  await tools.getByRole('button', { name: 'Con tintas' }).tap()
+  await expect(page.locator('#compare-score')).toContainText(/Fidelidad: ΔE medio/)
+  await cardsScreenshot(page, info, 'cartas-payasa-con-tintas', page.locator('.workspace-head'))
+  await page.locator('#open-inks-page').tap()
+  await expect(page.getByRole('dialog', { name: 'Mis tintas' })).toBeVisible()
+  await expect(page.locator('#inks-list li').first()).toBeVisible()
+  await cardsScreenshot(page, info, 'cartas-payasa-mis-tintas')
+  expect(await cardsLayout(page, '#inks-dialog')).toMatchObject({ fits: true, small: [] })
+})
+
+test('página Mis tintas: buscar, filtrar marca, solo las mías y marcar cambia la recomendación', async ({ page }, info) => {
+  const cards = await openCards(page, '#example-color-button')
+  // Una zona con «Por comprar»: marcar esa tinta como propia la convierte en tu tinta.
+  const zone = cards.filter({ has: page.locator('.ink-card[data-kind=comprar]') }).first()
+  const index = (await zone.getAttribute('data-index'))!
+  const target = zone.locator('.ink-card[data-kind=comprar]')
+  const inkId = (await target.getAttribute('data-id'))!
+  const inkName = (await target.locator('.ink-name').textContent())!
+  const brand = (await target.locator('.ink-brand').textContent())!.split(' · ')[0]
+
+  await page.locator('#open-inks-page').tap()
+  const dialog = page.getByRole('dialog', { name: 'Mis tintas' })
+  await expect(dialog).toBeVisible()
+  const list = dialog.getByRole('list', { name: /Tintas/ })
+  await expect(list.locator('li').first()).toBeVisible()
+  // Buscar: un bote de los pedidos aparece marcado y no se puede desmarcar aquí.
+  const search = dialog.getByLabel('Buscar')
+  await search.fill('Barcelona')
+  const barcelona = list.locator('li', { hasText: 'Barcelona Red' }).first()
+  await expect(barcelona.getByRole('checkbox')).toBeChecked()
+  await expect(barcelona.getByRole('checkbox')).toBeDisabled()
+  await expect(barcelona).toContainText('De tus pedidos')
+  // Filtro de marca.
+  await search.fill('')
+  const brandSelect = dialog.getByLabel('Marca', { exact: true })
+  await expect(brandSelect.locator('option').first()).toHaveText('Todas las marcas')
+  await brandSelect.selectOption(brand)
+  const brands = await list.locator('.ink-row-text small').allTextContents()
+  expect(brands.length).toBeGreaterThan(0)
+  expect(brands.every((text) => text.startsWith(brand))).toBe(true)
+  await brandSelect.selectOption('')
+  // Solo las mías: todas marcadas.
+  const onlyMine = dialog.getByRole('switch', { name: 'Ver solo las mías' })
+  await onlyMine.check()
+  const boxes = list.getByRole('checkbox')
+  expect(await boxes.count()).toBeGreaterThan(5)
+  for (const box of await boxes.all()) await expect(box).toBeChecked()
+  await onlyMine.uncheck()
+  await cardsScreenshot(page, info, 'cartas-osito-mis-tintas')
+  expect(await cardsLayout(page, '#inks-dialog')).toMatchObject({ fits: true, small: [] })
+
+  // Marcar la tinta «Por comprar»: pasa a ser tuya y la carta de la zona cambia.
+  await search.fill(inkName)
+  const row = list.locator(`input[value="${inkId}"]`)
+  await expect(row).not.toBeChecked()
+  await row.check()
+  await expect(dialog.locator('#inks-feedback')).toContainText('se añadió a Mis tintas')
+  await expect(page.locator('#save-state')).toHaveText('Catálogo actualizado en este dispositivo')
+  await dialog.getByRole('button', { name: 'Cerrar Mis tintas' }).tap()
+  const updated = page.locator(`#cards-list > li[data-index="${index}"]`)
+  await expect(updated.locator('.ink-card[data-kind=propia]')).toHaveAttribute('data-id', inkId)
+  await expect(updated.locator(`.ink-card[data-kind=comprar][data-id="${inkId}"]`)).toHaveCount(0)
+
+  // Se guarda en IndexedDB: tras recargar sigue siendo tuya.
+  await page.reload()
+  await expect(page.locator(`#cards-list > li[data-index="${index}"] .ink-card[data-kind=propia]`)).toHaveAttribute('data-id', inkId)
+  // Desmarcarla la devuelve a «Por comprar».
+  await page.locator('#open-inks-page').tap()
+  await dialog.getByLabel('Buscar').fill(inkName)
+  await list.locator(`input[value="${inkId}"]`).uncheck()
+  await dialog.getByRole('button', { name: 'Cerrar Mis tintas' }).tap()
+  await expect(page.locator(`#cards-list > li[data-index="${index}"] .ink-card[data-kind=comprar]`)).toHaveAttribute('data-id', inkId)
+})
+
+test('mezcla por gotas en un caso controlado: un naranja entre dos tintas propias', async ({ page }) => {
+  // Naranja = media en CIELAB de Barcelona Red (#C41E3A) y Faryel Yellow (#E8C84A), dos botes propios.
+  const [red, yellow] = ['#C41E3A', '#E8C84A'].map((hex) => rgbToLab(...hexToRgb(hex)))
+  const orange = hexToRgb(labToHex({ l: (red.l + yellow.l) / 2, a: (red.a + yellow.a) / 2, b: (red.b + yellow.b) / 2 }))
+  const image = new PNG({ width: 300, height: 300 })
+  image.data.fill(255)
+  for (let y = 60; y < 240; y++) for (let x = 60; x < 240; x++) image.data.set([...orange, 255], (y * 300 + x) * 4)
+  await open(page)
+  await page.locator('#image-input').setInputFiles({ name: 'Naranja de control.png', mimeType: 'image/png', buffer: PNG.sync.write(image) })
+  const mix = page.locator('#cards-list .mix-card').first()
+  await expect(mix).toBeVisible()
+  await expect(mix.locator('.mix-recipe')).toHaveText(/^\d gotas? .+ \+ \d gotas? .+ = \d gotas · Mezcla$/)
+  await expect(mix.locator('.mix-gain')).toHaveText(/^Mejora ΔE \d+,\d → \d+,\d frente a la mejor tinta sola$/)
+  expect(Number(await mix.getAttribute('data-from')) - Number(await mix.getAttribute('data-to'))).toBeGreaterThanOrEqual(2)
+  expect(Number(await mix.getAttribute('data-to'))).toBeLessThan(3)
 })

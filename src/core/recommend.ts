@@ -1,6 +1,6 @@
 import { deltaE2000, hexToRgb, labToHex, rgbToLab } from './color-space'
 import {
-  APPROX_DISCLAIMER, OWNED_ITEMS, RESERVA_ID, RESERVA_LABEL, WISHLIST, availableMixes, mixLabel, type InventoryItem,
+  APPROX_DISCLAIMER, OWNED_ITEMS, REFERENCE_HEX, RESERVA_ID, RESERVA_LABEL, WISHLIST, availableMixes, mixLabel, type InventoryItem,
 } from './inventory'
 import type { Lab, LayerInk, PaletteEntry } from './model'
 
@@ -72,7 +72,8 @@ export function colorScore(targetHex: string, item: InventoryItem): number {
 function rankInks(target: Lab, items: readonly InventoryItem[]) {
   return items.flatMap((item) => {
     if (item.origin === 'wishlist' || item.role === 'diluyente') return []
-    const hex = item.approxHex ?? (item.role === 'negro' ? '#000000' : item.role === 'blanco' ? '#FFFFFF' : undefined)
+    // Los mismos negros y blancos de referencia que la comparación con el catálogo (no #000 ni #FFF).
+    const hex = item.approxHex ?? (item.role === 'negro' ? REFERENCE_HEX.negro : item.role === 'blanco' ? REFERENCE_HEX.blanco : undefined)
     if (!hex) return []
     const lab = rgbToLab(...hexToRgb(hex))
     return [{ item, hex, lab, score: deltaE2000(target, lab) }]

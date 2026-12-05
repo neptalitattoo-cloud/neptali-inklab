@@ -18,6 +18,8 @@ export interface InventoryItem {
   approxHex?: string
   purchased?: string
   searchUrl?: string
+  /** Tinta del catálogo completo marcada como propia en la página «Mis tintas» (opcional, compatible). */
+  catalogId?: string
 }
 
 export interface MixPreset {
@@ -32,6 +34,13 @@ export interface MixPreset {
 export type { InkAssignment, SessionLogEntry }
 
 export const APPROX_DISCLAIMER = 'Tono aproximado por el nombre del producto, no es una muestra medida en laboratorio.'
+
+/**
+ * Color de referencia de un negro o blanco propio sin hex. Son los mismos valores que usa
+ * scripts/catalogo-killer-ink.mjs para «black» y «white» (familias schwarz y weiss): así un negro propio
+ * y uno del catálogo se comparan en igualdad (cuentagotas, comparación y cartas).
+ */
+export const REFERENCE_HEX = { negro: '#151515', blanco: '#F6F6F2' } as const
 
 export const KILLER_INK_SEARCH = 'https://www.killerinktattoo.de/search?sSearch='
 

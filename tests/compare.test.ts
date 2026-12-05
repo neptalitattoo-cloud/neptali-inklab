@@ -34,7 +34,8 @@ describe('Catálogo completo', () => {
     expect(catalog).toHaveLength(665)
     for (const ink of catalog) {
       expect([ink.approxLab.l, ink.approxLab.a, ink.approxLab.b].every(Number.isFinite)).toBe(true)
-      expect(['media', 'baja']).toContain(ink.confidence)
+      // Contrato de datos: 'alta' (carta oficial), 'media' o 'baja'.
+      expect(['alta', 'media', 'baja']).toContain(ink.confidence)
       expect(ink.searchUrl).toMatch(/^https:\/\/www\.killerinktattoo\.de\/search\?sSearch=/)
     }
     const brands = catalogBrands(catalog)

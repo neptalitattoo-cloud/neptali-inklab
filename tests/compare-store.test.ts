@@ -9,7 +9,8 @@ import { applicationOrder } from '../src/core/order'
 import { buildMap } from '../src/core/segment'
 
 const loadFullCatalog = vi.hoisted(() => vi.fn())
-vi.mock('../src/core/catalog-full', () => ({ loadFullCatalog }))
+// loadCatalogSets: los sets de fábrica (nuevo, opcional en el JSON); aquí no hay ninguno.
+vi.mock('../src/core/catalog-full', () => ({ loadFullCatalog, loadCatalogSets: async () => [] }))
 
 const { ComparisonStore } = await import('../src/compare-view')
 

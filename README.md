@@ -30,15 +30,48 @@ Abre `http://localhost:5173`. Con **Automático**, **Cargar ejemplo** abre la [p
 7. Usa el menú **Mapa · Original · Mis tintas · Catálogo** encima del mapa para comparar (ver [Comparar con Mis tintas y con el catálogo](#comparar-con-mis-tintas-y-con-el-catálogo)).
 8. Abre **Registro de esta sesión** para consultar la capa, sus zonas, la tinta o mezcla anotada y la hora local de Viena. El registro incluye las marcas deshechas. IndexedDB conserva las marcas, el registro y la opción de deshacer al recargar.
 
+## Cartas por zona
+
+Debajo de la mesa de dibujo aparece **Cartas por zona**: una carta por capa con tinta del mapa (el papel, **Gris 0**, no lleva carta), en el orden de aplicación. Encima del mapa, las pestañas **Zonas · Original · Esténcil · Con tintas**:
+
+- **Zonas:** el mapa por capas (antes **Mapa**). **Original:** la imagen subida. **Esténcil:** los contornos de las capas en negro sobre blanco (no hay línea entre dos zonas de la misma capa). **Con tintas:** el mapa pintado con **Mis tintas** o con el **Catálogo** (selector debajo del mapa; se recuerda la última elección), con la línea de fidelidad y la tarjeta de la zona elegida.
+- **Ampliar** (sobre el mapa) abre el cuentagotas a pantalla completa. **Ocultar** pliega el mapa y **Mostrar** lo despliega. Ni la pestaña ni el plegado se guardan en el proyecto.
+- La fila **Capas del mapa** hace de chips de zona: muestra, nombre, **N %** y estado; tocar uno elige la capa (su zona más grande), queda marcado y su carta se resalta. El **N %** es el de la carta: píxeles de la capa / píxeles con tinta del diseño, sin el papel (el papel se lee «papel»).
+- **Orden de aplicación: N pasos, de oscuro a claro** lista las capas por L* con la tinta o la mezcla de cada una.
+- El aviso **Colores aproximados** dice de dónde salen los datos (cuántas tintas del catálogo vienen de cartas oficiales, de fotos oficiales o del nombre).
+
+Cada carta lleva:
+
+- **Nombre** de la tinta y **marca · línea**. Primero la tinta propia más parecida (o la que anotaste para esa capa al marcarla como hecha o asignaste a sus zonas: **Tu elección**).
+- **Insignia de parecido** por ΔE00 frente al color de la capa: **IDÉNTICA** ≤ 1 · **MUY PARECIDA** ≤ 3 · **PARECIDA** ≤ 6 · **APROXIMADA** ≤ 10 · **LEJANA** > 10 (≤ 1 no se distingue a simple vista; ≤ 3 solo lado a lado; ≤ 6 se nota pero es el mismo color; ≤ 10 es un tono vecino).
+- **Parecido NN %** = 100 − 5 · ΔE00, redondeado y recortado a 0–100 (ΔE 1 → 95 %, 3 → 85 %, 6 → 70 %, 10 → 50 %, ≥ 20 → 0 %).
+- **Dato:** **Carta oficial**, **Foto oficial (aprox.)** o **Estimado por el nombre** según el campo `source` de la tinta del catálogo (con **Fuente ↗** si hay `sourceUrl`). Un bote propio usa los datos de su equivalente en el catálogo; una tinta añadida a mano sin equivalente dice **Color indicado por ti (aprox.)**.
+- **Pigmentos:** «CI 77891 · 12477» si hay `pigments`; «La marca no publica pigmentos» si la lista viene vacía o `pigmentsStatus` es `no-publica`; «Pigmentos no disponibles» si falta el dato.
+- **Zona: N % del diseño** (como en los chips).
+- Tres muestras **Diseño / Recién hecha / Sanada**, marcadas como simulación aproximada sobre piel clara (≈ #E9C4A6). Modelo (en CIELAB, `src/core/cards.ts`): **recién hecha** = tinta con un 8 % de piel, una leve rojez (a* + 4) y algo de brillo (L* + 2); **sanada** = 20 % de piel y un 15 % menos de croma; en negros y grises (C* < 8), 25 % de piel, la mitad de croma y un leve viraje frío (b* − 3), como un negro curado. No es una predicción de cicatrización.
+- **Mezcla por gotas** (solo si mejora a la mejor tinta sola en **2 ΔE00 o más**): «2 gotas A + 1 gota B = 3 gotas · Mezcla» y «Mejora ΔE X → Y frente a la mejor tinta sola», con su insignia y sus muestras. Se prueban mezclas de 2 tintas propias (y de 3, que solo ganan si mejoran 1 ΔE00 más) con 1 a 4 gotas de cada una, entre los 10 colores propios más cercanos (6 para tres) más el negro y el blanco. El color de la mezcla es la media en CIELAB ponderada por gotas, como las mezclas del cuentagotas; no se mezclan colores a 90° o más de tono (p. ej. rojo y azul darían un gris que en piel no sale). En las capas grises la mezcla es el lavado de Union Black y Shading Solution (claro 1:3, medio 1:2, oscuro 3:1) con el modelo de lavado del cuentagotas. Es aproximado: prueba la mezcla antes de tatuar.
+- **Por comprar:** una segunda carta con los mismos campos si una tinta del catálogo (marcas activas) mejora en **2 ΔE00 o más** la mejor opción propia (tinta sola o mezcla). Nunca es una tinta propia, y nunca se propone otro negro u otro blanco frente al propio (L* < 25 o > 85 con C* < 8: sus colores salen del nombre y la diferencia no es real).
+- **Nota de alergia** en rojos (familia `rot` de la tienda, o tono entre 345° y 50° con C* ≥ 25): «Algunos pigmentos rojos causan más reacciones alérgicas; considera una prueba de parche».
+- **Versión UE (Killer Ink DE)** en las tintas del catálogo con `reach: 'ue-killer-ink'` y en los botes de tus pedidos. El aviso REACH solo sale en tintas añadidas o importadas por ti sin equivalente en el catálogo («comprueba que sea una versión conforme a REACH (UE)») o con `reach: 'restringida'` («Según la ficha de seguridad, lleva sustancias restringidas por REACH en la UE»).
+- **Guardar carta** genera un PNG de la carta (lienzo 2×, mismos datos y muestras). Con Web Share y archivos (Safari en iOS, Android) abre la hoja de compartir, desde la que se puede guardar la imagen; si no, descarga `carta-capa-N-nombre.png`. **Tienda ↗** abre `productUrl` (si falta, `searchUrl`) en otra pestaña.
+
+## Página Mis tintas
+
+El botón **Mis tintas** de la barra superior abre una página con todo el catálogo y tus tintas: **Buscar** (marca, nombre o línea), **Marca** («Todas las marcas» o una), **Ver solo las mías** y, si el catálogo trae `sets`, **Agregar un set de fábrica (N sets)**, que añade todas las tintas del set tras confirmar. Cada fila tiene casilla (marcada = la tengo), muestra, nombre, «marca · línea» y la etiqueta de fuente. Las tintas de tus pedidos siempre aparecen marcadas (**De tus pedidos**) y no se desmarcan aquí (su disponibilidad sigue en el panel **Mis tintas** de la guía). Marcar una tinta del catálogo la guarda como tinta propia `manual` con su color y `catalogId` en el mismo almacén de IndexedDB que las tintas añadidas (cambio compatible: el formato de los proyectos no cambia). Desmarcarla la quita; si era una tinta añadida a mano o importada se pide confirmación. Las cartas, **Con tintas** y el cuentagotas usan el cambio al momento.
+
+### Campos del catálogo que usa la interfaz
+
+`src/core/compare.ts` (`parseCatalog`, `parseCatalogSets`) acepta el JSON recortado con o sin los campos opcionales del contrato de datos y rellena los que faltan: `line` (sin línea), `productUrl` y `sourceUrl` (null; solo se aceptan URL http/https), `source` (`estimado`), `confidence` (`alta`, `media` o `baja`; si falta, `media`), `pigments` (null = sin dato, `[]` = la marca no los publica), `pigmentsStatus` (`publicados` si hay pigmentos, `no-publica` con la lista vacía, `desconocido` si falta), `reach` (`ue-killer-ink` en el catálogo de Killer Ink; `desconocido` con otro proveedor) y `sets` (se descartan tintas desconocidas, repetidas y sets vacíos). Pruebas en `tests/cards.test.ts`.
+
 ## Comparar con Mis tintas y con el catálogo
 
-El menú **Original · Mis tintas · Catálogo Killer Ink** muestra cómo se vería el dibujo con las tintas que tienes y con todo el catálogo de Killer Ink. Está en la mesa de dibujo (junto a **Mapa**; se lee «Original · Mapa · Mis tintas · Catálogo») y en el cuentagotas, en una barra encima del mapa con **Mapa** para volver a las capas.
+El menú **Original · Mis tintas · Catálogo Killer Ink** muestra cómo se vería el dibujo con las tintas que tienes y con todo el catálogo de Killer Ink. En la mesa de dibujo está en la pestaña **Con tintas** (selector **Mis tintas | Catálogo**) y en el cuentagotas, en una barra encima del mapa con **Mapa** para volver a las capas.
 
 - **Original:** la imagen subida, con el mismo zoom y giro. Como con **Ver original**, tocarla no elige capas ni marca nada.
 - **Mis tintas:** cada capa pintada con lo que anotaste: la tinta o mezcla de **Tinta o mezcla usada** al marcarla como hecha o, si no hay, la tinta asignada a sus zonas (si difieren, la que cubre más superficie). Sin anotación, usa la sugerencia del cuentagotas: el bote o la mezcla con menor ΔE00 en color, y lavados, blancos y negros en las capas grises. **Gris 0** queda como reserva de piel.
 - **Catálogo Killer Ink:** cada capa pintada con el bote más cercano por ΔE00 entre tus botes disponibles y las 665 tintas del catálogo de las marcas activas. No usa mezclas, así que una capa con un lavado o una mezcla propia puede quedar mejor en **Mis tintas**. Una tinta del catálogo que ya tienes se muestra con tu bote y nunca como **Por comprar**.
 
-Debajo del menú aparece **Fidelidad: ΔE medio X,X** con una etiqueta: **muy fiel** (≤ 3), **aceptable** (≤ 8) o **lejos**. Es el ΔE00 medio de las capas frente al color de cada capa en el mapa, ponderado por sus píxeles, no una comparación píxel a píxel con la foto. En **Mapa** se ven las dos cifras juntas. Con el osito de ejemplo y todas las tintas marcadas sale **Mis tintas ΔE 11,5 · lejos** y **Catálogo ΔE 4,7 · aceptable**.
+Debajo del menú aparece **Fidelidad: ΔE medio X,X** con una etiqueta: **muy fiel** (≤ 3), **aceptable** (≤ 8) o **lejos**. Es el ΔE00 medio de las capas frente al color de cada capa en el mapa, ponderado por sus píxeles, no una comparación píxel a píxel con la foto. En **Mapa** se ven las dos cifras juntas. Con el catálogo del 2026-12-05 y todas las tintas marcadas, el osito sale **Mis tintas ΔE 10,6 · lejos** y **Catálogo ΔE 2,9 · muy fiel**, y la payasa **Mis tintas ΔE 10,6** y **Catálogo ΔE 1,6**.
 
 Al elegir una capa (en **Mapa**, **Mis tintas** o **Catálogo**), la tarjeta **Mis tintas frente al catálogo** indica la mejor opción propia y la del catálogo con su ΔE00, la mejora, **Por comprar**, **confianza baja** (color deducido solo de la familia), **sin stock** y **Ver en la tienda ↗**, que abre la búsqueda en otra pestaña. **Marcas del catálogo** permite desactivar marcas (con **Todas** y **Ninguna**). Se guarda en este navegador (`localStorage`), no en el proyecto. La vista elegida no se guarda: el cuentagotas se abre en **Mapa** y la mesa de dibujo vuelve a **Mapa** o **Dibujo original** al recargar.
 
@@ -46,7 +79,7 @@ Al elegir una capa (en **Mapa**, **Mis tintas** o **Catálogo**), la tarjeta **M
 
 ## Trabajar por zonas y caps
 
-La guía de cinco pasos permite trabajar zona por zona. Al tocar una zona en la mesa de dibujo, la ficha muestra su identificador, tono o color y superficie en mm². Alterna **Dibujo original** y **Mapa** para comparar con el mismo encuadre. Puedes asignar una tinta, preparar un **Nuevo cap** o marcar **Reserva de piel**. Usa **Añadir tinta** o **Importar ficha** para incorporar productos manualmente o desde un JSON o CSV. Elige **Pendiente**, **Trabajando** o **Terminado** para la zona seleccionada o pasa a la **Siguiente zona pendiente**. El progreso por zona y por capa se calcula sobre el mismo mapa.
+La guía de cinco pasos permite trabajar zona por zona. Al tocar una zona en la mesa de dibujo, la ficha muestra su identificador, tono o color y superficie en mm². Alterna **Original** y **Zonas** para comparar con el mismo encuadre. Puedes asignar una tinta, preparar un **Nuevo cap** o marcar **Reserva de piel**. Usa **Añadir tinta** o **Importar ficha** para incorporar productos manualmente o desde un JSON o CSV. Elige **Pendiente**, **Trabajando** o **Terminado** para la zona seleccionada o pasa a la **Siguiente zona pendiente**. El progreso por zona y por capa se calcula sobre el mismo mapa.
 
 Grises admite 2, 3, 5, 7 u 11 tonos. En la escala de gris, 0 es el tono más claro y 10 el más oscuro. Color permite de 2 a 40 colores y fusiona los que tienen ΔE2000 menor que 3. El ancho inicial de **7 cm** corresponde a la imagen completa tras aplicar la orientación EXIF. Recorta los márgenes antes de cargar si quieres medir solo el dibujo.
 
@@ -117,13 +150,20 @@ npx vitest run tests/compare.test.ts
 INKLAB_SCREENSHOTS=/workspace/inklab/screenshots-comparar npx playwright test --project=vertical --project=webkit-iphone-vertical --project=escritorio -g "compar"
 ```
 
+Para las cartas, las pestañas y la página **Mis tintas** (pruebas unitarias en `tests/cards.test.ts`; capturas `cartas-osito-cartas`, `cartas-osito-estencil`, `cartas-osito-con-tintas`, `cartas-osito-mis-tintas` y lo mismo con `cartas-payasa-…`):
+
+```bash
+npx vitest run tests/cards.test.ts
+INKLAB_SCREENSHOTS=/workspace/inklab/screenshots-cartas npx playwright test --project=iphone-vertical --project=webkit-iphone-vertical --project=escritorio -g "cartas|Mis tintas|mezcla por gotas"
+```
+
 Sin `INKLAB_SCREENSHOTS`, las capturas quedan en la carpeta de resultados de cada prueba (`test-results/`).
 
 Playwright carece de un gesto táctil de giro: las pruebas giran con los botones, con las teclas y con eventos Pointer sintéticos de dos dedos, con un fotograma entre pasos. En Chromium también envían toques reales mediante CDP, incluido un pellizco con los dedos juntos y temblor que no debe girar. La matemática del encuadre está en `src/view-transform.ts` y se prueba sin navegador.
 
 ## Estado
 
-- **Hecho.** Cuentagotas a pantalla completa con capas en Color y Grises, giro libre, **Ver original** de mantener pulsado, sugerencias de tintas propias y mezclas, marca roja, deshacer y registro local. Comparación **Original · Mis tintas · Catálogo Killer Ink** con puntuación de fidelidad, tarjeta por capa y filtro de marcas. La guía por zonas incluye caps y una calculadora que muestra gotas aproximadas cuando se indica la calibración del componente.
+- **Hecho.** Cuentagotas a pantalla completa con capas en Color y Grises, giro libre, **Ver original** de mantener pulsado, sugerencias de tintas propias y mezclas, marca roja, deshacer y registro local. Comparación **Original · Mis tintas · Catálogo Killer Ink** con puntuación de fidelidad, tarjeta por capa y filtro de marcas. **Cartas por zona** (insignia, parecido, fuente, pigmentos, muestras recién hecha/sanada, mezcla por gotas, «Por comprar», alergia y UE, guardar en PNG), pestañas **Zonas · Original · Esténcil · Con tintas** y página **Mis tintas** con el catálogo completo. La guía por zonas incluye caps y una calculadora que muestra gotas aproximadas cuando se indica la calibración del componente.
 - **Pendiente.** Validación en un iPad físico, recorte y edición manual, guía de volumen, exportaciones y sugerencias basadas en muestras medidas. [Plan de color](docs/COLOR_PLAN.md). [Catálogo](docs/CATALOGO.md).
 
 ## Limitaciones
@@ -139,8 +179,11 @@ Playwright carece de un gesto táctil de giro: las pruebas giran con los botones
 - Por debajo de 360 px de ancho (p. ej. 320 px), la barra superior ocupa hasta cuatro renglones y el mapa queda más bajo. No hay desplazamiento horizontal. Por debajo de 381 px y en teléfonos en horizontal, el botón se lee «original» (su nombre accesible sigue siendo «Ver original»).
 - Con zoom alto (escala mayor de 2×), la imagen se dibuja sin suavizado, como antes. Girada, los bordes de las zonas se ven escalonados.
 - **Ver original** se mantiene con puntero o teclado. Una tecnología de apoyo que solo envía «clic» (un clic sin puntero, `detail` 0) lo deja fijo en lugar de mantenerlo. Si envía un clic de puntero (`detail` ≥ 1), como puede hacer VoiceOver en iOS, solo se ve un instante; en ese caso, usa el doble toque mantenido.
-- La comparación usa colores **aproximados por el nombre** (catálogo y Mis tintas), no muestras medidas: el ΔE indica qué opción se acerca más en pantalla, no cómo cicatriza en piel. Las 70 tintas con **confianza baja** solo tienen el color típico de su familia. Los grises del catálogo son grises neutros digitales, por eso la payasa sale casi perfecta en **Catálogo** (ΔE 0,1 frente a 3,0 en **Mis tintas**); un greywash real no es neutro.
+- La comparación y las cartas usan colores **aproximados** (de cartas oficiales, fotos oficiales o del nombre; Mis tintas, por el nombre), no muestras medidas: el ΔE indica qué opción se acerca más en pantalla, no cómo cicatriza en piel. Las tintas con **confianza baja** solo tienen el color típico de su familia. Los grises del catálogo son grises digitales casi neutros, por eso la payasa sale casi perfecta en **Catálogo** (ΔE 1,6 frente a 10,6 en **Mis tintas**); un greywash real no es neutro.
+- **Mis tintas** en las capas grises usa la primera sugerencia del cuentagotas (orden fijo por valor de gris: lavado medio para Gris 7,5, lavado claro para Gris 2,5…), no el lavado con menor ΔE; con el modelo de lavado, esas elecciones quedan lejos en luminosidad (por eso la payasa da ΔE 10,6). Las cartas sí eligen el lavado más parecido por ΔE (p. ej. lavado oscuro para Gris 7,5). No se cambió la regla del cuentagotas.
+- Las muestras **Recién hecha** y **Sanada** y la **mezcla por gotas** son modelos digitales simples (ver «Cartas por zona»), no simulaciones físicas de pigmento en piel. La mezcla en CIELAB no reproduce la mezcla sustractiva real (p. ej. amarillo + azul), por eso solo se mezclan tonos a menos de 90°.
+- **Guardar carta** con Web Share depende del navegador: en Safari de iOS solo se ha probado el código síncrono (sin dispositivo); en navegadores sin Web Share se descarga el PNG.
 - La fidelidad se calcula por capa (color medio de la capa frente a la tinta), no píxel a píxel contra la foto: no incluye el error de reducir la imagen a capas, que es igual en las dos vistas. El color de un lavado sale de un modelo simple (con una fracción f de pigmento, L* = 100 − (100 − L*) · √f).
 - La vista **Catálogo** no prueba mezclas de tintas del catálogo ni prefiere las que están en stock (solo lo indica). Si desmarcas todas las marcas, usa solo tus botes.
-- El catálogo completo se descarga aparte (≈ 22 kB comprimido) la primera vez que se abre el cuentagotas o la vista **Catálogo**. Sin conexión y sin caché del navegador, la vista **Catálogo** muestra un aviso de error.
+- El catálogo completo se descarga aparte (≈ 350 kB, ≈ 30 kB comprimido) al abrir un proyecto (lo necesitan las cartas), el cuentagotas o la página **Mis tintas**. Sin conexión y sin caché del navegador, las cartas muestran solo tus tintas y la vista **Catálogo** un aviso de error.
 - Las teclas **[** y **]** son atajos de un solo carácter activos en todo el diálogo (WCAG 2.1.4). El riesgo es bajo porque el diálogo es modal y se ignoran en campos de texto y listas, pero no se pueden desactivar.
