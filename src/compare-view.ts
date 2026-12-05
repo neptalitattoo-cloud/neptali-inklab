@@ -1,24 +1,23 @@
 // Estado compartido y piezas de interfaz de la comparación «Original · Mis tintas · Catálogo Killer Ink»
 // para la mesa de dibujo y el cuentagotas. El cálculo está en core/compare.ts.
-import { buildZoneCards, type ZoneCard } from './core/cards'
+import { formatDelta, zoneCardBuilder, type ZoneCard } from './core/cards'
 import { loadCatalogSets, loadFullCatalog } from './core/catalog-full'
 import {
-  catalogBrands, compareLayers, displayHex, fidelity, fidelityLabel, layerAssignments, layerLut, MIN_GAIN, recolorPixels,
+  catalogBrands, compareLayers, displayHex, fidelity, fidelityLabel, ignoredChoiceText, layerAssignments, layerLut, MIN_GAIN,
+  recolorPixels, withCatalogReferences,
   type CatalogInk, type CatalogSet, type CompareView, type Fidelity, type InkPick, type LayerComparison, type RecolorView,
 } from './core/compare'
 import type { InventoryItem } from './core/inventory'
-import type { FragmentMap, Progress, Project, SessionLogEntry } from './core/model'
+import type { FragmentMap, LayerInk, Progress, Project, SessionLogEntry } from './core/model'
 import type { PaletteRow } from './core/order'
 import { rasterCanvas, releaseCanvas } from './image'
 import { errorText } from './ui'
 
 export type { CompareView, RecolorView }
+export { formatDelta }
 
 export const BRANDS_KEY = 'neptali-inklab:catalogo-marcas-excluidas'
 export const APPROX_NOTE = 'colores aproximados'
-
-const oneDecimal = new Intl.NumberFormat('es-AT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-export const formatDelta = (value: number) => oneDecimal.format(value)
 
 function storage(): Storage | undefined {
   try {
@@ -53,12 +52,21 @@ export const isRecolor = (view: CompareView): view is RecolorView => view === 'm
  * Compara las capas y guarda en caché el lienzo recoloreado de la vista activa (uno solo: en iPhone cada
  * lienzo de 4 MP son ~16 MB). Se recalcula solo si cambia la vista, Color/Grises o algún color (una LUT
  * capa → color y un recorrido sobre un único ImageData reutilizado). release() lo libera todo.
+ *
+ * Carga del catálogo: load() lo pide una vez; si falla, guarda `error` y no vuelve a intentarlo solo (un
+ * oyente que llamara a load() al recibir el aviso entraría en un bucle de importaciones fallidas). Solo
+ * retry(), desde el botón «Reintentar», lo vuelve a pedir.
  */
 export class ComparisonStore {
   catalog?: CatalogInk[]
   error?: string
   excluded = readExcludedBrands()
   private loading?: Promise<void>
+  private failures = 0
+  /** Ítems con el color del catálogo (withCatalogReferences), por lista de entrada. Se vacía al llegar el catálogo. */
+  private references = new WeakMap<readonly InventoryItem[], readonly InventoryItem[]>()
+  /** Cartas por capa con la elección con la que se hicieron: un cambio de progreso o registro solo rehace las capas cuya elección cambió. */
+  private cardCache?: { build: ReturnType<typeof zoneCardBuilder>; byLayer: Map<number, { key: string; card: ZoneCard | undefined }> }
   private map?: FragmentMap
   private raster?: HTMLCanvasElement
   private rows: readonly PaletteRow[] = []
@@ -78,7 +86,8 @@ export class ComparisonStore {
     const map = project?.map
     if (map !== this.map || raster !== this.raster) this.release()
     const log = project?.log ?? [], progress = project?.progress ?? {}
-    if (map !== this.map || rows !== this.rows || items !== this.items || log !== this.log || progress !== this.progress) this.invalidate()
+    if (map !== this.map || rows !== this.rows || items !== this.items) this.invalidate()
+    else if (log !== this.log || progress !== this.progress) this.invalidateChoices()
     this.map = map
     this.raster = raster
     this.rows = rows
@@ -91,21 +100,52 @@ export class ComparisonStore {
     return !!this.catalog
   }
 
-  /** Descarga el catálogo completo (una vez). Avisa a los oyentes al terminar o fallar. */
+  /**
+   * Descarga el catálogo completo (una vez). Avisa a los oyentes al terminar o fallar. Tras un fallo no
+   * hace nada hasta retry().
+   */
   load(): Promise<void> {
-    if (this.catalog) return Promise.resolve()
+    if (this.catalog || this.error) return this.loading ?? Promise.resolve()
     this.loading ??= loadFullCatalog().then(async (catalog) => {
       this.sets = await loadCatalogSets().catch(() => [])
       this.catalog = catalog
       this.error = undefined
+      this.references = new WeakMap()
       this.invalidate()
       this.notify()
     }, (error: unknown) => {
       this.loading = undefined
-      this.error = 'No se pudo cargar el catálogo. ' + errorText(error)
+      this.failures++
+      // Algunos navegadores recuerdan el fallo de un módulo: si «Reintentar» tampoco basta, hay que recargar.
+      this.error = 'No se pudo cargar el catálogo. ' + errorText(error) + (this.failures > 1 ? ' Si sigue fallando, recarga la página.' : '')
       this.notify()
     })
     return this.loading
+  }
+
+  /** «Reintentar»: vuelve a pedir el catálogo tras un fallo. */
+  retry(): Promise<void> {
+    if (this.catalog) return Promise.resolve()
+    if (this.error) {
+      this.error = undefined
+      this.notify()
+    }
+    return this.load()
+  }
+
+  /**
+   * Los ítems con el color de referencia de toda la app: los botes de los pedidos con carta o foto oficial
+   * en el catálogo toman ese color (core/compare.ts, catalogHexFor). La misma lista hasta que llegue el
+   * catálogo; después, una lista memorizada por cada lista de entrada (las vistas comparan por identidad).
+   */
+  colorReferences(items: readonly InventoryItem[]): readonly InventoryItem[] {
+    if (!this.catalog) return items
+    let result = this.references.get(items)
+    if (!result) {
+      result = withCatalogReferences(items, this.catalog)
+      this.references.set(items, result)
+    }
+    return result
   }
 
   onChange(listener: () => void) {
@@ -117,22 +157,50 @@ export class ComparisonStore {
   }
 
   private invalidate() {
+    this.cardCache = undefined
+    this.invalidateChoices()
+  }
+
+  /** Cambió el progreso o el registro: las elecciones por capa pueden ser otras (las cartas por capa se conservan). */
+  private invalidateChoices() {
     this.cached = undefined
     this.cachedCards = undefined
   }
 
   /**
    * Cartas por zona (core/cards.ts) con las tintas disponibles, el catálogo (si ya llegó) y el filtro de
-   * marcas. Misma caché que layers(): un array nuevo solo si cambia algo.
+   * marcas. Un array nuevo solo si cambia alguna carta: marcar zonas o anotar algo sin cambiar la elección
+   * de ninguna capa devuelve el mismo array (y la vista no reconstruye el DOM ni recalcula las mezclas).
    */
   cards(): ZoneCard[] {
-    if (!this.map) return []
-    this.cachedCards ??= buildZoneCards({
-      rows: this.rows, map: this.map, items: this.items, catalog: this.catalog ?? [], excluded: this.excluded,
-      assignments: layerAssignments(this.rows, this.map, this.log, this.progress),
+    const map = this.map
+    if (!map) return []
+    if (this.cachedCards) return this.cachedCards
+    this.cardCache ??= {
+      build: zoneCardBuilder({ rows: this.rows, map, items: this.items, catalog: this.catalog ?? [], excluded: this.excluded }),
+      byLayer: new Map(),
+    }
+    const { build, byLayer } = this.cardCache
+    const assignments = layerAssignments(this.rows, map, this.log, this.progress)
+    const previous = this.lastCards
+    let changed = false
+    const cards = this.rows.flatMap((row, position) => {
+      const chosen: LayerInk | undefined = assignments.get(row.index)
+      const key = chosen ? JSON.stringify(chosen) : ''
+      let entry = byLayer.get(row.index)
+      if (entry?.key !== key) {
+        entry = { key, card: build(row, position, chosen) }
+        byLayer.set(row.index, entry)
+      }
+      return entry.card ?? []
     })
+    if (!previous || previous.length !== cards.length || cards.some((card, i) => card !== previous[i])) changed = true
+    this.cachedCards = changed ? cards : previous!
+    this.lastCards = this.cachedCards
     return this.cachedCards
   }
+
+  private lastCards?: ZoneCard[]
 
   layers(): LayerComparison[] {
     if (!this.map) return []
@@ -197,6 +265,21 @@ export const comparison = new ComparisonStore()
 
 // ---------------------------------------------------------------- piezas de interfaz
 
+/**
+ * Mensaje de carga del catálogo: «Cargando catálogo…» o el error con un botón «Reintentar». Devuelve
+ * nodos para poner dentro de un párrafo o una región de estado.
+ */
+export function catalogStatus(loading = 'Cargando catálogo…'): (string | Node)[] {
+  if (!comparison.error) return [loading]
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'catalog-retry'
+  button.textContent = 'Reintentar'
+  button.setAttribute('aria-label', 'Reintentar: volver a cargar el catálogo de Killer Ink')
+  button.addEventListener('click', () => void comparison.retry())
+  return [comparison.error + ' ', button]
+}
+
 export function setCompareButtons(group: HTMLElement, view: CompareView | undefined) {
   for (const button of group.querySelectorAll<HTMLButtonElement>('button[data-compare]')) {
     button.setAttribute('aria-pressed', String(button.dataset.compare === view))
@@ -224,7 +307,7 @@ export function renderScore(element: HTMLElement, view: CompareView) {
     if (catalog !== null) parts.push(' · Catálogo ', strong('ΔE ' + formatDelta(catalog)))
     if (parts.length) parts.push(' · ', note())
   } else if (view === 'catalogo' && !comparison.ready) {
-    parts.push(comparison.error ?? 'Cargando catálogo…')
+    parts.push(...catalogStatus())
   } else {
     const value = score(view)
     if (value === null) parts.push('No hay capas para comparar.')
@@ -293,7 +376,7 @@ function pickRow(title: string, pick: InkPick, kind: 'mine' | 'catalog') {
   const detail = document.createElement('small')
   const source = pick.source === 'mezcla' ? 'mezcla aproximada' : pick.source === 'reserva' ? 'sin tinta'
     : pick.source === 'ninguna' ? 'sin tinta' : pick.source === 'propia' && kind === 'catalog' ? 'ya está en Mis tintas' : ''
-  const ignored = pick.ignoredChoice ? `tu elección (${pick.ignoredChoice}) no tiene color de referencia: se muestra la sugerencia` : ''
+  const ignored = pick.ignoredChoice ? ignoredChoiceText(pick.ignoredChoice) : ''
   detail.textContent = ['ΔE00 ' + formatDelta(pick.score), source, pick.assigned ? 'tu elección' : '', ignored].filter(Boolean).join(' · ')
   const info = document.createElement('div')
   info.append(name, detail)
@@ -338,6 +421,7 @@ export function renderLayerCard(container: HTMLElement, layer: LayerComparison |
     gain.dataset.gain = String(layer.gain)
   }
   gain.textContent = gainText(layer, comparison.ready, comparison.error)
+  if (!comparison.ready && comparison.error) gain.append(' ', ...catalogStatus().slice(1))
   const note = document.createElement('p')
   note.className = 'helper'
   note.textContent = 'Colores aproximados por el nombre, no muestras medidas.'
@@ -355,9 +439,11 @@ export function renderBrandFilter(box: HTMLDetailsElement) {
   const active = brands.filter(({ brand }) => !comparison.excluded.has(brand)).length
   count.textContent = brands.length ? `${active} de ${brands.length}` : ''
   if (!brands.length) {
-    body.replaceChildren(Object.assign(document.createElement('p'), {
-      className: 'helper', textContent: comparison.error ?? 'Cargando catálogo…',
-    }))
+    const status = document.createElement('p')
+    status.className = 'helper catalog-status'
+    status.append(...catalogStatus())
+    // No se rehace en cada render (perdería el foco de «Reintentar»): solo si cambia el texto.
+    if (body.textContent !== status.textContent) body.replaceChildren(status)
     delete box.dataset.built
     return
   }

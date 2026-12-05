@@ -1,8 +1,8 @@
 // Página «Mis tintas»: buscar en todo el catálogo, filtrar por marca, ver solo las propias, marcar las que
 // tienes y añadir sets de fábrica. Las tintas marcadas se guardan como ítems propios 'manual' en IndexedDB
 // (el mismo almacén de tintas añadidas que ya existía). El cálculo de la lista está en core/cards.ts.
-import { comparison } from './compare-view'
-import { filterInkRows, inkRows, itemFromCatalog, SOURCE_LABEL, type InkRow } from './core/cards'
+import { catalogStatus, comparison } from './compare-view'
+import { filterInkRows, inkRows, itemFromCatalog, setCompleteness, SOURCE_LABEL, type InkRow } from './core/cards'
 import type { InventoryItem } from './core/inventory'
 import { element } from './ui'
 
@@ -26,10 +26,12 @@ export function connectInksPage(options: InksPageOptions) {
   const list = element('inks-list')
   const more = element<HTMLButtonElement>('inks-more')
   const status = element('inks-status')
+  const retry = element('inks-retry')
   const feedback = element('inks-feedback')
   const setButton = element<HTMLButtonElement>('inks-add-set')
   const setBox = element('inks-set-box')
   const setSelect = element<HTMLSelectElement>('inks-set')
+  const setNote = element('inks-set-note')
   let shown = PAGE
   let rows: InkRow[] = []
   let brandsKey = ''
@@ -55,8 +57,22 @@ export function connectInksPage(options: InksPageOptions) {
     setButton.textContent = `Agregar un set de fábrica (${sets.length} ${sets.length === 1 ? 'set' : 'sets'})`
     if (!sets.length) setBox.hidden = true
     if (setSelect.options.length !== sets.length) {
-      setSelect.replaceChildren(...sets.map((set) => new Option(`${set.brand} · ${set.name} (${set.inkIds.length})`, set.id)))
+      setSelect.replaceChildren(...sets.map((set) => {
+        const { missing } = setCompleteness(set)
+        // «Silvano Fiato Blackwash Set - 6x» solo tiene 5 tintas en el catálogo: se avisa en la opción.
+        const count = missing ? `${set.inkIds.length} de ${set.expectedCount}, falta${missing === 1 ? '' : 'n'} ${missing} en el catálogo` : String(set.inkIds.length)
+        return new Option(`${set.brand} · ${set.name} (${count})`, set.id)
+      }))
     }
+    syncSetNote()
+  }
+
+  /** Aviso bajo el selector si el set elegido trae más botes de los que hay en el catálogo. */
+  function syncSetNote() {
+    const set = comparison.sets.find(({ id }) => id === setSelect.value)
+    const note = set && setCompleteness(set).note
+    setNote.textContent = note ?? ''
+    setNote.hidden = !note
   }
 
   function rowItem(row: InkRow) {
@@ -109,8 +125,12 @@ export function connectInksPage(options: InksPageOptions) {
     more.hidden = matches.length <= shown
     more.textContent = `Mostrar ${Math.min(PAGE, matches.length - shown)} más`
     const mine = rows.filter(({ owned }) => owned).length
-    status.textContent = (ready ? '' : (comparison.error ?? 'Cargando catálogo…') + ' ') +
-      `${matches.length} ${matches.length === 1 ? 'tinta' : 'tintas'} · ${mine} tuyas`
+    const counts = `${matches.length} ${matches.length === 1 ? 'tinta' : 'tintas'} · ${mine} tuyas`
+    // Con error, «Reintentar» va en un párrafo aparte (la línea de recuento es una región de estado).
+    status.textContent = (ready || comparison.error ? '' : 'Cargando catálogo… ') + counts
+    retry.hidden = !comparison.error
+    const nodes = comparison.error ? catalogStatus() : []
+    if (retry.textContent !== nodes.map((node) => typeof node === 'string' ? node : node.textContent).join('')) retry.replaceChildren(...nodes)
   }
 
   function filtersChanged() {
@@ -124,7 +144,9 @@ export function connectInksPage(options: InksPageOptions) {
     dialog.showModal()
     void comparison.load()
     render()
-    search.focus({ preventScroll: true })
+    // En táctil (iPhone, iPad) el teclado taparía la lista: el buscador solo se enfoca con ratón o teclado
+    // (showModal ya deja el foco en «Cerrar», el primer control del diálogo).
+    if (!globalThis.matchMedia?.('(pointer: coarse)').matches) search.focus({ preventScroll: true })
   }
 
   openButton.addEventListener('click', open)
@@ -159,6 +181,7 @@ export function connectInksPage(options: InksPageOptions) {
       say(`${row.name} ya no está en Mis tintas.`)
     }
   })
+  setSelect.addEventListener('change', syncSetNote)
   setButton.addEventListener('click', () => {
     setBox.hidden = !setBox.hidden
     setButton.setAttribute('aria-expanded', String(!setBox.hidden))
@@ -178,7 +201,8 @@ export function connectInksPage(options: InksPageOptions) {
       say(`Ya tienes todas las tintas de ${set.name}.`)
       return
     }
-    if (!confirm(`¿Añadir ${inks.length} ${inks.length === 1 ? 'tinta' : 'tintas'} de «${set.brand} · ${set.name}» a Mis tintas?`)) return
+    const { note } = setCompleteness(set)
+    if (!confirm(`¿Añadir ${inks.length} ${inks.length === 1 ? 'tinta' : 'tintas'} de «${set.brand} · ${set.name}» a Mis tintas?${note ? '\n\n' + note : ''}`)) return
     options.add(inks.map(itemFromCatalog))
     say(`Se añadieron ${inks.length} ${inks.length === 1 ? 'tinta' : 'tintas'} de ${set.name}.`)
   })

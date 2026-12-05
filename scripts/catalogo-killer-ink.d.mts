@@ -14,14 +14,20 @@ export function fitsFamily(hex: string, family: string): boolean
 export function build(rawDir: string): { inks: Record<string, unknown>[]; sets: Record<string, unknown>[] }
 export interface OfficialEntry {
   hex?: string
-  source?: 'carta-oficial' | 'foto-oficial'
+  /** Solo 'carta-oficial' o 'foto-oficial'; otro valor se avisa y el color queda estimado. */
+  source?: string
   sourceUrl?: string
-  confidence?: 'alta' | 'media' | 'baja'
+  confidence?: string
   line?: string
   note?: string
-  pigments?: string[]
+  pigments?: unknown
+  pigmentsStatus?: string
   pigmentsUrl?: string
   productUrl?: string
+  /** 'restringida' si la ficha de la versión de Killer Ink lo dice; por defecto 'ue-killer-ink'. */
+  reach?: string
 }
-export function applyOfficial<T extends Record<string, unknown>>(inks: T[], official: { brands: Record<string, Record<string, OfficialEntry>> } | null): T[]
-export function resolveSets(sets: Record<string, unknown>[], inks: Record<string, unknown>[]): { id: string; brand: string; name: string; inkIds: string[] }[]
+export type Official = { brands: Record<string, Record<string, OfficialEntry>> } | null
+export function applyOfficial<T extends Record<string, unknown>>(inks: T[], official: Official, warn?: (message: string) => void): T[]
+export function unmatchedOfficial(inks: { brand: string; name: string }[], official: Official): string[]
+export function resolveSets(sets: Record<string, unknown>[], inks: Record<string, unknown>[]): { id: string; brand: string; name: string; inkIds: string[]; expectedCount: number | null }[]

@@ -46,6 +46,8 @@ export interface CatalogInk {
   /** Pigmentos publicados (p. ej. «CI 77266»); null si no hay dato. */
   pigments: string[] | null
   pigmentsStatus: PigmentsStatus
+  /** Ficha de ingredientes o de seguridad de donde salen los pigmentos (http/https); null si no se conoce. */
+  pigmentsUrl: string | null
   /** 'ue-killer-ink': versión UE vendida por Killer Ink DE (por defecto en el catálogo de Killer Ink). */
   reach: ReachStatus
 }
@@ -61,6 +63,8 @@ export interface CatalogSet {
   brand: string
   name: string
   inkIds: string[]
+  /** Botes que trae el set según su nombre («6x»); undefined si no lo dice. Mayor que inkIds.length: faltan tintas. */
+  expectedCount?: number
 }
 
 export type PickSource = 'propia' | 'mezcla' | 'reserva' | 'catalogo' | 'ninguna'
@@ -143,14 +147,15 @@ type RawCatalog = { inks: readonly unknown[]; sets?: readonly unknown[]; provide
 const oneOf = <T extends string>(value: unknown, options: readonly T[], fallback: T): T =>
   options.includes(value as T) ? value as T : fallback
 const text = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : undefined
-const httpUrl = (value: unknown) => {
+/** La URL si es http(s); null si falta o es de otro esquema (javascript:, data:…). */
+export const httpUrl = (value: unknown): string | null => {
   const url = text(value)
   return url && /^https?:\/\//i.test(url) ? url : null
 }
 
 /**
  * Convierte el JSON versionado (src/core/catalogo-killer-ink-completo.json) en tintas tipadas. Los campos
- * opcionales del contrato (line, productUrl, source, sourceUrl, pigments, pigmentsStatus, reach) toman
+ * opcionales del contrato (line, productUrl, source, sourceUrl, pigments, pigmentsStatus, pigmentsUrl, reach) toman
  * valores por defecto si faltan: source 'estimado'; pigments null (sin dato) o [] (la marca no los
  * publica); pigmentsStatus 'publicados' si hay pigmentos, 'no-publica' con la lista vacía y 'desconocido'
  * si falta; reach 'ue-killer-ink' si el catálogo es de Killer Ink (lo vende Killer Ink DE, versión UE) y
@@ -175,7 +180,7 @@ export function parseCatalog(raw: RawCatalog): CatalogInk[] {
       pigments?.length ? 'publicados' : pigments ? 'no-publica' : 'desconocido')
     return [{
       id, brand, name, family: families[0] ?? '', families, size: text(ink.size),
-      inStock: ink.inStock !== false, searchUrl: text(ink.searchUrl) ?? '', approxHex: approxHex.toUpperCase(), approxLab,
+      inStock: ink.inStock !== false, searchUrl: httpUrl(ink.searchUrl) ?? '', approxHex: approxHex.toUpperCase(), approxLab,
       confidence: oneOf(ink.confidence, ['alta', 'media', 'baja'] as const, 'media'),
       line: text(ink.line),
       productUrl: httpUrl(ink.productUrl),
@@ -183,6 +188,7 @@ export function parseCatalog(raw: RawCatalog): CatalogInk[] {
       sourceUrl: httpUrl(ink.sourceUrl),
       pigments,
       pigmentsStatus,
+      pigmentsUrl: httpUrl(ink.pigmentsUrl),
       reach: oneOf(ink.reach, ['ue-killer-ink', 'restringida', 'desconocido'] as const, killerInk ? 'ue-killer-ink' : 'desconocido'),
     }]
   })
@@ -196,7 +202,8 @@ export function parseCatalogSets(raw: RawCatalog, inks: readonly CatalogInk[] = 
     const set = value as Partial<Record<keyof CatalogSet, unknown>>
     const id = text(set.id), brand = text(set.brand), name = text(set.name)
     const inkIds = Array.isArray(set.inkIds) ? set.inkIds.filter((ink): ink is string => typeof ink === 'string' && known.has(ink)) : []
-    return id && brand && name && inkIds.length ? [{ id, brand, name, inkIds: [...new Set(inkIds)] }] : []
+    const expected = typeof set.expectedCount === 'number' && Number.isInteger(set.expectedCount) && set.expectedCount > 0 ? set.expectedCount : undefined
+    return id && brand && name && inkIds.length ? [{ id, brand, name, inkIds: [...new Set(inkIds)], ...expected && { expectedCount: expected } }] : []
   })
 }
 
@@ -245,29 +252,57 @@ function ownHex(item: InventoryItem): string | undefined {
   return item.approxHex ?? (item.role === 'negro' ? REFERENCE_HEX.negro : item.role === 'blanco' ? REFERENCE_HEX.blanco : undefined)
 }
 
-/**
- * Una sola referencia de color por tinta: los ítems propios sin approxHex toman el de su equivalente en
- * el catálogo. Un negro o un blanco solo lo toma si el del catálogo es un negro o un blanco (Quantum
- * «Heavy Flow» es negro en Mis tintas y rojo en la tienda: se queda con REFERENCE_HEX.negro). Devuelve
- * la misma lista si no cambia nada.
- */
-export function withCatalogReferences(items: readonly InventoryItem[], catalog: readonly CatalogInk[]): readonly InventoryItem[] {
-  if (!catalog.length || items.every((item) => item.approxHex || item.origin === 'wishlist' || item.role === 'diluyente')) return items
+/** Tintas del catálogo por clave «marca|nombre» (la primera si hay varias con la misma clave). */
+export function catalogByKey(catalog: readonly CatalogInk[]): Map<string, CatalogInk> {
   const byKey = new Map<string, CatalogInk>()
   for (const ink of catalog) {
     const key = inkKey(ink.brand, ink.name)
     if (!byKey.has(key)) byKey.set(key, ink)
   }
+  return byKey
+}
+
+/** Tinta del catálogo de un ítem propio: por catalogId (marcada en «Mis tintas») o por marca y nombre. */
+export function catalogMatch(
+  item: InventoryItem, byId: ReadonlyMap<string, CatalogInk>, byKey: ReadonlyMap<string, CatalogInk>,
+): CatalogInk | undefined {
+  return (item.catalogId ? byId.get(item.catalogId) : undefined) ?? byKey.get(inkKey(item.brand, item.name))
+}
+
+/**
+ * Color que un ítem propio toma del catálogo, o undefined si se queda con el suyo:
+ * - botes de los pedidos (origin 'owned') cuyo equivalente tiene color de carta o foto oficial
+ *   (source ≠ 'estimado'): el del catálogo sustituye a la tabla puesta a mano de inventory.ts;
+ * - tintas marcadas en «Mis tintas» (catalogId): siempre el de su tinta del catálogo (es el que copiaron);
+ * - cualquier ítem sin approxHex (negros, blancos, importadas sin hex): el de su equivalente.
+ * Un negro o un blanco solo lo toma si el del catálogo es un negro o un blanco (Quantum «Heavy Flow» es
+ * negro en Mis tintas y rojo en la tienda: se queda con REFERENCE_HEX.negro). Nunca para diluyentes.
+ */
+export function catalogHexFor(item: InventoryItem, match: CatalogInk | undefined): string | undefined {
+  if (!match || item.origin === 'wishlist' || item.role === 'diluyente') return
+  const takes = !item.approxHex || (item.catalogId !== undefined && item.catalogId === match.id) ||
+    (item.origin === 'owned' && match.source !== 'estimado')
+  if (!takes) return
+  const { l } = match.approxLab, c = chroma(match.approxLab)
+  const fits = item.role === 'negro' ? l < 30 && c < 15 : item.role === 'blanco' ? l > 85 && c < 15 : true
+  return fits ? match.approxHex : undefined
+}
+
+/**
+ * Una sola referencia de color por tinta en toda la app (cartas, cuentagotas, comparación, Mis tintas):
+ * los ítems propios toman el color del catálogo según catalogHexFor. Devuelve la misma lista si no
+ * cambia nada (las vistas comparan por identidad).
+ */
+export function withCatalogReferences(items: readonly InventoryItem[], catalog: readonly CatalogInk[]): readonly InventoryItem[] {
+  if (!catalog.length) return items
+  const byKey = catalogByKey(catalog)
+  const byId = new Map(catalog.map((ink) => [ink.id, ink]))
   let changed = false
   const result = items.map((item) => {
-    if (item.approxHex || item.origin === 'wishlist' || item.role === 'diluyente') return item
-    const match = byKey.get(inkKey(item.brand, item.name))
-    if (!match) return item
-    const { l } = match.approxLab, c = chroma(match.approxLab)
-    const fits = item.role === 'negro' ? l < 30 && c < 15 : item.role === 'blanco' ? l > 85 && c < 15 : true
-    if (!fits) return item
+    const hex = catalogHexFor(item, catalogMatch(item, byId, byKey))
+    if (!hex || hex === item.approxHex) return item
     changed = true
-    return { ...item, approxHex: match.approxHex }
+    return { ...item, approxHex: hex }
   })
   return changed ? result : items
 }
@@ -367,6 +402,9 @@ export function layerAssignments(
 }
 
 // ---------------------------------------------------------------- elección por capa
+
+/** Aviso de una elección de Neptali sin color de referencia (tarjeta de comparación y cartas). */
+export const ignoredChoiceText = (label: string) => `tu elección (${label}) no tiene color de referencia: se muestra la sugerencia`
 
 function reservePick(target: Lab, assigned?: boolean): InkPick {
   return { label: RESERVA_LABEL, hex: '#FFFFFF', lab: WHITE, score: deltaE2000(target, WHITE), source: 'reserva', owned: true, assigned }

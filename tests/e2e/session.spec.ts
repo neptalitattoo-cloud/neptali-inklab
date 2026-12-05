@@ -2334,3 +2334,43 @@ test('mezcla por gotas en un caso controlado: un naranja entre dos tintas propia
   expect(Number(await mix.getAttribute('data-from')) - Number(await mix.getAttribute('data-to'))).toBeGreaterThanOrEqual(2)
   expect(Number(await mix.getAttribute('data-to'))).toBeLessThan(3)
 })
+
+test('si el catálogo no se puede cargar: error con «Reintentar» en las cartas, sin bucle de recargas', async ({ page }) => {
+  // Sin conexión (o con un fragmento caducado tras publicar): el fragmento del catálogo falla.
+  let requests = 0
+  let offline = true
+  await page.route(/catalogo-killer-ink-completo-[^/]*\.js$/, (route) => {
+    requests++
+    return offline ? route.abort('internetdisconnected') : route.continue()
+  })
+  await open(page)
+  await page.getByRole('button', { name: 'Ejemplo a color' }).tap()
+  await expect(page.locator('#palette .layer-title').first()).toBeVisible()
+  const origin = page.locator('#cards-origin')
+  await expect(origin).toContainText('No se pudo cargar el catálogo')
+  // El error llega también a cada carta (no se queda en «Cargando catálogo…»).
+  await expect(page.locator('#cards-list .zone-buy-note').first()).toContainText('No se pudo cargar el catálogo')
+  await expect(page.locator('#cards-list')).not.toContainText('Cargando')
+  // Sin bucle: la app no vuelve a pedirlo sola.
+  const first = requests
+  expect(first).toBeLessThanOrEqual(1)
+  await page.waitForTimeout(1500)
+  expect(requests).toBe(first)
+  // Entrar en «Con tintas» tampoco reintenta: muestra el error y «Reintentar».
+  await page.getByRole('group', { name: 'Vista del dibujo' }).getByRole('button', { name: 'Con tintas' }).tap()
+  await page.getByRole('group', { name: 'Pintar con' }).getByRole('button', { name: /^Catálogo/ }).tap()
+  await expect(page.locator('#compare-score')).toContainText('No se pudo cargar el catálogo')
+  await expect(page.locator('#compare-score').getByRole('button', { name: /^Reintentar/ })).toBeVisible()
+  expect(requests).toBe(first)
+
+  // Con conexión, «Reintentar» lo carga (o, si el navegador recuerda el fallo del módulo, pide recargar).
+  offline = false
+  await origin.getByRole('button', { name: /^Reintentar/ }).tap()
+  await expect(origin).toContainText(/Catálogo de Killer Ink: \d+ tintas|recarga la página/)
+  if (/recarga la página/.test((await origin.textContent())!)) {
+    await page.reload()
+    await expect(origin).toContainText(/Catálogo de Killer Ink: \d+ tintas/)
+  }
+  await expect(page.locator('#compare-score')).toContainText(/Fidelidad: ΔE medio \d+,\d/)
+  await expect(page.locator('#cards-list')).not.toContainText('No se pudo cargar')
+})

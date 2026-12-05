@@ -3,7 +3,7 @@ import { parseCatalog, parseCatalogSets, type CatalogInk, type CatalogSet } from
 let loading: Promise<{ inks: CatalogInk[]; sets: CatalogSet[] }> | undefined
 
 /**
- * Catálogo completo de Killer Ink (~665 tintas, ~230 kB de JSON). Se importa de forma diferida para no
+ * Catálogo completo de Killer Ink (~665 tintas, ~410 kB de JSON sin comprimir). Se importa de forma diferida para no
  * engordar el arranque: Vite lo separa en su propio fragmento y solo se descarga al comparar.
  */
 function loadData() {

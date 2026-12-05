@@ -5,7 +5,7 @@ import ositoUrl from './assets/osito_color.jpg?url'
 import { MotifCanvas } from './canvas'
 import { connectCapForm } from './cap-form'
 import { markSelectedZone, renderOrder, renderZoneCards, saveCard } from './cards-view'
-import { comparison, renderBrandFilter, renderLayerCard, renderScore, setCompareButtons, type RecolorView } from './compare-view'
+import { catalogStatus, comparison, renderBrandFilter, renderLayerCard, renderScore, setCompareButtons, type RecolorView } from './compare-view'
 import { shareText, zoneShares, type ZoneCard } from './core/cards'
 import { connectInksPage } from './inks-page'
 import { stencilCanvas } from './layer-masks'
@@ -266,16 +266,26 @@ function renderSettings() {
 }
 
 let lastPaletteMap: Project['map'] | undefined
-let lastPaletteInks: InventoryItem[] | undefined
+let lastPaletteInks: readonly InventoryItem[] | undefined
 let lastPaletteProgress: Project['progress'] | undefined
 let layers: ReturnType<typeof applicationOrder> = []
+
+/**
+ * Available inks with the app-wide colour reference: once the catalog has arrived, ordered bottles with an
+ * official chart or photo colour use it (the same list for the cards, the dropper, the comparison and the
+ * suggestions). A memoised list: identity only changes with the inventory or the catalog.
+ */
+function colorInks() {
+  return comparison.colorReferences(availableInks)
+}
 
 function renderPalette(snapshot: Project) {
   const mapChanged = snapshot.map !== lastPaletteMap
   if (mapChanged) layers = applicationOrder(snapshot.map)
-  const rowsChanged = mapChanged || availableInks !== lastPaletteInks
+  const inks = colorInks()
+  const rowsChanged = mapChanged || inks !== lastPaletteInks
   lastPaletteMap = snapshot.map
-  lastPaletteInks = availableInks
+  lastPaletteInks = inks
   if (rowsChanged) renderLayerRows(snapshot.mode)
   if (!rowsChanged && snapshot.progress === lastPaletteProgress) return
   lastPaletteProgress = snapshot.progress
@@ -310,7 +320,7 @@ function renderLayerRows(mode: Mode) {
     swatch.setAttribute('aria-hidden', 'true')
     swatch.style.backgroundColor = row.entry.hex
     const name = layerName(index + 1, row.entry.hex, row.entry.kind === 'gris' ? row.entry.value : null)
-    const ink = row.entry.kind === 'color' && ownedFits(row.entry, availableInks) ? recommendOwned(row.entry, availableInks)[0]?.label : undefined
+    const ink = row.entry.kind === 'color' && ownedFits(row.entry, lastPaletteInks) ? recommendOwned(row.entry, lastPaletteInks)[0]?.label : undefined
     const fit = row.entry.kind === 'color' ? (ink ? 'bote ' + ink : 'sin bote cercano') : ''
     const title = document.createElement('span')
     title.className = 'layer-title'
@@ -378,7 +388,7 @@ function renderSession(snapshot: Project) {
     element<HTMLDetailsElement>('session-log-box').open = snapshot.log.length > 0
   }
   if (!fragment) {
-    renderRecommendations(undefined, availableInks)
+    renderRecommendations(undefined, colorInks())
     return
   }
   const entry = map.palette[fragment.paletteIndex]
@@ -403,7 +413,7 @@ function renderSession(snapshot: Project) {
   const ink = inkText(snapshot, progress)
   setText('fragment-ink', ink === 'Tinta sin asignar' ? (cap ? capDescription(cap) : 'Tinta sin asignar') : ink)
   setText('assigned-ink', cap ? cap.name + ' · ' + ink : ink)
-  renderRecommendations(entry, availableInks)
+  renderRecommendations(entry, colorInks())
   for (const button of statusButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.status === progress.status))
     button.disabled = busy
@@ -476,7 +486,7 @@ function renderTabs() {
 
 // ---------------------------------------------------------------- cartas por zona
 
-let renderedCards: { cards: ZoneCard[]; ready: boolean } | undefined
+let renderedCards: { cards: ZoneCard[]; ready: boolean; error?: string } | undefined
 const cardActions = { save: saveCard }
 
 function selectedLayerIndex() {
@@ -484,14 +494,14 @@ function selectedLayerIndex() {
   return id ? project?.map.fragments.find((fragment) => fragment.id === id)?.paletteIndex : undefined
 }
 
-function cardsOrigin() {
+function cardsOrigin(): (string | Node)[] {
   const catalog = comparison.catalog
-  if (!catalog) return comparison.error ?? 'Cargando el catálogo de Killer Ink…'
+  if (!catalog) return catalogStatus('Cargando el catálogo de Killer Ink…')
   const count = (source: string) => catalog.filter((ink) => ink.source === source).length
   const parts = [
     [count('carta-oficial'), 'de cartas oficiales'], [count('foto-oficial'), 'de fotos oficiales'], [count('estimado'), 'estimadas por el nombre'],
   ].filter(([n]) => n).map(([n, text]) => `${n} ${text}`)
-  return `Catálogo de Killer Ink: ${catalog.length} tintas (${parts.join(', ')}). Tus botes sin color usan el de su equivalente en el catálogo. No son muestras medidas en piel: haz una prueba antes de tatuar.`
+  return [`Catálogo de Killer Ink: ${catalog.length} tintas (${parts.join(', ')}). Tus botes toman el color de su equivalente en el catálogo cuando viene de una carta o foto oficial, o cuando no tienen color propio. No son muestras medidas en piel: haz una prueba antes de tatuar.`]
 }
 
 function renderCards() {
@@ -502,13 +512,14 @@ function renderCards() {
     return
   }
   const cards = comparison.cards()
-  const ready = comparison.ready
+  const { ready, error } = comparison
   const list = element('cards-list')
-  if (renderedCards?.cards !== cards || renderedCards.ready !== ready) {
-    renderedCards = { cards, ready }
+  // The error also counts: without it a failed load would leave «Cargando catálogo…» on every card.
+  if (renderedCards?.cards !== cards || renderedCards.ready !== ready || renderedCards.error !== error) {
+    renderedCards = { cards, ready, error }
     renderOrder(element<HTMLDetailsElement>('cards-order'), cards)
-    renderZoneCards(list, cards, cardActions, ready, comparison.error)
-    setText('cards-origin', cardsOrigin())
+    renderZoneCards(list, cards, cardActions, ready, error)
+    element('cards-origin').replaceChildren(...cardsOrigin())
   }
   // The layer chips under the map are the zone chips: the selected layer is pressed and its card marked.
   markSelectedZone(element('palette'), list, selectedLayerIndex())
@@ -568,8 +579,8 @@ function render() {
     element('fragment-card').hidden = true
   }
   comparison.update(project, mapCanvas, layers, availableInks)
-  // The cards (and the «Por comprar» part) need the catalog: a lazy chunk, fetched once per session.
-  if (project) void comparison.load()
+  // The catalog (lazy chunk) is requested when a project is opened or created and when entering an ink
+  // view, never from here: a failed load notifies the listeners, which call render() again.
   renderTabs()
   renderCompare()
   renderCards()
@@ -577,7 +588,7 @@ function render() {
   inksPage.refresh()
   renderGuide()
   renderCanvas()
-  layerScreen.update(project, mapCanvas, original, layers, availableInks, busy)
+  layerScreen.update(project, mapCanvas, original, layers, colorInks(), busy)
 }
 
 async function runProcessing(action: () => Promise<void>) {
@@ -620,6 +631,8 @@ async function loadImage(name: string, getBlob: () => Promise<Blob>) {
       original: { name, blob }, map: result.map, customInks: [], caps: [], progress: {}, log: [],
       selectedId: null, view: 'mapa', camera: DEFAULT_CAMERA,
     })
+    // The cards (and «Por comprar») need the catalog: a lazy chunk, requested once per new project.
+    void comparison.load()
   })
 }
 
@@ -785,7 +798,11 @@ element('toggle-stage').addEventListener('click', () => {
 })
 // The catalog arrives later (lazy chunk) and the brand filter can change: repaint what is on screen
 // (the cards always need it, the ink views too).
-comparison.onChange(() => { if (project) render() })
+comparison.onChange(() => {
+  // The inventory swatches use the catalog colour too: repaint the list once when the catalog arrives.
+  if (comparison.catalog !== inventoryCatalog) filterInventory()
+  if (project) render()
+})
 element('zoom-out').addEventListener('click', () => canvas.zoom(2 / 3))
 element('zoom-in').addEventListener('click', () => canvas.zoom(1.5))
 element('zoom-reset').addEventListener('click', () => changeCamera(DEFAULT_CAMERA))
@@ -848,7 +865,7 @@ element('next-fragment').addEventListener('click', () => {
 })
 
 function catalogInks(): Ink[] {
-  return [...usableBottles(availableInks).map(inkFromItem), CATALOG.find(({ id }) => id === RESERVA_ID)!, ...project?.customInks ?? []]
+  return [...usableBottles(colorInks()).map(inkFromItem), CATALOG.find(({ id }) => id === RESERVA_ID)!, ...project?.customInks ?? []]
 }
 
 const openCap = connectCapForm((data, ink) => {
@@ -890,8 +907,10 @@ function refreshInventory() {
   setText('inventory-count', `${availableInks.length} disponibles de ${inventory.length}`)
 }
 
+let inventoryCatalog: unknown
 function filterInventory() {
-  renderInventoryList(inventory, unavailable, inventorySearch.value)
+  inventoryCatalog = comparison.catalog
+  renderInventoryList(comparison.colorReferences(inventory), unavailable, inventorySearch.value)
 }
 
 function setInkAvailability(id: string, available: boolean) {
@@ -1013,6 +1032,7 @@ async function restore() {
       project = snapshot
       mapReviewed = !!project.selectedId
       guideStep = project.selectedId ? stepForZone(project) : 2
+      void comparison.load()
     }
     setText('save-state', snapshot ? 'Guardado en este dispositivo' : 'Guardado local')
     element('save-state').dataset.state = 'ready'

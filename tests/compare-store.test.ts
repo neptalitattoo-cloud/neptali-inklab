@@ -66,27 +66,53 @@ function fixture() {
 const pixelOf = (canvas: HTMLCanvasElement | undefined, i: number) => [...(canvas as unknown as FakeCanvas).painted!.slice(i * 4, i * 4 + 4)]
 
 describe('Carga del catálogo', () => {
-  it('si falla el import dinámico muestra el error, avisa y permite reintentar', async () => {
+  it('si falla, guarda el error, avisa una vez y no reintenta solo aunque un oyente vuelva a pedirlo (sin bucle)', async () => {
+    const store = new ComparisonStore()
+    const listener = vi.fn()
+    // Como main.ts antes: cada aviso volvía a pintar y a pedir el catálogo.
+    store.onChange(() => {
+      listener()
+      void store.load()
+    })
+    loadFullCatalog.mockRejectedValue(new Error('Failed to fetch dynamically imported module'))
+    await store.load()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(loadFullCatalog).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(store.ready).toBe(false)
+    expect(store.error).toMatch(/^No se pudo cargar el catálogo\. .*Failed to fetch/)
+    // Más peticiones (entrar en «Con tintas», abrir el cuentagotas): tampoco reintentan.
+    await store.load()
+    expect(loadFullCatalog).toHaveBeenCalledTimes(1)
+  })
+
+  it('«Reintentar» vuelve a pedirlo; si llega, quita el error y avisa', async () => {
     const store = new ComparisonStore()
     const listener = vi.fn()
     store.onChange(listener)
     loadFullCatalog.mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module'))
     await store.load()
-    expect(store.ready).toBe(false)
-    expect(store.error).toMatch(/^No se pudo cargar el catálogo\. .*Failed to fetch/)
     expect(listener).toHaveBeenCalledTimes(1)
+    expect(store.error).not.toMatch(/recarga/)
+    // Si «Reintentar» también falla, se aconseja recargar la página.
+    loadFullCatalog.mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module'))
+    await store.retry()
+    expect(store.error).toMatch(/Si sigue fallando, recarga la página\.$/)
+    expect(listener).toHaveBeenCalledTimes(3)
 
     const catalog = parseCatalog(catalogSource)
     loadFullCatalog.mockResolvedValueOnce(catalog)
-    await store.load()
+    await store.retry()
     expect(store.ready).toBe(true)
     expect(store.error).toBeUndefined()
     expect(store.catalog).toBe(catalog)
-    expect(listener).toHaveBeenCalledTimes(2)
+    // Aviso al quitar el error (la interfaz vuelve a «Cargando…») y al llegar el catálogo.
+    expect(listener).toHaveBeenCalledTimes(5)
     expect(store.brands().length).toBeGreaterThan(0)
     // Ya cargado: no se vuelve a pedir.
     await store.load()
-    expect(loadFullCatalog).toHaveBeenCalledTimes(2)
+    await store.retry()
+    expect(loadFullCatalog).toHaveBeenCalledTimes(3)
   })
 
   it('dos peticiones simultáneas comparten la misma descarga', async () => {
@@ -173,5 +199,52 @@ describe('Lienzo recoloreado', () => {
     store.update(project, raster, rows, OWNED_ITEMS)
     expect(store.canvas('catalogo', false)).toBeUndefined()
     expect(store.canvas('mis-tintas', false)).toBeDefined()
+  })
+})
+
+describe('Cartas memorizadas por capa', () => {
+  it('un cambio de progreso o registro sin otra elección devuelve las mismas cartas; otra elección rehace solo esa capa', () => {
+    const { project, rows, raster, red } = fixture()
+    const store = new ComparisonStore()
+    store.update(project, raster, rows, OWNED_ITEMS)
+    const first = store.cards()
+    expect(first.length).toBeGreaterThan(1)
+    // Marcar una zona en curso (otro objeto progress) sin elegir tinta: mismas cartas, mismo array.
+    store.update({ ...project, progress: { [red.zoneIds[0]]: { status: 'en curso' } } as Project['progress'] }, raster, rows, OWNED_ITEMS)
+    expect(store.cards()).toBe(first)
+
+    // «Hecho» con un lavado en la capa roja: solo cambia su carta.
+    const wash = MIX_PRESETS[1]
+    const done = {
+      ...project,
+      log: [{
+        action: 'hecho' as const, layer: 1, hex: red.entry.hex, grayValue: null, zoneIds: red.zoneIds, at: '2026-12-05T10:00:00.000Z',
+        ink: { label: wash.name, components: [{ id: wash.blackId, parts: wash.blackParts }, { id: wash.solutionId, parts: wash.solutionParts }] },
+      }],
+    }
+    store.update(done, raster, rows, OWNED_ITEMS)
+    const second = store.cards()
+    expect(second).not.toBe(first)
+    for (const [i, card] of second.entries()) {
+      if (card.index === red.index) {
+        expect(card).not.toBe(first[i])
+        expect(card.mix).toMatchObject({ assigned: true, mix: { name: 'Lavado medio' } })
+      } else expect(card).toBe(first[i])
+    }
+    // Otras tintas disponibles: se rehacen todas.
+    store.update(done, raster, rows, OWNED_ITEMS.slice(1))
+    expect(store.cards().every((card, i) => card !== second[i])).toBe(true)
+  })
+
+  it('con el catálogo, los botes de los pedidos con carta oficial usan su color en toda la app (memorizado)', async () => {
+    const store = new ComparisonStore()
+    expect(store.colorReferences(OWNED_ITEMS)).toBe(OWNED_ITEMS)
+    loadFullCatalog.mockResolvedValue(parseCatalog(catalogSource))
+    await store.load()
+    const references = store.colorReferences(OWNED_ITEMS)
+    expect(references).not.toBe(OWNED_ITEMS)
+    expect(store.colorReferences(OWNED_ITEMS)).toBe(references)
+    expect(references.find(({ name }) => name === 'Light Pink 2')!.approxHex).toBe('#DC5C7F')
+    expect(references.find(({ name }) => name === 'Barcelona Red')!.approxHex).toBe('#C41E3A') // estimado: se queda con el suyo
   })
 })

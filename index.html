@@ -241,7 +241,7 @@
           <summary></summary>
           <ol class="order-list"></ol>
         </details>
-        <ol id="cards-list" class="cards-list" aria-label="Cartas por zona, en orden de aplicación"></ol>
+        <ol id="cards-list" class="cards-list" role="list" aria-label="Cartas por zona, en orden de aplicación"></ol>
       </section>
       <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
     </main>
@@ -431,9 +431,11 @@
         <button id="inks-add-set" type="button" aria-expanded="false" aria-controls="inks-set-box" hidden>Agregar un set de fábrica</button>
         <div id="inks-set-box" class="inks-set-box" hidden>
           <label class="standalone">Set de fábrica <select id="inks-set"></select></label>
+          <p id="inks-set-note" class="helper inks-set-note" role="note" hidden></p>
           <button id="inks-set-add" type="button" class="primary">Añadir el set a Mis tintas</button>
         </div>
         <p id="inks-status" class="helper" role="status"></p>
+        <p id="inks-retry" class="helper catalog-status" hidden></p>
         <p id="inks-feedback" class="helper" role="status" hidden></p>
         <ul id="inks-list" class="inks-list" aria-label="Tintas: marca las que tienes"></ul>
         <button id="inks-more" type="button" hidden>Mostrar más</button>

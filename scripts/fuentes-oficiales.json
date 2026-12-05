@@ -1,5 +1,5 @@
 {
- "_about": "Colores y pigmentos de fuentes oficiales por marca y nombre del catálogo Killer Ink. Generado por catalogo/tools/build_overrides.py (fuera del repo). Sin precios.",
+ "_about": "Colores y pigmentos de fuentes oficiales por marca y nombre del catálogo Killer Ink. Generado por catalogo/tools/build_overrides.py (fuera del repo). Sin precios. Campos por tinta: hex, source (carta-oficial | foto-oficial), sourceUrl, confidence (alta | media | baja), line, note, pigments (lista; vacía = la marca no los publica), pigmentsStatus (publicados | no-publica | desconocido), pigmentsUrl, productUrl y reach opcional: 'restringida' si la ficha de seguridad de la versión que vende Killer Ink dice que lleva sustancias restringidas por REACH; si falta, 'ue-killer-ink'. scripts/catalogo-killer-ink.mjs avisa y descarta los valores fuera de estas listas.",
  "brands": {
   "World Famous Limitless": {
    "Azalea": {

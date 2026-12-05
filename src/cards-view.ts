@@ -1,11 +1,10 @@
 // Cartas por zona en la mesa de dibujo: chips de zona, orden de aplicación y una carta por capa (tinta
 // propia, mezcla por gotas, «Por comprar»). El cálculo está en core/cards.ts.
 import {
-  ALLERGY_NOTE, dropMixText, EU_LABEL, freshLab, healedLab, pigmentsText, shareText, SOURCE_LABEL,
-  type InkCard, type MixSuggestion, type ZoneCard,
+  ALLERGY_NOTE, cardNotes, dropMixText, EU_LABEL, formatDelta, freshLab, healedLab, mixGainText, pigmentsText, REACH_NOTE,
+  shareText, SOURCE_LABEL, zoneChoiceNote, zoneInkText, type InkCard, type MixSuggestion, type ZoneCard,
 } from './core/cards'
 import { labToHex } from './core/color-space'
-import { formatDelta } from './compare-view'
 import { layerName } from './ui'
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -131,10 +130,12 @@ function inkCard(zone: ZoneCard, card: InkCard, actions: CardActions) {
   similarity.append(meter(card.percent), el('strong', '', card.percent + ' %'), el('small', '', ` · ΔE00 ${formatDelta(card.score)}`))
   const source: (string | Node)[] = [SOURCE_LABEL[card.source]]
   if (card.sourceUrl) source.push(' ', externalLink(card.sourceUrl, 'Fuente ↗', `Fuente ↗: ${SOURCE_LABEL[card.source]} de ${card.name} (se abre en otra pestaña)`, 'ink-source'))
+  const pigments: (string | Node)[] = [pigmentsText(card.pigments, card.pigmentsStatus)]
+  if (card.pigmentsUrl) pigments.push(' ', externalLink(card.pigmentsUrl, 'Ficha ↗', `Ficha ↗: ingredientes de ${card.name} (se abre en otra pestaña)`, 'ink-source'))
   facts.append(
     fact('Parecido', similarity),
     fact('Dato', source),
-    fact('Pigmentos', pigmentsText(card.pigments, card.pigmentsStatus)),
+    fact('Pigmentos', pigments),
     fact('Zona', `${shareText(zone.share)} del diseño`),
   )
   body.append(facts, bottle(card.hex))
@@ -143,11 +144,7 @@ function inkCard(zone: ZoneCard, card: InkCard, actions: CardActions) {
   const notes = el('div', 'ink-notes')
   if (card.red) notes.append(el('p', 'ink-note allergy', ALLERGY_NOTE))
   if (card.euVersion) notes.append(el('p', 'ink-tag eu', EU_LABEL))
-  if (card.reach === 'restringida') {
-    notes.append(el('p', 'ink-note reach', 'Según la ficha de seguridad, lleva sustancias restringidas por REACH en la UE. Consulta al fabricante antes de usarla.'))
-  } else if (card.reach === 'añadida') {
-    notes.append(el('p', 'ink-note reach', 'Tinta añadida por ti, no de Killer Ink: comprueba que sea una versión conforme a REACH (UE).'))
-  }
+  if (card.reach) notes.append(el('p', 'ink-note reach', REACH_NOTE[card.reach]))
   if (notes.childElementCount) article.append(notes)
 
   const buttons = el('div', 'ink-actions')
@@ -175,8 +172,11 @@ function mixCard(zone: ZoneCard, suggestion: MixSuggestion) {
   const title = el('h4', 'ink-name', mix.name ? `${mix.name} · mezcla por gotas` : 'Mezcla por gotas')
   title.id = titleId
   const tags = el('div', 'ink-card-tags')
-  tags.append(badge(suggestion), el('span', 'ink-tag', 'aproximado'))
+  tags.append(badge(suggestion))
+  if (suggestion.assigned) tags.append(el('span', 'ink-tag', 'Tu elección'))
+  tags.append(el('span', 'ink-tag', 'aproximado'))
   head.append(title, tags)
+  if (suggestion.assigned) section.dataset.assigned = 'true'
   const drops = el('ul', 'mix-drops')
   drops.setAttribute('aria-label', 'Gotas de cada tinta')
   for (const { ink, drops: count } of mix.parts) {
@@ -189,9 +189,7 @@ function mixCard(zone: ZoneCard, suggestion: MixSuggestion) {
   }
   const recipe = el('p', 'mix-recipe')
   recipe.append(el('strong', '', dropMixText(mix)), ' · Mezcla')
-  const gain = el('p', 'mix-gain', Number.isFinite(suggestion.from)
-    ? `Mejora ΔE ${formatDelta(suggestion.from)} → ${formatDelta(suggestion.to)} frente a la mejor tinta sola`
-    : `ΔE ${formatDelta(suggestion.to)}: no tienes ninguna tinta sola para esta capa`)
+  const gain = el('p', 'mix-gain', mixGainText(suggestion))
   const similarity = el('p', 'ink-similarity')
   similarity.append(meter(suggestion.percent), el('strong', '', suggestion.percent + ' %'), el('small', '', ' de parecido'))
   section.append(head, drops, recipe, gain, similarity,
@@ -209,6 +207,13 @@ function zoneItem(zone: ZoneCard, actions: CardActions, ready: boolean, error?: 
   const title = el('h3', '', `Paso ${zone.step} · ${zoneTitle(zone)}`)
   head.append(swatch(zone.entry.hex), title, el('small', 'helper', `${shareText(zone.share)} del diseño`))
   item.append(head)
+  // Elección de Neptali que la carta no puede mostrar como tinta (reserva de piel, o sin color de referencia).
+  const choice = zoneChoiceNote(zone)
+  if (choice) {
+    const note = el('p', 'ink-note choice', choice)
+    note.dataset.choice = zone.choice!.ignored ? 'ignorada' : zone.choice!.kind
+    item.append(note)
+  }
   if (zone.own) item.append(inkCard(zone, zone.own, actions))
   else item.append(el('p', 'helper', 'Sin tinta propia con color de referencia para esta capa.'))
   if (zone.mix) item.append(mixCard(zone, zone.mix))
@@ -231,10 +236,7 @@ export function renderOrder(box: HTMLDetailsElement, cards: readonly ZoneCard[])
   const list = box.querySelector('ol')!
   list.replaceChildren(...cards.map((zone) => {
     const item = el('li')
-    // La mezcla solo aparece si mejora a la tinta sola: entonces es la que se aplica.
-    const mix = zone.mix?.mix
-    const ink = mix ? (mix.name ?? 'Mezcla ' + mix.parts.map(({ ink: part }) => part.label).join(' + ')) : zone.own?.name ?? 'Sin tinta propia'
-    item.append(swatch(zone.entry.hex), el('span', '', zoneTitle(zone)), el('small', 'helper', ` · ${ink}`))
+    item.append(swatch(zone.entry.hex), el('span', '', zoneTitle(zone)), el('small', 'helper', ` · ${zoneInkText(zone)}`))
     return item
   }))
 }
@@ -290,11 +292,8 @@ export function drawCard(zone: ZoneCard, card: InkCard): HTMLCanvasElement {
   pushWrapped(`Dato: ${SOURCE_LABEL[card.source]}`, '500 14px system-ui, sans-serif', '#241e19', 10)
   pushWrapped(`Pigmentos: ${pigmentsText(card.pigments, card.pigmentsStatus)}`, '500 14px system-ui, sans-serif')
   pushWrapped(`Zona: ${shareText(zone.share)} del diseño · ${zoneTitle(zone)}`, '500 14px system-ui, sans-serif')
-  const notes: string[] = []
-  if (zone.mix) notes.push(`${dropMixText(zone.mix.mix)} · Mezcla (ΔE ${formatDelta(zone.mix.from)} → ${formatDelta(zone.mix.to)})`)
-  if (card.red) notes.push(ALLERGY_NOTE)
-  if (card.euVersion) notes.push(EU_LABEL)
-  if (card.kind === 'comprar') notes.push('Por comprar')
+  // Las mismas notas que la carta en pantalla (REACH incluido); la mezcla solo en la carta de la tinta propia.
+  const notes = cardNotes(zone, card)
   let textHeight = 0
   for (const line of lines) textHeight += line.gap + parseInt(line.font.match(/(\d+)px/)![1], 10) * 1.3
   measure.font = '500 13px system-ui, sans-serif'
@@ -359,9 +358,18 @@ function dataUrlBlob(url: string): Blob {
 }
 
 /**
- * Guarda la carta como PNG. Con Web Share y archivos (Safari en iOS, Android) abre la hoja de compartir
- * (desde ahí, «Guardar imagen»); si no, descarga el archivo. Todo es síncrono hasta share(): Safari exige
- * que se llame dentro del mismo toque.
+ * ¿Abrir la hoja de compartir en lugar de descargar? Solo en pantallas táctiles (puntero principal
+ * «coarse»: iPhone, iPad, Android). En escritorio Safari de macOS y Chrome de Windows también tienen Web
+ * Share con archivos, pero ahí lo esperado es descargar el PNG.
+ */
+export function shouldShare(media: ((query: string) => { matches: boolean }) | undefined = globalThis.matchMedia?.bind(globalThis)): boolean {
+  return !!media?.('(pointer: coarse)').matches
+}
+
+/**
+ * Guarda la carta como PNG. En táctil, con Web Share y archivos (Safari en iOS, Android), abre la hoja de
+ * compartir (desde ahí, «Guardar imagen»); si no, descarga el archivo. Todo es síncrono hasta share():
+ * Safari exige que se llame dentro del mismo toque.
  */
 export function saveCard(zone: ZoneCard, card: InkCard): void {
   const canvas = drawCard(zone, card)
@@ -377,7 +385,7 @@ export function saveCard(zone: ZoneCard, card: InkCard): void {
     link.remove()
     setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
   }
-  const file = typeof File === 'function' ? new File([dataUrlBlob(url)], filename, { type: 'image/png' }) : undefined
+  const file = shouldShare() && typeof File === 'function' ? new File([dataUrlBlob(url)], filename, { type: 'image/png' }) : undefined
   const data = file && { files: [file], title: `${card.name} · ${zoneTitle(zone)}` }
   if (data && typeof navigator.share === 'function' && navigator.canShare?.(data)) {
     navigator.share(data).catch((error: unknown) => {

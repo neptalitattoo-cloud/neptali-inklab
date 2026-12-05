@@ -3,7 +3,10 @@
 // públicas «Nach Farbe suchen» (una por familia de color) guardadas como texto.
 //
 // Uso:
-//   node scripts/catalogo-killer-ink.mjs <carpeta-raw> <salida-completa.json> [salida-recortada.json]
+//   node scripts/catalogo-killer-ink.mjs <carpeta-raw> <salida-completa.json> [salida-recortada.json] [fuentes-oficiales.json]
+//
+// El cuarto argumento (officialPath) es otro archivo de fuentes oficiales; por defecto,
+// scripts/fuentes-oficiales.json (junto a este script).
 //
 // Cada archivo de <carpeta-raw> se llama como la familia (rot.txt, blau.txt, ...).
 // Formatos aceptados por línea:
@@ -338,27 +341,61 @@ export function build(rawDir) {
 }
 
 
+const OFFICIAL_SOURCES = ['carta-oficial', 'foto-oficial']
+const CONFIDENCES = ['alta', 'media', 'baja']
+const PIGMENTS_STATUSES = ['publicados', 'no-publica', 'desconocido']
+const REACH_VALUES = ['ue-killer-ink', 'restringida']
+const isHttpUrl = (value) => typeof value === 'string' && /^https?:\/\//i.test(value.trim())
+
 /**
  * Aplica los colores y pigmentos de fuentes oficiales (scripts/fuentes-oficiales.json) a las tintas.
  * Prioridad: carta oficial del fabricante > foto oficial (aprox.) > estimado por el nombre.
- * Todo lo que vende Killer Ink DE se marca como versión UE (`reach: 'ue-killer-ink'`).
+ * Todo lo que vende Killer Ink DE es la versión UE (`reach: 'ue-killer-ink'`), salvo que la ficha de la
+ * versión de Killer Ink diga que lleva sustancias restringidas (`reach: 'restringida'` en la fuente).
+ * Los campos se validan contra listas cerradas: un valor desconocido se avisa con `warn` y no se aplica
+ * (un hex sin `source` válido no se usa: no se podría decir de dónde sale).
  */
-export function applyOfficial(inks, official) {
+export function applyOfficial(inks, official, warn = (message) => console.warn(message)) {
   const brands = official?.brands ?? {}
   for (const ink of inks) {
     const o = brands[ink.brand]?.[ink.name]
-    ink.line = o?.line ?? null
-    ink.reach = 'ue-killer-ink'
-    ink.pigments = o?.pigments ?? null
-    ink.pigmentsStatus = o?.pigments ? 'publicados' : 'desconocido'
-    ink.pigmentsUrl = o?.pigmentsUrl ?? null
-    if (o?.productUrl) ink.productUrl = o.productUrl
-    if (o?.hex && /^#[0-9A-F]{6}$/i.test(o.hex)) {
+    const where = `${ink.brand} · ${ink.name}`
+    if (o?.reach !== undefined && !REACH_VALUES.includes(o.reach)) warn(`Aviso: ${where}: reach «${o.reach}» no válido (ue-killer-ink | restringida); se usa ue-killer-ink.`)
+    ink.line = typeof o?.line === 'string' && o.line.trim() ? o.line.trim() : null
+    ink.reach = o?.reach === 'restringida' ? 'restringida' : 'ue-killer-ink'
+    // Pigmentos: lista de códigos (vacía = la marca no los publica) o nada.
+    let pigments = null
+    if (Array.isArray(o?.pigments)) pigments = o.pigments.filter((p) => typeof p === 'string' && p.trim()).map((p) => p.trim())
+    else if (o?.pigments !== undefined && o?.pigments !== null) warn(`Aviso: ${where}: pigments debe ser una lista; se ignora.`)
+    const derived = pigments?.length ? 'publicados' : pigments ? 'no-publica' : 'desconocido'
+    let status = derived
+    if (o?.pigmentsStatus !== undefined) {
+      if (!PIGMENTS_STATUSES.includes(o.pigmentsStatus)) warn(`Aviso: ${where}: pigmentsStatus «${o.pigmentsStatus}» no válido; se deduce de pigments (${derived}).`)
+      else if (o.pigmentsStatus === 'publicados' && !pigments?.length) {
+        // Contradicción (p. ej. la tinta no aparece en la ficha de ingredientes): no se sabe.
+        warn(`Aviso: ${where}: pigmentsStatus «publicados» sin pigmentos; se usa desconocido.`)
+        pigments = null
+        status = 'desconocido'
+      } else status = o.pigmentsStatus
+    }
+    ink.pigments = pigments
+    ink.pigmentsStatus = status
+    ink.pigmentsUrl = isHttpUrl(o?.pigmentsUrl) ? o.pigmentsUrl.trim() : null
+    if (isHttpUrl(o?.productUrl)) ink.productUrl = o.productUrl.trim()
+    const hexOk = typeof o?.hex === 'string' && /^#[0-9A-F]{6}$/i.test(o.hex)
+    const sourceOk = OFFICIAL_SOURCES.includes(o?.source)
+    if (o?.hex !== undefined && !hexOk) warn(`Aviso: ${where}: hex «${o.hex}» no válido; el color queda estimado.`)
+    if (hexOk && !sourceOk) warn(`Aviso: ${where}: source «${o.source}» no válido (carta-oficial | foto-oficial); el color queda estimado.`)
+    if (hexOk && sourceOk) {
       ink.approxHex = o.hex.toUpperCase()
       ink.approxLab = rgbToLab(hexToRgb(ink.approxHex))
       ink.source = o.source
-      ink.sourceUrl = o.sourceUrl ?? null
-      ink.confidence = o.confidence
+      ink.sourceUrl = isHttpUrl(o.sourceUrl) ? o.sourceUrl.trim() : null
+      if (!CONFIDENCES.includes(o.confidence)) {
+        const fallback = o.source === 'carta-oficial' ? 'alta' : 'media'
+        warn(`Aviso: ${where}: confidence «${o.confidence}» no válida; se usa ${fallback}.`)
+        ink.confidence = fallback
+      } else ink.confidence = o.confidence
       ink.colorSource = o.note ?? o.source
     } else {
       ink.source = 'estimado'
@@ -369,7 +406,17 @@ export function applyOfficial(inks, official) {
   return inks
 }
 
-/** Sets de fábrica con sus tintas cuando el nombre del set permite deducirlas; si no, `inkIds` queda vacío. */
+/** Claves «marca → nombre» de las fuentes oficiales que no corresponden a ninguna tinta. */
+export function unmatchedOfficial(inks, official) {
+  const known = new Set(inks.map((ink) => ink.brand + '\u0000' + ink.name))
+  return Object.entries(official?.brands ?? {}).flatMap(([brand, names]) =>
+    Object.keys(names).filter((name) => !known.has(brand + '\u0000' + name)).map((name) => `${brand} · ${name}`))
+}
+
+/**
+ * Sets de fábrica con sus tintas cuando el nombre del set permite deducirlas; si no, `inkIds` queda vacío.
+ * `expectedCount`: botes que dice el nombre («6x»), o null. Si es mayor que `inkIds.length`, faltan tintas.
+ */
 export function resolveSets(sets, inks) {
   const of = (brand, test) => inks.filter((i) => i.brand === brand && test(i.name)).map((i) => i.id)
   const rules = [
@@ -381,7 +428,11 @@ export function resolveSets(sets, inks) {
   return sets.map((s) => {
     const rule = rules.find(([re]) => re.test(s.name))
     const m = rule && s.name.match(rule[0])
-    return { id: s.id, brand: s.brand, name: s.name, inkIds: rule ? rule[1](m, s) : [] }
+    const inkIds = rule ? rule[1](m, s) : []
+    // «Set - 6x», «Set 5x»: cuántos botes trae el set según su nombre (para avisar si faltan en el catálogo).
+    const count = s.name.match(/\b(\d+)\s*x\b/i)
+    const expectedCount = count ? Number(count[1]) : null
+    return { id: s.id, brand: s.brand, name: s.name, inkIds, expectedCount }
   })
 }
 
@@ -406,7 +457,8 @@ function perBrandSource(inks) {
 function main() {
   const [rawDir, fullOut, trimmedOut, officialPath] = process.argv.slice(2)
   if (!rawDir || !fullOut) {
-    console.error('Uso: node scripts/catalogo-killer-ink.mjs <carpeta-raw> <salida-completa.json> [salida-recortada.json]')
+    console.error('Uso: node scripts/catalogo-killer-ink.mjs <carpeta-raw> <salida-completa.json> [salida-recortada.json] [fuentes-oficiales.json]')
+    console.error('  La salida completa lleva precios: fuera del repositorio. La recortada no. Por defecto las fuentes oficiales son scripts/fuentes-oficiales.json.')
     process.exit(1)
   }
   // La salida completa lleva precios (priceEur) y el texto en bruto también: nunca dentro del repositorio.
@@ -420,7 +472,13 @@ function main() {
   let official = null
   try { official = JSON.parse(readFileSync(officialPath ?? defaultOfficial, 'utf8')) } catch { console.warn('Sin fuentes oficiales: todos los colores quedan como «Estimado».') }
   applyOfficial(inks, official)
+  for (const key of unmatchedOfficial(inks, official)) console.warn(`Aviso: fuente oficial sin tinta en el catálogo: ${key}`)
   const factorySets = resolveSets(sets, inks)
+  for (const set of factorySets) {
+    if (set.inkIds.length && set.expectedCount && set.inkIds.length < set.expectedCount) {
+      console.warn(`Aviso: el set «${set.brand} · ${set.name}» trae ${set.expectedCount} botes y solo se encontraron ${set.inkIds.length} en el catálogo.`)
+    }
+  }
   const today = new Date().toISOString().slice(0, 10)
   const perBrand = {}, lowConfidencePerBrand = {}
   for (const ink of inks) {
@@ -439,13 +497,14 @@ function main() {
       'Precio: el primero que muestra el listado (con IVA); «Ab:» indica el precio mínimo entre tamaños.',
       'Eternal no tiene tintas en los listados de color en la fecha de captura.',
     ],
-    counts: { inks: inks.length, sets: sets.length, lowConfidence: inks.filter((i) => i.lowConfidence).length, perBrand, lowConfidencePerBrand, perSource: countBy(inks, (i) => i.source), perBrandSource: perBrandSource(inks), withPigments: inks.filter((i) => i.pigments).length },
+    counts: { inks: inks.length, sets: sets.length, lowConfidence: inks.filter((i) => i.lowConfidence).length, perBrand, lowConfidencePerBrand, perSource: countBy(inks, (i) => i.source), perBrandSource: perBrandSource(inks), withPigments: inks.filter((i) => i.pigments?.length).length, restricted: inks.filter((i) => i.reach === 'restringida').length },
   }
   writeFileSync(fullOut, JSON.stringify({ ...meta, inks, sets, factorySets }, null, 2) + '\n')
   if (trimmedOut) {
     // Sin precios. `families`: todas las familias de la tienda, la principal primero.
-    const trimmed = inks.map(({ id, brand, name, line, families, size, inStock, searchUrl, productUrl, approxHex, approxLab, confidence, source, sourceUrl, pigments, pigmentsStatus, reach }) =>
-      ({ id, brand, name, line, families, size, inStock, searchUrl, productUrl, approxHex, approxLab, confidence, source, sourceUrl, pigments, pigmentsStatus, reach }))
+    // `pigmentsUrl`: ficha de ingredientes (la carta la enlaza como «Ficha ↗»).
+    const trimmed = inks.map(({ id, brand, name, line, families, size, inStock, searchUrl, productUrl, approxHex, approxLab, confidence, source, sourceUrl, pigments, pigmentsStatus, pigmentsUrl, reach }) =>
+      ({ id, brand, name, line, families, size, inStock, searchUrl, productUrl, approxHex, approxLab, confidence, source, sourceUrl, pigments, pigmentsStatus, pigmentsUrl, reach }))
     writeFileSync(trimmedOut, JSON.stringify({ version: meta.version, updated: meta.updated, provider: meta.provider, colorNote: meta.colorNote, counts: meta.counts, inks: trimmed, sets: factorySets }) + '\n')
   }
   console.log(JSON.stringify(meta.counts, null, 2))

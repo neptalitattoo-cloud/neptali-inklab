@@ -538,7 +538,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   return {
     update(
       snapshot: Project | undefined, image: HTMLCanvasElement | undefined, originalImage: HTMLCanvasElement | undefined,
-      rows: PaletteRow[], available: InventoryItem[], busy: boolean,
+      rows: PaletteRow[], available: readonly InventoryItem[], busy: boolean,
     ) {
       const previous = project
       const previousInks = inks
