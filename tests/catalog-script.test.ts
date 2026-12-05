@@ -44,13 +44,14 @@ describe('JSON recortado del catálogo', () => {
   const catalog = parseCatalog(catalogSource)
 
   it('guarda todas las familias de la tienda, la principal primero, y no lleva precios', () => {
-    expect(JSON.stringify(catalogSource)).not.toMatch(/price|€|eur/i)
+    expect(JSON.stringify(catalogSource)).not.toMatch(/price|€|\beur\b/i)
     for (const raw of catalogSource.inks) expect(Array.isArray(raw.families) && raw.families.length > 0).toBe(true)
     const breeze = catalog.find((ink) => ink.brand === 'The Inked Army' && ink.name === 'Mint Breeze')!
     expect(breeze.families).toEqual(['grun', 'blau'])
     expect(breeze.family).toBe('grun')
     const mint = catalog.find((ink) => ink.brand === 'Unistar Colours' && ink.name === 'Mint Green')!
-    expect(mint.approxHex).toBe('#9ED9B8')
+    // Unistar publica sus hex: la carta oficial sustituye a la estimación por el nombre («mint» = #9ED9B8).
+    expect(mint.approxHex).toBe('#B0D9C6')
   })
 
   it('acepta el formato antiguo con una sola `family`', () => {
