@@ -1,26 +1,22 @@
-import { OWNED_BOTTLES, RESERVA_ID, RESERVA_LABEL, itemLabel, type InventoryItem } from './inventory'
-import type { Ink, InkType } from './model'
+import { OWNED_BOTTLES, RESERVA_ID, RESERVA_LABEL, itemLabel, pendingLabel, type InventoryItem } from './inventory'
+import type { Ink } from './model'
 
-function tipo(item: InventoryItem): Exclude<InkType, 'reserva' | 'color'> | 'color' {
-  if (item.role === 'negro') return 'negro'
-  if (item.role === 'blanco') return 'gris con blanco'
-  if (item.role === 'diluyente') return 'greywash'
-  return 'color'
-}
-
+// Sin fechas de compra (ni por defecto): la app no depende de ellas.
 export function inkFromItem(item: InventoryItem): Ink {
   const base = {
     id: item.id,
-    nombre: itemLabel(item),
+    nombre: pendingLabel(item, itemLabel(item)),
     fabricante: item.brand,
     linea: item.brand,
     referencia: item.sku || item.name,
     fuente: item.searchUrl || 'https://www.killerinktattoo.de/search?sSearch=' + encodeURIComponent(item.sku || item.name),
-    fecha: item.purchased || '2026-12-02',
     evidencia: item.origin === 'owned' ? 'catálogo' as const : 'manual' as const,
   }
-  if (item.role === 'color' && item.approxHex) return { ...base, tipo: 'color' as const, hex: item.approxHex }
-  return { ...base, tipo: tipo(item) as Exclude<InkType, 'color'> }
+  if (item.role === 'negro') return { ...base, tipo: 'negro' }
+  if (item.role === 'blanco') return { ...base, tipo: 'gris con blanco' }
+  if (item.role === 'diluyente') return { ...base, tipo: 'greywash' }
+  // Un color sin referencia (p. ej. por confirmar o importado sin hex) se queda sin hex, nunca con uno inventado.
+  return item.approxHex ? { ...base, tipo: 'color', hex: item.approxHex } : { ...base, tipo: 'color' }
 }
 
 export const CATALOG: readonly Ink[] = [
@@ -32,7 +28,6 @@ export const CATALOG: readonly Ink[] = [
     linea: 'Estudio',
     referencia: 'Reserva de piel',
     fuente: '',
-    fecha: '2026-12-02',
     evidencia: 'catálogo',
     tipo: 'reserva',
   },

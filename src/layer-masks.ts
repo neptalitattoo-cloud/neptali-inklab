@@ -23,6 +23,10 @@ const red = rgba(255, 80, 80, 89)
 const dimRed = rgba(142, 52, 51, 177)
 const edge = rgba(255, 135, 80, 255)
 const veil = rgba(255, 245, 220, 76)
+// B7: el velo rojo apenas se ve en capas rojas (ΔE00 ≈ 5) y depende solo del color. Las zonas hechas llevan
+// además un contorno de dos tonos (blanco por fuera, oscuro por dentro) que se ve sobre cualquier color.
+const doneEdge = rgba(255, 255, 255, 235)
+const doneInner = rgba(20, 16, 14, 215)
 
 export class LayerMasks {
   private overlay?: HTMLCanvasElement
@@ -52,9 +56,24 @@ export class LayerMasks {
     const tone = selected === undefined ? undefined : palette[selected]
     const dark = tone && (tone.kind === 'color' ? tone.lab.l < 50 : tone.value > 5)
     const outline = Math.max(1, Math.round(Math.max(width, height) / 1000))
+    /** 1: a `step` px o menos del borde de una zona hecha; 2: a menos del doble; 0: dentro. */
+    const doneRing = (i: number, step: number) => {
+      const x = i % width, y = (i - x) / width
+      const out = (d: number) => x < d || x >= width - d || y < d || y >= height - d ||
+        !(flags[labels[i - d]] & DONE) || !(flags[labels[i + d]] & DONE) ||
+        !(flags[labels[i - d * width]] & DONE) || !(flags[labels[i + d * width]] & DONE)
+      return out(step) ? 1 : out(step * 2) ? 2 : 0
+    }
     for (let i = 0; i < labels.length; i++) {
       const flag = flags[labels[i]]
       if (!(flag & SELECTED)) {
+        if (flag & DONE) {
+          const ring = doneRing(i, outline)
+          if (ring) {
+            pixels[i] = ring === 1 ? doneEdge : doneInner
+            continue
+          }
+        }
         pixels[i] = flag === (DIM | DONE) ? dimRed : flag === DIM ? dim : flag === DONE ? red : 0
         continue
       }

@@ -381,6 +381,7 @@ export function applyOfficial(inks, official, warn = (message) => console.warn(m
     ink.pigments = pigments
     ink.pigmentsStatus = status
     ink.pigmentsUrl = isHttpUrl(o?.pigmentsUrl) ? o.pigmentsUrl.trim() : null
+    ink.note = typeof o?.note === 'string' && o.note.trim() ? o.note.trim() : undefined
     if (isHttpUrl(o?.productUrl)) ink.productUrl = o.productUrl.trim()
     const hexOk = typeof o?.hex === 'string' && /^#[0-9A-F]{6}$/i.test(o.hex)
     const sourceOk = OFFICIAL_SOURCES.includes(o?.source)
@@ -396,7 +397,7 @@ export function applyOfficial(inks, official, warn = (message) => console.warn(m
         warn(`Aviso: ${where}: confidence «${o.confidence}» no válida; se usa ${fallback}.`)
         ink.confidence = fallback
       } else ink.confidence = o.confidence
-      ink.colorSource = o.note ?? o.source
+      ink.colorSource = ink.note ?? o.source
     } else {
       ink.source = 'estimado'
       ink.sourceUrl = null
@@ -503,8 +504,8 @@ function main() {
   if (trimmedOut) {
     // Sin precios. `families`: todas las familias de la tienda, la principal primero.
     // `pigmentsUrl`: ficha de ingredientes (la carta la enlaza como «Ficha ↗»).
-    const trimmed = inks.map(({ id, brand, name, line, families, size, inStock, searchUrl, productUrl, approxHex, approxLab, confidence, source, sourceUrl, pigments, pigmentsStatus, pigmentsUrl, reach }) =>
-      ({ id, brand, name, line, families, size, inStock, searchUrl, productUrl, approxHex, approxLab, confidence, source, sourceUrl, pigments, pigmentsStatus, pigmentsUrl, reach }))
+    const trimmed = inks.map(({ id, brand, name, line, families, size, inStock, searchUrl, productUrl, approxHex, approxLab, confidence, source, sourceUrl, pigments, pigmentsStatus, pigmentsUrl, reach, note }) =>
+      ({ id, brand, name, line, families, size, inStock, searchUrl, productUrl, approxHex, approxLab, confidence, source, sourceUrl, pigments, pigmentsStatus, pigmentsUrl, reach, note }))
     writeFileSync(trimmedOut, JSON.stringify({ version: meta.version, updated: meta.updated, provider: meta.provider, colorNote: meta.colorNote, counts: meta.counts, inks: trimmed, sets: factorySets }) + '\n')
   }
   console.log(JSON.stringify(meta.counts, null, 2))

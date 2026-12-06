@@ -2,7 +2,7 @@
 // propia, mezcla por gotas, «Por comprar»). El cálculo está en core/cards.ts.
 import {
   ALLERGY_NOTE, cardNotes, dropMixText, EU_LABEL, formatDelta, freshLab, healedLab, mixGainText, pigmentsText, REACH_NOTE,
-  shareText, SOURCE_LABEL, zoneChoiceNote, zoneInkText, type InkCard, type MixSuggestion, type ZoneCard,
+  shareText, SIMULATION_NOTE, SOURCE_LABEL, zoneChoiceNote, zoneInkText, type InkCard, type MixSuggestion, type ZoneCard,
 } from './core/cards'
 import { labToHex } from './core/color-space'
 import { layerName } from './ui'
@@ -75,7 +75,7 @@ function samples(design: string, fresh: string, healed: string) {
     item.append(swatch(hex, 'ink-sample-color'), el('span', '', label))
     list.append(item)
   }
-  const caption = el('figcaption', 'ink-small', 'Recién hecha y sanada: simulación aproximada sobre piel clara.')
+  const caption = el('figcaption', 'ink-small', SIMULATION_NOTE)
   figure.append(list, caption)
   return figure
 }
@@ -119,6 +119,7 @@ function inkCard(zone: ZoneCard, card: InkCard, actions: CardActions) {
   const tags = el('div', 'ink-card-tags')
   tags.append(badge(card))
   if (card.assigned) tags.append(el('span', 'ink-tag', 'Tu elección'))
+  if (card.alternative) tags.append(el('span', 'ink-tag', 'Alternativa'))
   if (card.kind === 'comprar') tags.append(el('span', 'ink-tag buy', 'Por comprar'))
   if (card.inStock === false) tags.append(el('span', 'ink-tag out', 'sin stock'))
   if (card.confidence === 'baja') tags.append(el('span', 'ink-tag', 'confianza baja'))
@@ -142,6 +143,7 @@ function inkCard(zone: ZoneCard, card: InkCard, actions: CardActions) {
   article.append(head, body, samples(zone.entry.hex, card.fresh, card.healed))
 
   const notes = el('div', 'ink-notes')
+  if (card.note) notes.append(el('p', 'ink-note', card.note))
   if (card.red) notes.append(el('p', 'ink-note allergy', ALLERGY_NOTE))
   if (card.euVersion) notes.append(el('p', 'ink-tag eu', EU_LABEL))
   if (card.reach) notes.append(el('p', 'ink-note reach', REACH_NOTE[card.reach]))
@@ -174,6 +176,7 @@ function mixCard(zone: ZoneCard, suggestion: MixSuggestion) {
   const tags = el('div', 'ink-card-tags')
   tags.append(badge(suggestion))
   if (suggestion.assigned) tags.append(el('span', 'ink-tag', 'Tu elección'))
+  else if (zone.entry.kind === 'gris' && !zone.own?.assigned) tags.append(el('span', 'ink-tag', 'Recomendada'))
   tags.append(el('span', 'ink-tag', 'aproximado'))
   head.append(title, tags)
   if (suggestion.assigned) section.dataset.assigned = 'true'
@@ -293,7 +296,8 @@ export function drawCard(zone: ZoneCard, card: InkCard): HTMLCanvasElement {
   pushWrapped(`Pigmentos: ${pigmentsText(card.pigments, card.pigmentsStatus)}`, '500 14px system-ui, sans-serif')
   pushWrapped(`Zona: ${shareText(zone.share)} del diseño · ${zoneTitle(zone)}`, '500 14px system-ui, sans-serif')
   // Las mismas notas que la carta en pantalla (REACH incluido); la mezcla solo en la carta de la tinta propia.
-  const notes = cardNotes(zone, card)
+  // B14: la leyenda de la simulación también va en el PNG (en pantalla está bajo las muestras).
+  const notes = [SIMULATION_NOTE, ...cardNotes(zone, card)]
   let textHeight = 0
   for (const line of lines) textHeight += line.gap + parseInt(line.font.match(/(\d+)px/)![1], 10) * 1.3
   measure.font = '500 13px system-ui, sans-serif'
@@ -367,26 +371,22 @@ export function shouldShare(media: ((query: string) => { matches: boolean }) | u
 }
 
 /**
- * Guarda la carta como PNG. En táctil, con Web Share y archivos (Safari en iOS, Android), abre la hoja de
- * compartir (desde ahí, «Guardar imagen»); si no, descarga el archivo. Todo es síncrono hasta share():
- * Safari exige que se llame dentro del mismo toque.
+ * Guarda un archivo (PNG de la carta, .json del proyecto). En táctil, con Web Share y archivos (Safari en
+ * iOS, Android), abre la hoja de compartir (desde ahí, «Guardar en Archivos» o «Guardar imagen»); si no,
+ * descarga el archivo. Todo es síncrono hasta share(): Safari exige que se llame dentro del mismo toque.
  */
-export function saveCard(zone: ZoneCard, card: InkCard): void {
-  const canvas = drawCard(zone, card)
-  const url = canvas.toDataURL('image/png')
-  canvas.width = canvas.height = 0
-  const filename = cardFilename(zone, card)
+export function saveFile(blob: Blob, filename: string, title: string): void {
   const download = () => {
     const link = document.createElement('a')
-    link.href = URL.createObjectURL(dataUrlBlob(url))
+    link.href = URL.createObjectURL(blob)
     link.download = filename
     document.body.append(link)
     link.click()
     link.remove()
     setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
   }
-  const file = shouldShare() && typeof File === 'function' ? new File([dataUrlBlob(url)], filename, { type: 'image/png' }) : undefined
-  const data = file && { files: [file], title: `${card.name} · ${zoneTitle(zone)}` }
+  const file = shouldShare() && typeof File === 'function' ? new File([blob], filename, { type: blob.type }) : undefined
+  const data = file && { files: [file], title }
   if (data && typeof navigator.share === 'function' && navigator.canShare?.(data)) {
     navigator.share(data).catch((error: unknown) => {
       // Cancelar la hoja de compartir no es un error; cualquier otro fallo descarga el archivo.
@@ -395,4 +395,12 @@ export function saveCard(zone: ZoneCard, card: InkCard): void {
     return
   }
   download()
+}
+
+/** Guarda la carta como PNG (ver saveFile). */
+export function saveCard(zone: ZoneCard, card: InkCard): void {
+  const canvas = drawCard(zone, card)
+  const url = canvas.toDataURL('image/png')
+  canvas.width = canvas.height = 0
+  saveFile(dataUrlBlob(url), cardFilename(zone, card), `${card.name} · ${zoneTitle(zone)}`)
 }

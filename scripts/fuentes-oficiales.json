@@ -373,7 +373,9 @@
     "confidence": "alta",
     "line": "Limitless",
     "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
-    "pigments": [],
+    "pigments": [
+     "CI 228-6782"
+    ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
    },
@@ -464,6 +466,7 @@
    "Elena's Purple": {
     "pigments": [
      "CI 77891",
+     "CI 228-6782",
      "CI 69800"
     ],
     "pigmentsStatus": "publicados",
@@ -670,6 +673,7 @@
     "pigments": [
      "CI 73907",
      "CI 561300",
+     "CI 228-6782",
      "CI 12475"
     ],
     "pigmentsStatus": "publicados",
@@ -733,7 +737,8 @@
      "CI 73907",
      "CI 69800",
      "CI 56110",
-     "CI 561300"
+     "CI 561300",
+     "CI 228-6782"
     ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
@@ -849,9 +854,9 @@
     "hex": "#D0B496",
     "source": "carta-oficial",
     "sourceUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/manuaalit/WFI/WF-LIMITLESS-2024-Q3-Color_Book_FINAL.pdf",
-    "confidence": "alta",
+    "confidence": "media",
     "line": "Limitless",
-    "note": "World Famous Limitless Color Book (marzo 2024), pág. 24",
+    "note": "World Famous Limitless Color Book (marzo 2024), pág. 24; muestra de la versión anterior (la carta de 2024 no tiene la v2): el tono de la v2 puede variar",
     "pigments": [
      "CI 77891",
      "CI 56300",
@@ -990,7 +995,8 @@
     "line": "Limitless",
     "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
     "pigments": [
-     "CI 77891"
+     "CI 77891",
+     "CI 228-6782"
     ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
@@ -1018,7 +1024,8 @@
     "line": "Limitless",
     "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
     "pigments": [
-     "CI 77891"
+     "CI 77891",
+     "CI 228-6782"
     ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
@@ -1227,6 +1234,7 @@
     "line": "Limitless",
     "note": "World Famous Limitless Color Book (marzo 2024), pág. 22",
     "pigments": [
+     "CI 228-6782",
      "CI 77891"
     ],
     "pigmentsStatus": "publicados",
@@ -1314,7 +1322,8 @@
     "line": "Limitless",
     "note": "World Famous Limitless Color Book (marzo 2024), pág. 21",
     "pigments": [
-     "CI 69800"
+     "CI 69800",
+     "CI 228-6782"
     ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/"
@@ -1342,6 +1351,7 @@
     "line": "Limitless",
     "note": "World Famous Limitless Color Book (marzo 2024), pág. 23",
     "pigments": [
+     "CI 228-6782",
      "CI 69800",
      "CI 77266"
     ],
@@ -1356,6 +1366,7 @@
     "line": "Limitless",
     "note": "World Famous Limitless Color Book (marzo 2024), pág. 10",
     "pigments": [
+     "CI 228-6782",
      "CI 561300",
      "CI 12475",
      "CI 77266"
@@ -1428,6 +1439,7 @@
      "CI 11780",
      "CI 69800",
      "CI 56110",
+     "CI 228-6782",
      "CI 21290"
     ],
     "pigmentsStatus": "publicados",
@@ -1944,7 +1956,8 @@
      "CI 12475",
      "CI 73907",
      "CI 77266",
-     "CI 561300"
+     "CI 561300",
+     "CI 228-6782"
     ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/WFIL/",
@@ -2176,8 +2189,8 @@
     "hex": "#FFFFFF",
     "source": "carta-oficial",
     "sourceUrl": "https://unistarink.com/",
-    "confidence": "alta",
-    "note": "Hex publicado por el fabricante en unistarink.com"
+    "confidence": "media",
+    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante repite #FFFFFF para «Blending White», «Heavy White» y «Top Basic White» (probable error de la fuente): confianza media"
    },
    "Blue Clouds": {
     "hex": "#C0D6EE",
@@ -2365,8 +2378,8 @@
     "hex": "#FFFFFF",
     "source": "carta-oficial",
     "sourceUrl": "https://unistarink.com/",
-    "confidence": "alta",
-    "note": "Hex publicado por el fabricante en unistarink.com"
+    "confidence": "media",
+    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante repite #FFFFFF para «Blending White», «Heavy White» y «Top Basic White» (probable error de la fuente): confianza media"
    },
    "Hot Pink": {
     "hex": "#A34156",
@@ -2449,8 +2462,8 @@
     "hex": "#E61858",
     "source": "carta-oficial",
     "sourceUrl": "https://unistarink.com/",
-    "confidence": "alta",
-    "note": "Hex publicado por el fabricante en unistarink.com"
+    "confidence": "media",
+    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante repite #E61858 para «Pink» y «Neon Pink» (probable error de la fuente): confianza media"
    },
    "Nightshade Blue": {
     "hex": "#211B43",
@@ -2491,8 +2504,8 @@
     "hex": "#E61858",
     "source": "carta-oficial",
     "sourceUrl": "https://unistarink.com/",
-    "confidence": "alta",
-    "note": "Hex publicado por el fabricante en unistarink.com"
+    "confidence": "media",
+    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante repite #E61858 para «Pink» y «Neon Pink» (probable error de la fuente): confianza media"
    },
    "Process Blue": {
     "hex": "#5874B7",
@@ -2736,8 +2749,8 @@
     "hex": "#FFFFFF",
     "source": "carta-oficial",
     "sourceUrl": "https://unistarink.com/",
-    "confidence": "alta",
-    "note": "Hex publicado por el fabricante en unistarink.com"
+    "confidence": "media",
+    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante repite #FFFFFF para «Blending White», «Heavy White» y «Top Basic White» (probable error de la fuente): confianza media"
    },
    "Top Basic Yellow": {
     "hex": "#EDB24A",
@@ -2787,7 +2800,8 @@
    },
    "Angel Greywash": {
     "pigments": [
-     "CI 77266"
+     "CI 77266",
+     "CI 228-6782"
     ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
@@ -2881,6 +2895,7 @@
     "line": "Imperial",
     "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
     "pigments": [
+     "CI 228-6782",
      "CI 69800",
      "CI 77891",
      "CI 77266"
@@ -2916,7 +2931,8 @@
    },
    "Devil Black": {
     "pigments": [
-     "CI 77266"
+     "CI 77266",
+     "CI 228-6782"
     ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
@@ -3106,7 +3122,8 @@
    },
    "Hell Black": {
     "pigments": [
-     "CI 77266"
+     "CI 77266",
+     "CI 228-6782"
     ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
@@ -3209,7 +3226,8 @@
     "line": "Imperial",
     "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
     "pigments": [
-     "CI 77891"
+     "CI 77891",
+     "CI 228-6782"
     ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
@@ -3222,7 +3240,8 @@
     "line": "Imperial",
     "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
     "pigments": [
-     "CI 77891"
+     "CI 77891",
+     "CI 228-6782"
     ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf"
@@ -3478,7 +3497,8 @@
    },
    "Saint Greywash": {
     "pigments": [
-     "CI 77266"
+     "CI 77266",
+     "CI 228-6782"
     ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
@@ -3532,7 +3552,8 @@
    },
    "Sinner Greywash": {
     "pigments": [
-     "CI 77266"
+     "CI 77266",
+     "CI 228-6782"
     ],
     "pigmentsStatus": "publicados",
     "pigmentsUrl": "https://www.nordictattoosupplies.com/WebRoot/NTS/Shops/24052010-172317/MediaGallery/MSDS_CTL/KSI/KS_Imperial_Ingredient_Listings_11.04.2025.pdf",
@@ -3604,6 +3625,7 @@
     "line": "Imperial",
     "note": "Punto de color de la ColorWheel oficial de Kuro Sumi Imperial (nombre asignado a mano por su etiqueta)",
     "pigments": [
+     "CI 228-6782",
      "CI 77891"
     ],
     "pigmentsStatus": "publicados",

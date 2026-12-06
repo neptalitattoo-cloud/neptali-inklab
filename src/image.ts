@@ -1,3 +1,5 @@
+import type { DecodeResponse } from './decode.worker'
+import { mapSize } from './image-size'
 import type { MapRequest, MapResponse } from './process.worker'
 
 export function rasterCanvas(width: number, height: number) {
@@ -11,17 +13,13 @@ export function releaseCanvas(canvas?: HTMLCanvasElement) {
   if (canvas) canvas.width = canvas.height = 0
 }
 
-function drawSource(source: CanvasImageSource, width: number, height: number) {
-  const scale = Math.min(1, 4096 / width, 4096 / height, Math.sqrt(4_000_000 / (width * height)))
-  if (scale < 1) {
-    width = Math.max(1, Math.floor(width * scale))
-    height = Math.max(1, Math.floor(height * scale))
-  }
+function drawSource(source: CanvasImageSource, sourceWidth: number, sourceHeight: number) {
+  const { width, height, scaled } = mapSize(sourceWidth, sourceHeight)
   const canvas = rasterCanvas(width, height)
   try {
     const context = canvas.getContext('2d', { colorSpace: 'srgb', willReadFrequently: true })
     if (!context) throw new Error('No se pudo preparar el lienzo de la imagen.')
-    if (scale < 1) context.imageSmoothingQuality = 'high'
+    if (scaled) context.imageSmoothingQuality = 'high'
     context.drawImage(source, 0, 0, width, height)
     return canvas
   } catch (error) {
@@ -30,7 +28,40 @@ function drawSource(source: CanvasImageSource, width: number, height: number) {
   }
 }
 
+/**
+ * B19: decodifica y reduce la foto en un worker para no congelar la página con fotos de 12–48 MP. Devuelve
+ * undefined si el navegador no puede (se usa entonces el hilo principal).
+ */
+async function decodeInWorker(blob: Blob): Promise<HTMLCanvasElement | undefined> {
+  if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') return
+  let worker: Worker | undefined
+  try {
+    worker = new Worker(new URL('./decode.worker.ts', import.meta.url), { type: 'module' })
+    const target = worker
+    const response = await new Promise<DecodeResponse>((resolve) => {
+      target.onmessage = ({ data }: MessageEvent<DecodeResponse>) => resolve(data)
+      target.onerror = target.onmessageerror = () => resolve({ ok: false })
+      target.postMessage(blob)
+    })
+    if (!response.ok) return
+    const canvas = rasterCanvas(response.width, response.height)
+    const context = canvas.getContext('2d', { colorSpace: 'srgb', willReadFrequently: true })
+    if (!context) {
+      releaseCanvas(canvas)
+      return
+    }
+    context.putImageData(new ImageData(response.data, response.width, response.height), 0, 0)
+    return canvas
+  } catch {
+    return
+  } finally {
+    worker?.terminate()
+  }
+}
+
 async function decodeImage(blob: Blob): Promise<HTMLCanvasElement> {
+  const decoded = await decodeInWorker(blob)
+  if (decoded) return decoded
   // The bitmap applies EXIF orientation. The original Blob is stored unchanged.
   const bitmap = typeof createImageBitmap === 'function'
     ? await createImageBitmap(blob, { imageOrientation: 'from-image' }).catch(() => undefined)

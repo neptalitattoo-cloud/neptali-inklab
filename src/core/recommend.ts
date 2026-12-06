@@ -1,8 +1,13 @@
-import { deltaE2000, hexToRgb, labToHex, rgbToLab } from './color-space'
+// Sugerencias del cuentagotas, de la guía por zonas y de la leyenda de capas. Todas salen del motor único
+// (suggest.ts), el mismo de las cartas y de la comparación: la misma capa recibe la misma recomendación.
+import { deltaE2000, hexToRgb, rgbToLab } from './color-space'
 import {
-  APPROX_DISCLAIMER, OWNED_ITEMS, REFERENCE_HEX, RESERVA_ID, RESERVA_LABEL, WISHLIST, availableMixes, mixLabel, type InventoryItem,
+  APPROX_DISCLAIMER, availableMixes, mixLabel, OWNED_ITEMS, RESERVA_ID, RESERVA_LABEL, WISHLIST, type InventoryItem,
 } from './inventory'
-import type { Lab, LayerInk, PaletteEntry } from './model'
+import { isPaperLayer, type LayerInk, type PaletteEntry } from './model'
+import {
+  dropMixLabel, mixComponents, suggestFor, type BottleOption, type DropMix, type Suggestions, type WashOption,
+} from './suggest'
 
 export interface Recommendation {
   id: string
@@ -12,99 +17,119 @@ export interface Recommendation {
   group: 'owned' | 'wishlist'
   searchUrl?: string
   approxHex?: string
+  /** ΔE00 frente al color de la capa (sin valor en la reserva y en la lista de compra). */
+  score?: number
 }
 
-const COLOR_FIT_LIMIT = 12
-const DISTANT_COLOR_LIMIT = 20
+/** Ajuste aceptable para la leyenda de capas («bote X» frente a «sin tinta cercana»). */
+export const COLOR_FIT_LIMIT = 12
+/** Por encima, el cuentagotas dice «Sin tinta cercana». */
+export const DISTANT_COLOR_LIMIT = 20
+
+const oneDecimal = new Intl.NumberFormat('es-AT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const deltaText = (score: number) => 'ΔE00 ' + oneDecimal.format(score)
 
 export function ownedColors(items: readonly InventoryItem[] = OWNED_ITEMS): InventoryItem[] {
-  return items.filter((item) => item.origin !== 'wishlist' && item.role === 'color' && item.approxHex)
+  return items.filter((item) => item.origin !== 'wishlist' && item.role === 'color' && item.approxHex && !item.colorPending)
 }
 
+// ---------------------------------------------------------------- opciones ordenadas
+
+type Option =
+  | { kind: 'bote'; score: number; bottle: BottleOption }
+  | { kind: 'lavado'; score: number; wash: WashOption }
+  | { kind: 'mezcla'; score: number; mix: DropMix }
+
+/**
+ * Opciones en el orden del motor: primero la recomendación (la mezcla si mejora la tinta sola en MIN_GAIN
+ * ΔE00, si no la mejor tinta sola) y después el resto por ΔE00. En capas de color, solo se lista la mezcla
+ * por gotas si es la recomendación (como en la carta).
+ */
+function orderedOptions(suggestion: Suggestions): Option[] {
+  const bottles: Option[] = suggestion.bottles.map((bottle) => ({ kind: 'bote', score: bottle.score, bottle }))
+  if (suggestion.neutral) {
+    const washes: Option[] = suggestion.washes.map((wash) => ({ kind: 'lavado', score: wash.score, wash }))
+    const all = [...bottles, ...washes].sort((a, b) => a.score - b.score)
+    const first = suggestion.mixWins ? washes[0] : bottles.find((option) => option.kind === 'bote' && option.bottle === suggestion.bestBottle)
+    return first ? [first, ...all.filter((option) => option !== first)] : all
+  }
+  if (suggestion.mixWins && suggestion.mix) return [{ kind: 'mezcla', score: suggestion.mix.score, mix: suggestion.mix }, ...bottles]
+  return bottles
+}
+
+/** El ajuste de la recomendación de la capa (ΔE00); Infinity si no hay ninguna tinta propia. */
+export function bestOwnedFit(entry: PaletteEntry, items: readonly InventoryItem[] = OWNED_ITEMS): number {
+  return suggestFor(entry, items).bestScore
+}
+
+export function ownedFits(entry: PaletteEntry, items: readonly InventoryItem[] = OWNED_ITEMS): boolean {
+  if (entry.kind === 'gris') return true
+  return bestOwnedFit(entry, items) <= COLOR_FIT_LIMIT
+}
+
+/** Texto corto de la leyenda de capas: «bote X», «mezcla A + B» o «lavado medio»; undefined si no hay ajuste. */
+export function legendInk(entry: PaletteEntry, items: readonly InventoryItem[] = OWNED_ITEMS): string | undefined {
+  const suggestion = suggestFor(entry, items)
+  if (!suggestion.bestBottle && !suggestion.mixWins) return
+  const [first] = orderedOptions(suggestion)
+  if (!first || first.score > COLOR_FIT_LIMIT) return
+  if (first.kind === 'bote') return 'bote ' + first.bottle.item.name
+  if (first.kind === 'lavado') return (first.wash.name ?? 'lavado').toLowerCase()
+  return 'mezcla ' + first.mix.parts.map(({ ink }) => ink.label).join(' + ')
+}
+
+// ---------------------------------------------------------------- guía por zonas
+
+/**
+ * Sugerencias de la guía (paso 4): botes, lavados preparados y reserva de piel que se pueden asignar a una
+ * zona, en el orden del motor y con su ΔE00. Una mezcla por gotas no se asigna por zona: va en `mix` para
+ * mostrarla como referencia (se anota en el cuentagotas al marcar la capa).
+ */
 export function recommendOwned(entry: PaletteEntry, items: readonly InventoryItem[] = OWNED_ITEMS): Recommendation[] {
-  if (entry.kind === 'gris') return recommendGray(entry.value, items)
-  return recommendOwnedColor(entry.hex, items)
+  return ownedSuggestions(entry, items).items
 }
 
-export function recommendGray(value: number, items: readonly InventoryItem[] = OWNED_ITEMS): Recommendation[] {
-  const bottles = items.filter(({ origin, role }) => origin !== 'wishlist' && (role === 'negro' || role === 'blanco'))
-  const bottle = (name: RegExp) => {
-    const item = bottles.find((ink) => name.test(ink.name))
-    return item && grayBottle(item)
+export function ownedSuggestions(entry: PaletteEntry, items: readonly InventoryItem[] = OWNED_ITEMS): {
+  items: Recommendation[]
+  mix?: { label: string; score: number }
+} {
+  const suggestion = suggestFor(entry, items)
+  const options = orderedOptions(suggestion)
+  const list: Recommendation[] = []
+  if (isPaperLayer(entry)) list.push({ id: RESERVA_ID, label: RESERVA_LABEL, detail: 'Dejar piel sin tinta', kind: 'reserva', group: 'owned' })
+  let mix: { label: string; score: number } | undefined
+  for (const option of options) {
+    if (option.kind === 'mezcla') {
+      mix = { label: dropMixLabel(option.mix), score: option.score }
+      continue
+    }
+    if (option.kind === 'lavado') {
+      list.push({
+        id: option.wash.preset.id, label: mixLabel(option.wash.preset, items), kind: 'mezcla', group: 'owned', score: option.score,
+        detail: `Lavado preparado con tus tintas · ${deltaText(option.score)}`,
+      })
+      continue
+    }
+    const { item, score } = option.bottle
+    const distant = !suggestion.neutral && score > DISTANT_COLOR_LIMIT ? 'Color distante' : undefined
+    list.push({
+      id: item.id, label: item.name, kind: 'bote', group: 'owned', score, approxHex: item.approxHex,
+      detail: [item.brand, item.size, item.sku, deltaText(score), distant].filter(Boolean).join(' · ') || APPROX_DISCLAIMER,
+    })
   }
-  const mixes = availableMixes(items)
-  const mix = (id: string): Recommendation | undefined => {
-    const preset = mixes.find((item) => item.id === id)
-    if (!preset) return
-    return { id: preset.id, label: mixLabel(preset, items), detail: 'Lavado preparado con tus tintas', kind: 'mezcla', group: 'owned' }
-  }
-  const union = bottle(/union black/i)
-  const eclipse = bottle(/eclipse black/i)
-  const flow = bottle(/heavy flow/i)
-  const mixW = bottle(/mixing white/i)
-  const bitchin = bottle(/bitchin white/i)
-  const claro = mix('mix-claro')
-  const medio = mix('mix-medio')
-  const oscuro = mix('mix-oscuro')
-  const picks = value <= 2 ? [mixW, bitchin, claro]
-    : value <= 5 ? [claro, medio, mixW, flow]
-    : value <= 7.5 ? [medio, oscuro, flow, union]
-    : [union, eclipse, flow, oscuro]
-  const fallback = bottles.filter(({ role }) => role === (value <= 5 ? 'blanco' : 'negro')).map(grayBottle)
-  const ranked = new Map<string, Recommendation>()
-  if (value === 0) ranked.set(RESERVA_ID, { id: RESERVA_ID, label: RESERVA_LABEL, detail: 'Dejar piel sin tinta', kind: 'reserva', group: 'owned' })
-  for (const pick of [...picks, ...fallback]) if (pick) ranked.set(pick.id, pick)
-  return [...ranked.values()].slice(0, 4)
+  return { items: list.slice(0, suggestion.neutral ? 4 : 3), mix }
 }
 
-function grayBottle(item: InventoryItem): Recommendation {
-  const detail = [item.size, item.sku].filter(Boolean).join(' · ')
-  return { id: item.id, label: item.name, detail, kind: 'bote', group: 'owned' }
-}
-
-export function colorScore(targetHex: string, item: InventoryItem): number {
-  if (!item.approxHex) return Infinity
-  const a = rgbToLab(...hexToRgb(targetHex))
-  const b = rgbToLab(...hexToRgb(item.approxHex))
-  return deltaE2000(a, b)
-}
-
-function rankInks(target: Lab, items: readonly InventoryItem[]) {
-  return items.flatMap((item) => {
-    if (item.origin === 'wishlist' || item.role === 'diluyente') return []
-    // Los mismos negros y blancos de referencia que la comparación con el catálogo (no #000 ni #FFF).
-    const hex = item.approxHex ?? (item.role === 'negro' ? REFERENCE_HEX.negro : item.role === 'blanco' ? REFERENCE_HEX.blanco : undefined)
-    if (!hex) return []
-    const lab = rgbToLab(...hexToRgb(hex))
-    return [{ item, hex, lab, score: deltaE2000(target, lab) }]
-  })
-    .sort((a, b) => a.score - b.score)
-}
-
-export function recommendOwnedColor(targetHex: string, items: readonly InventoryItem[] = OWNED_ITEMS): Recommendation[] {
-  const ranked = rankInks(rgbToLab(...hexToRgb(targetHex)), ownedColors(items))
-  return ranked.slice(0, 3).map(({ item, score }) => ({
-    id: item.id,
-    label: item.name,
-    detail: [item.size, item.sku, score > DISTANT_COLOR_LIMIT ? 'Color distante' : undefined]
-      .filter(Boolean).join(' · ') || APPROX_DISCLAIMER,
-    kind: 'bote' as const,
-    group: 'owned' as const,
-    approxHex: item.approxHex,
-  }))
-}
+// ---------------------------------------------------------------- cuentagotas
 
 export interface LayerInkMatch extends LayerInk {
+  kind: 'bote' | 'lavado' | 'mezcla' | 'reserva'
   hex?: string
   score?: number
+  brand?: string
   detail?: string
   approximate?: true
 }
-
-const MIX_RATIOS = [[1, 1], [2, 1], [1, 2], [3, 1], [1, 3]]
-const MIN_MIX_IMPROVEMENT = 3
-const NEUTRAL_CHROMA = 8
-const MAX_HUE_DIFFERENCE = Math.PI / 3
 
 export function layerInkExtras(items: readonly InventoryItem[]): (LayerInk & { id: string })[] {
   return [
@@ -117,86 +142,57 @@ export function layerInkExtras(items: readonly InventoryItem[]): (LayerInk & { i
   ]
 }
 
+/**
+ * Sugerencias del cuentagotas para una capa, todas con su ΔE00 (también en los grises):
+ * - Gris 0 (papel): primero la reserva de piel.
+ * - Capas neutras: botes neutros y lavados preparados; la recomendación primero y luego por ΔE00 (hasta 4).
+ * - Capas de color: la recomendación (mezcla por gotas si mejora la tinta sola en MIN_GAIN, si no la mejor
+ *   tinta) y las tres tintas más parecidas. Si la recomendación supera DISTANT_COLOR_LIMIT: «Sin tinta cercana».
+ */
 export function recommendLayerInks(entry: PaletteEntry, items: readonly InventoryItem[]): {
   matches: LayerInkMatch[]
   distant: boolean
   neutral: boolean
+  hasRecommendation: boolean
 } {
-  if (entry.kind === 'gris' || Math.hypot(entry.lab.a, entry.lab.b) < NEUTRAL_CHROMA) {
-    const value = entry.kind === 'gris' ? entry.value : (100 - entry.lab.l) / 10
-    const extras = layerInkExtras(items)
-    const matches = recommendGray(value, items).map(({ id, label, detail, kind }) => ({
-      label, detail,
-      components: kind === 'bote' ? [{ id, parts: 1 }] : extras.find((option) => option.id === id)!.components,
-    }))
-    return { matches, distant: false, neutral: true }
-  }
-
-  const target = entry.lab
-  const ranked = rankInks(target, items)
-  const best = ranked[0]?.score ?? Infinity
-  const bottles: LayerInkMatch[] = ranked.slice(0, 3).map(({ item, hex, score }) => ({
-    label: item.name, hex, score, components: [{ id: item.id, parts: 1 }],
-  }))
-  let mix: LayerInkMatch | undefined
-  if (ranked.length && best >= MIN_MIX_IMPROVEMENT) {
-    let bestScore = best - MIN_MIX_IMPROVEMENT
-    // Keep the search interactive and include the closest black and white.
-    const candidates = new Set(ranked.slice(0, 24))
-    for (const role of ['negro', 'blanco']) {
-      const neutral = ranked.find(({ item }) => item.role === role)
-      if (neutral) candidates.add(neutral)
+  const suggestion = suggestFor(entry, items)
+  const options = orderedOptions(suggestion)
+  const matches: LayerInkMatch[] = options.map((option): LayerInkMatch => {
+    if (option.kind === 'bote') {
+      const { item, hex, score } = option.bottle
+      return { kind: 'bote', label: item.name, brand: item.brand, hex, score, components: [{ id: item.id, parts: 1 }] }
     }
-    // A clear solution has no intrinsic swatch. Use only a supplied reference.
-    const diluents = items.flatMap((item) => {
-      if (item.origin === 'wishlist' || item.role !== 'diluyente' || !item.approxHex) return []
-      return [{ item, hex: item.approxHex, lab: rgbToLab(...hexToRgb(item.approxHex)) }]
-    })
-    const pairs = [...candidates, ...diluents]
-    for (let i = 0; i < pairs.length; i++) {
-      const first = pairs[i]
-      for (let j = i + 1; j < pairs.length; j++) {
-        const second = pairs[j]
-        if (first.item.id === second.item.id || first.hex === second.hex) continue
-        const firstColor = first.item.role === 'color', secondColor = second.item.role === 'color'
-        if (!firstColor && !secondColor) continue
-        if (firstColor && secondColor) {
-          const difference = Math.abs(Math.atan2(first.lab.b, first.lab.a) - Math.atan2(second.lab.b, second.lab.a))
-          if (Math.min(difference, 2 * Math.PI - difference) >= MAX_HUE_DIFFERENCE) continue
-        }
-        for (const [a, b] of MIX_RATIOS) {
-          const ratio = a / (a + b)
-          const lab = {
-            l: first.lab.l * ratio + second.lab.l * (1 - ratio),
-            a: first.lab.a * ratio + second.lab.a * (1 - ratio),
-            b: first.lab.b * ratio + second.lab.b * (1 - ratio),
-          }
-          const score = deltaE2000(target, lab)
-          if (score > bestScore || (mix && score === bestScore)) continue
-          bestScore = score
-          mix = {
-            label: `${first.item.name} + ${second.item.name} (${a}:${b}, aproximado)`,
-            hex: labToHex(lab), score, approximate: true,
-            components: [{ id: first.item.id, parts: a }, { id: second.item.id, parts: b }],
-          }
-        }
+    if (option.kind === 'lavado') {
+      const { wash } = option
+      return {
+        kind: 'lavado', label: mixLabel(wash.preset, items), hex: wash.hex, score: wash.score, approximate: true, components: wash.components,
       }
     }
+    const { mix } = option
+    return {
+      kind: 'mezcla', label: `Mezcla: ${dropMixLabel(mix)} (aproximado)`, hex: mix.hex, score: mix.score, approximate: true,
+      components: mixComponents(mix),
+    }
+  })
+  if (suggestion.neutral) {
+    const reserve: LayerInkMatch[] = isPaperLayer(entry) ? [{ kind: 'reserva', label: RESERVA_LABEL, components: [], detail: 'Dejar piel sin tinta' }] : []
+    return {
+      matches: [...reserve, ...matches].slice(0, 4), distant: false, neutral: true,
+      hasRecommendation: !reserve.length && (!!suggestion.bestBottle || suggestion.mixWins),
+    }
   }
-  const distant = best > DISTANT_COLOR_LIMIT && !mix
-  return { matches: mix ? [bottles[0], mix, ...bottles.slice(1)] : distant ? [] : bottles, distant, neutral: false }
+  const distant = suggestion.bestScore > DISTANT_COLOR_LIMIT
+  return { matches: distant ? [] : matches.slice(0, suggestion.mixWins ? 4 : 3), distant, neutral: false, hasRecommendation: !distant }
 }
 
-export function bestOwnedColorFit(targetHex: string, items: readonly InventoryItem[] = OWNED_ITEMS): number {
-  const scores = ownedColors(items).map((item) => colorScore(targetHex, item))
-  return scores.length ? Math.min(...scores) : Infinity
+// ---------------------------------------------------------------- lista de compra (guía)
+
+export function colorScore(targetHex: string, item: InventoryItem): number {
+  if (!item.approxHex) return Infinity
+  return deltaE2000(rgbToLab(...hexToRgb(targetHex)), rgbToLab(...hexToRgb(item.approxHex)))
 }
 
-export function ownedFits(entry: PaletteEntry, items: readonly InventoryItem[] = OWNED_ITEMS): boolean {
-  if (entry.kind === 'gris') return true
-  return bestOwnedColorFit(entry.hex, items) <= COLOR_FIT_LIMIT
-}
-
+/** «Por comprar en Killer Ink» de la guía: solo si ninguna opción propia (tinta o mezcla) se acerca. */
 export function recommendWishlist(entry: PaletteEntry, items: readonly InventoryItem[] = OWNED_ITEMS): Recommendation[] {
   if (entry.kind === 'gris' || ownedFits(entry, items)) return []
   return WISHLIST
@@ -205,17 +201,8 @@ export function recommendWishlist(entry: PaletteEntry, items: readonly Inventory
     .filter(({ score }) => score <= DISTANT_COLOR_LIMIT)
     .sort((a, b) => a.score - b.score)
     .slice(0, 2)
-    .map(({ item }) => wishRec(item, item.notes || 'No tienes un bote cercano en tu inventario.'))
-}
-
-function wishRec(item: InventoryItem, detail: string): Recommendation {
-  return {
-    id: item.id,
-    label: item.name,
-    detail,
-    kind: 'bote',
-    group: 'wishlist',
-    searchUrl: item.searchUrl,
-    approxHex: item.approxHex,
-  }
+    .map(({ item }) => ({
+      id: item.id, label: item.name, detail: item.notes || 'No tienes un bote cercano en tu inventario.', kind: 'bote' as const,
+      group: 'wishlist' as const, searchUrl: item.searchUrl, approxHex: item.approxHex,
+    }))
 }

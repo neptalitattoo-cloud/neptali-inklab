@@ -14,6 +14,7 @@ import { calculateCap } from './core/caps'
 import { COLOR_SHARE_THRESHOLD } from './core/detect'
 import { mergeInventory, parseCatalogFile } from './core/import-catalog'
 import { findInventoryItems, inventoryItems, RESERVA_ID, type InventoryItem } from './core/inventory'
+import { decodeProjectFile, encodeProjectFile, MAX_PROJECT_FILE_BYTES, projectFilename } from './core/project-file'
 import {
   DEFAULT_CAMERA, DEFAULT_SETTINGS, GRAY_LIMITS, getProgress, isPaperLayer, PROJECT_VERSION, replaceMap, resizeProject, setProgress,
 } from './core/model'
@@ -24,8 +25,9 @@ import {
   renderInventoryList, renderRecommendations, renderSessionLog, renderWishlistCatalog, usableBottles,
 } from './ink-panel'
 import { applicationOrder, layerStatus } from './core/order'
-import { ownedFits, recommendOwned } from './core/recommend'
-import { ProjectStore } from './persistence'
+import { legendInk } from './core/recommend'
+import { ProjectStore, requestPersistentStorage } from './persistence'
+import { saveFile } from './cards-view'
 import { connectLayerScreen } from './layer-screen'
 import { areaLabel, element, errorText, formats, layerName, setText } from './ui'
 
@@ -86,10 +88,11 @@ let stencil: { map: Project['map']; canvas: HTMLCanvasElement } | undefined
 let stageFolded = false
 let layerScreenOpen = false
 
+// B18: los mismos nombres de estado para la zona (guía) y para la capa (lista y cuentagotas).
 const statusLabels: Record<Status, string> = {
   pendiente: 'Pendiente',
-  'en curso': 'Trabajando',
-  hecho: 'Terminado',
+  'en curso': 'En curso',
+  hecho: 'Hecha',
 }
 
 grayLimit.replaceChildren(...GRAY_LIMITS.map((n) => new Option(String(n), String(n))))
@@ -191,7 +194,7 @@ canvasElement.addEventListener('click', () => {
 function capDescription(cap: Cap) {
   if ('inkId' in cap) {
     const ink = [...CATALOG, ...extras.map(inkFromItem), ...project!.customInks].find(({ id }) => id === cap.inkId)
-    return 'Tinta · ' + (ink?.nombre ?? 'Referencia sin nombre') + (ink?.tipo === 'color' ? ' · ' + ink.hex : '')
+    return 'Tinta · ' + (ink?.nombre ?? 'Referencia sin nombre') + (ink?.tipo === 'color' && ink.hex ? ' · ' + ink.hex : '')
   }
   const components = calculateCap(cap.fillMl, cap.capacityMl, cap.formula.ingredients)
     .filter(({ ml }) => ml > 0)
@@ -293,8 +296,7 @@ function renderPalette(snapshot: Project) {
   for (const [index, layer] of layers.entries()) {
     const status = layerStatus(layer, snapshot.progress)
     statuses[index].dataset.status = status
-    statuses[index].textContent = isPaperLayer(layer.entry) ? 'Reserva'
-      : status === 'hecho' ? 'Hecha' : status === 'en curso' ? 'En curso' : 'Pendiente'
+    statuses[index].textContent = isPaperLayer(layer.entry) ? 'Reserva' : statusLabels[status]
     if (isPaperLayer(layer.entry)) delete statuses[index].dataset.status
   }
 }
@@ -320,8 +322,9 @@ function renderLayerRows(mode: Mode) {
     swatch.setAttribute('aria-hidden', 'true')
     swatch.style.backgroundColor = row.entry.hex
     const name = layerName(index + 1, row.entry.hex, row.entry.kind === 'gris' ? row.entry.value : null)
-    const ink = row.entry.kind === 'color' && ownedFits(row.entry, lastPaletteInks) ? recommendOwned(row.entry, lastPaletteInks)[0]?.label : undefined
-    const fit = row.entry.kind === 'color' ? (ink ? 'bote ' + ink : 'sin bote cercano') : ''
+    // La recomendación del motor único (la misma que el cuentagotas y la carta): bote, lavado o mezcla.
+    const ink = row.entry.kind === 'color' ? legendInk(row.entry, lastPaletteInks) : undefined
+    const fit = row.entry.kind === 'color' ? (ink ?? 'sin bote cercano') : ''
     const title = document.createElement('span')
     title.className = 'layer-title'
     title.append(swatch, name)
@@ -368,7 +371,7 @@ function renderSession(snapshot: Project) {
     }
   }
   const total = map.fragments.length
-  setText('completion-text', 'Terminadas ' + done + ' de ' + total + (total === 1 ? ' zona' : ' zonas'))
+  setText('completion-text', 'Hechas ' + done + ' de ' + total + (total === 1 ? ' zona' : ' zonas'))
   setText('completion-area', areaLabel(doneArea) + ' completados')
   element<HTMLProgressElement>('progress-bar').value = totalArea ? Math.min(1, doneArea / totalArea) : 0
   element<HTMLButtonElement>('next-fragment').disabled = busy || !map.fragments.some(({ id }) => getProgress(snapshot, id).status === 'pendiente')
@@ -561,9 +564,10 @@ function render() {
   }
   element('processing').hidden = !busy
   element<HTMLFieldSetElement>('inventory-settings').disabled = busy
-  for (const id of ['import-button', 'example-button', 'example-color-button', 'new-project', 'open-cap', 'open-ink', 'import-ink', 'show-map', 'show-original', 'show-mis-tintas', 'show-catalogo', 'zoom-reset']) {
+  for (const id of ['import-button', 'example-button', 'example-color-button', 'new-project', 'open-cap', 'open-ink', 'import-ink', 'show-map', 'show-original', 'show-mis-tintas', 'show-catalogo', 'zoom-reset', 'import-project']) {
     element<HTMLButtonElement>(id).disabled = busy
   }
+  element<HTMLButtonElement>('export-project').disabled = element<HTMLButtonElement>('export-storage-note').disabled = busy || !loaded
   renderSettings()
   if (project) {
     const { width, height } = project.map
@@ -633,6 +637,7 @@ async function loadImage(name: string, getBlob: () => Promise<Blob>) {
     })
     // The cards (and «Por comprar») need the catalog: a lazy chunk, requested once per new project.
     void comparison.load()
+    askPersistence()
   })
 }
 
@@ -892,12 +897,16 @@ function inventoryFeedback(message: string) {
   element('inventory-feedback').hidden = !message
 }
 
-function persistExtras(items: InventoryItem[]) {
-  if (!extrasRead) throw new Error(extrasReadError)
+function setInventory(items: InventoryItem[]) {
   extras = items
   inventory = inventoryItems(extras)
   refreshInventory()
   filterInventory()
+}
+
+function persistExtras(items: InventoryItem[]) {
+  if (!extrasRead) throw new Error(extrasReadError)
+  setInventory(items)
   trackSave(store.saveInventory(items), 'Catálogo actualizado en este dispositivo')
   render()
 }
@@ -991,18 +1000,134 @@ element<HTMLInputElement>('catalog-file').addEventListener('change', async (even
   const file = (event.target as HTMLInputElement).files?.[0]
   ;(event.target as HTMLInputElement).value = ''
   if (!file) return
-  const result = parseCatalogFile(file.name, await file.text())
-  const added = result.items.filter((item) => item.origin !== 'wishlist')
-  if (added.length && extrasRead) persistExtras(mergeInventory(extras, added))
-  const message = added.length && !extrasRead ? extrasReadError : added.length
-    ? 'Importadas ' + added.length + (added.length === 1 ? ' tinta' : ' tintas') + (result.errors.length ? '. ' + result.errors[0] : '.')
-    : (result.errors[0] || 'No se encontraron tintas en el archivo.')
+  let message: string
+  // B1: un archivo dañado o con filas raras nunca deja la interfaz sin respuesta.
+  try {
+    const result = parseCatalogFile(file.name, await file.text())
+    const added = result.items.filter((item) => item.origin !== 'wishlist')
+    if (added.length && extrasRead) persistExtras(mergeInventory(extras, added))
+    const more = result.errors.length > 1 ? ` (y ${result.errors.length - 1} ${result.errors.length === 2 ? 'aviso más' : 'avisos más'})` : ''
+    message = added.length && !extrasRead ? extrasReadError : added.length
+      ? 'Importadas ' + added.length + (added.length === 1 ? ' tinta' : ' tintas') + (result.errors.length ? '. ' + result.errors[0] + more : '.')
+      : (result.errors[0] ? result.errors[0] + more : 'No se encontraron tintas en el archivo.')
+  } catch (error) {
+    message = 'No se pudo leer el archivo. ' + errorText(error)
+  }
   for (const id of ['import-feedback', 'inventory-feedback']) {
     const feedback = element(id)
     feedback.hidden = false
     feedback.textContent = message
   }
 })
+
+// ---------------------------------------------------------------- copia de seguridad y almacenamiento (A1)
+
+const projectFileInput = element<HTMLInputElement>('project-file')
+let persistenceAsked = false
+
+function backupFeedback(message: string) {
+  setText('backup-feedback', message)
+  element('backup-feedback').hidden = !message
+}
+
+/** Pide almacenamiento persistente una vez por sesión; si el navegador lo niega, un aviso suave. */
+function askPersistence() {
+  if (persistenceAsked) return
+  persistenceAsked = true
+  void requestPersistentStorage().then((granted) => {
+    if (granted === false && !storageNoteDismissed()) element('storage-note').hidden = false
+  })
+}
+const STORAGE_NOTE_KEY = 'neptali-inklab:aviso-almacenamiento-cerrado'
+function storageNoteDismissed() {
+  try { return globalThis.localStorage?.getItem(STORAGE_NOTE_KEY) === '1' } catch { return false }
+}
+element('close-storage-note').addEventListener('click', () => {
+  element('storage-note').hidden = true
+  try { globalThis.localStorage?.setItem(STORAGE_NOTE_KEY, '1') } catch { /* Safari en privado: solo esta sesión. */ }
+})
+
+async function exportProject() {
+  if (!project || busy) return
+  const snapshot = project
+  try {
+    const text = await encodeProjectFile(snapshot, extras)
+    saveFile(new Blob([text], { type: 'application/json' }), projectFilename(snapshot), 'Proyecto de InkLab · ' + snapshot.original.name)
+    backupFeedback('Proyecto exportado. Guarda el archivo en un lugar seguro (Archivos, iCloud, el ordenador…).')
+  } catch (error) {
+    backupFeedback('No se pudo exportar el proyecto. ' + errorText(error))
+  }
+}
+element('export-project').addEventListener('click', exportProject)
+element('export-storage-note').addEventListener('click', exportProject)
+element('import-project').addEventListener('click', () => projectFileInput.click())
+projectFileInput.addEventListener('change', async () => {
+  const file = projectFileInput.files?.[0]
+  projectFileInput.value = ''
+  if (!file || busy) return
+  backupFeedback('')
+  let decoded: ReturnType<typeof decodeProjectFile>
+  try {
+    if (file.size > MAX_PROJECT_FILE_BYTES) throw new Error('El archivo supera el límite de importación de 120 MB.')
+    decoded = decodeProjectFile(await file.text())
+    if (decoded.extras.length && !extrasRead) throw new Error(extrasReadError)
+  } catch (error) {
+    backupFeedback('No se pudo importar el proyecto. ' + errorText(error))
+    return
+  }
+  if (!confirmReplacement()) return
+  await runProcessing(async () => {
+    const { project: imported, extras: importedExtras } = decoded
+    const { mode, settings, widthCm, map } = imported
+    const previous = { project, original, mapCanvas, surface, stageFolded, mapReviewed, guideStep, extras }
+    const merged = importedExtras.length ? mergeInventory(extras, importedExtras) : undefined
+    try {
+      const result = await openImage(imported.original.blob, { mode, settings, widthCm, savedMap: map })
+      project = imported
+      original = result.original
+      mapCanvas = result.canvas
+      surface = 'zonas'
+      stageFolded = false
+      mapReviewed = !!imported.selectedId
+      guideStep = imported.selectedId ? stepForZone(imported) : 2
+      if (merged) setInventory(merged)
+      // Comprueba que se puede mostrar antes de guardar el proyecto y sus tintas juntos.
+      render()
+      await store.save(imported, merged)
+    } catch (error) {
+      if (original !== previous.original) releaseCanvas(original)
+      if (mapCanvas !== previous.mapCanvas) releaseCanvas(mapCanvas)
+      ;({ project, original, mapCanvas, surface, stageFolded, mapReviewed, guideStep } = previous)
+      if (extras !== previous.extras) setInventory(previous.extras)
+      backupFeedback('No se pudo importar el proyecto. ' + errorText(error))
+      return
+    }
+    releaseCanvas(previous.original)
+    releaseCanvas(previous.mapCanvas)
+    releaseStencil()
+    trackSave(Promise.resolve())
+    void comparison.load()
+    askPersistence()
+    backupFeedback(`Proyecto importado: ${imported.original.name}.`)
+  })
+})
+
+// B17: otra pestaña guardó cambios (gana la última que escribe) o abrió una versión nueva de la base.
+store.onExternalChange((change) => {
+  setText('tab-note-text', change === 'version'
+    ? 'Se abrió una versión nueva de InkLab en otra pestaña. Recarga esta para seguir guardando.'
+    : change === 'tintas'
+      ? 'Cambiaste tus tintas en otra pestaña. Recarga para verlas aquí; si sigues aquí, lo último que guardes es lo que queda.'
+      : 'Este proyecto se guardó en otra pestaña. Recarga para ver esos cambios; si sigues aquí, lo último que guardes es lo que queda.')
+  element('tab-note').hidden = false
+})
+element('tab-note-reload').addEventListener('click', () => location.reload())
+element('tab-note-close').addEventListener('click', () => { element('tab-note').hidden = true })
+
+// B2: el color de una tinta añadida solo cuenta si se marca «Indicar color aproximado».
+const newInkHasHex = element<HTMLInputElement>('new-ink-has-hex')
+const newInkHex = element<HTMLInputElement>('new-ink-hex')
+newInkHex.addEventListener('input', () => { newInkHasHex.checked = true })
 
 async function restore() {
   const [storedInks, storedAvailability, savedProject] = await Promise.allSettled([
@@ -1033,6 +1158,7 @@ async function restore() {
       mapReviewed = !!project.selectedId
       guideStep = project.selectedId ? stepForZone(project) : 2
       void comparison.load()
+      askPersistence()
     }
     setText('save-state', snapshot ? 'Guardado en este dispositivo' : 'Guardado local')
     element('save-state').dataset.state = 'ready'

@@ -104,11 +104,19 @@ export function connectInksPage(options: InksPageOptions) {
       span.textContent = value
       tags.append(span)
     }
-    tag(SOURCE_LABEL[row.source])
+    // Color por confirmar (Heavy Flow): sin etiqueta de fuente (no hay color) y con el aviso visible.
+    if (row.hex) tag(SOURCE_LABEL[row.source])
     if (row.locked) tag('De tus pedidos', 'mine')
     else if (row.owned) tag('La tengo', 'mine')
     label.append(input, swatch, text, tags)
     item.append(label)
+    if (row.note) {
+      const note = document.createElement('p')
+      note.className = 'ink-row-note'
+      note.textContent = row.note
+      item.append(note)
+      input.setAttribute('aria-describedby', (note.id = 'ink-note-' + row.key.replace(/[^a-z0-9-]/gi, '-')))
+    }
     return item
   }
 

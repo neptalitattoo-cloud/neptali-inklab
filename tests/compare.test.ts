@@ -103,9 +103,10 @@ describe('Mejor tinta por capa', () => {
     expect(ref(/^eclipse black/i).approxHex).toBe(find('Eclipse', 'Eclipse Black').approxHex)
     expect(ref(/bitchin white/i).approxHex).toBe(find('Quantum', 'Bitchin White').approxHex)
     expect(ref(/^world famous limitless mixing white/i).approxHex).toBe(find('World Famous Limitless', 'Mixing White').approxHex)
-    // Heavy Flow es negro en Mis tintas y la tienda lo lista en rojo: no hereda el rojo, vale REFERENCE_HEX.negro.
+    // Heavy Flow: color por confirmar (¿negro o rojo?). Ni hereda el rojo del catálogo ni vale como negro.
     expect(ref(/heavy flow/i).approxHex).toBeUndefined()
-    expect(ownedBottles(references).find(({ item }) => /heavy flow/i.test(item.name))!.hex).toBe(REFERENCE_HEX.negro)
+    expect(ref(/heavy flow/i).colorPending).toBe(true)
+    expect(ownedBottles(references).some(({ item }) => /heavy flow/i.test(item.name))).toBe(false)
     // Sin catálogo (aún no cargado) se usa la misma constante que el script para «black».
     expect(REFERENCE_HEX.negro).toBe(find('Dynamic Color', 'Dynamic Union Black').approxHex)
     expect(ownedBottles(OWNED_ITEMS).find(({ item }) => /union black/i.test(item.name))!.hex).toBe(REFERENCE_HEX.negro)
@@ -282,7 +283,7 @@ describe('Texto de la mejora en la tarjeta', () => {
     expect(gainText(layer(pick(0.1, 'reserva'), pick(0.1, 'reserva')), true)).toBe('Reserva de piel en las dos vistas.')
     expect(gainText(layer(pick(30, 'ninguna'), pick(30, 'ninguna')), true)).toMatch(/^Sin tinta disponible/)
     expect(gainText(layer(pick(30, 'ninguna'), pick(3, 'catalogo', { brand: 'Quantum', label: 'Gold Member' })), true))
-      .toBe('Sin tinta en Mis tintas: el catálogo propone Quantum Gold Member.')
+      .toBe('Sin tinta propia disponible: el catálogo propone Quantum Gold Member.')
     expect(gainText(layer(mine, mine), false)).toBe('Cargando catálogo…')
     expect(gainText(layer(mine, mine), false, 'No se pudo cargar el catálogo. Sin red')).toBe('No se pudo cargar el catálogo. Sin red')
   })

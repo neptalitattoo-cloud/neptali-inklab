@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, PROJECT_VERSION } from '../src/core/model'
 import type { Project } from '../src/core/model'
 import { buildMap } from '../src/core/segment'
-import { ProjectStore } from '../src/persistence'
+import { ProjectStore, requestPersistentStorage } from '../src/persistence'
 
 function fixture(): Project {
   const data = Uint8ClampedArray.of(216, 76, 65, 255, 0, 0, 0, 0, 216, 76, 65, 255)
@@ -14,7 +14,7 @@ function fixture(): Project {
     original: { name: 'motivo.png', blob: new Blob([data], { type: 'image/png' }) },
     map, view: 'original', camera: { zoom: 1.5, x: 0.3, y: 0.7 },
     customInks: [{ id: 'rojo', nombre: 'Rojo', fabricante: '', linea: '', referencia: 'Rojo', fuente: '',
-      fecha: '2026-12-02', tipo: 'color', evidencia: 'manual', hex: '#D84C41' }],
+      tipo: 'color', evidencia: 'manual', hex: '#D84C41' }],
     caps: [{ id: 'cap-1', name: 'Rojo', fillMl: 0.8, capacityMl: 1, inkId: 'rojo' }],
     progress: { 'F-0001': { status: 'hecho', capId: 'cap-1' }, 'F-0002': { status: 'pendiente', capId: 'cap-1' } },
     log: [],
@@ -226,5 +226,46 @@ describe('IndexedDB', () => {
     const store = new ProjectStore('legacy-log')
     await store.save(legacy as Project)
     expect((await store.load())?.log).toEqual([])
+  })
+  it('migra guardados antiguos con fechas de compra (fecha/date/purchased) y no las vuelve a guardar', async () => {
+    const project = fixture()
+    const name = 'legacy-dates'
+    const legacyInk = { ...project.customInks[0], fecha: '2026-12-02' }
+    await new ProjectStore(name).save({ ...project, customInks: [legacyInk] } as unknown as Project)
+    const restored = await new ProjectStore(name).load()
+    expect(restored?.customInks[0]).not.toHaveProperty('fecha')
+    expect(restored).toEqual(project)
+    const store = new ProjectStore(name)
+    const item = { id: 'ink-x', brand: 'X', name: 'Black', role: 'negro' as const, origin: 'manual' as const }
+    await store.saveInventory([{ ...item, purchased: '2024-01-01', date: '2024-01-01' } as never])
+    const db = await openDB(name)
+    expect(await db.get('inventory', 'extras')).toEqual([item])
+    db.close()
+    expect(await new ProjectStore(name).loadInventory()).toEqual([item])
+  })
+  it('pide almacenamiento persistente sin lanzar nunca (A1)', async () => {
+    const storage = (persisted: boolean, persist: boolean | Error) => ({
+      persisted: async () => persisted,
+      persist: async () => { if (persist instanceof Error) throw persist; return persist },
+    }) as unknown as StorageManager
+    expect(await requestPersistentStorage(storage(true, false))).toBe(true)
+    expect(await requestPersistentStorage(storage(false, true))).toBe(true)
+    expect(await requestPersistentStorage(storage(false, false))).toBe(false)
+    expect(await requestPersistentStorage(storage(false, new Error('x')))).toBeUndefined()
+    expect(await requestPersistentStorage({} as StorageManager)).toBeUndefined()
+  })
+
+  it('avisa a las otras pestañas cuando se guarda el proyecto o las tintas (B17)', async () => {
+    const name = 'two-tabs'
+    const first = new ProjectStore(name)
+    const second = new ProjectStore(name)
+    const seen: string[] = []
+    const own: string[] = []
+    second.onExternalChange((change) => seen.push(change))
+    first.onExternalChange((change) => own.push(change))
+    await first.save(fixture())
+    await first.saveInventory([])
+    await vi.waitFor(() => expect(seen).toEqual(['proyecto', 'tintas']))
+    expect(own).toEqual([])
   })
 })

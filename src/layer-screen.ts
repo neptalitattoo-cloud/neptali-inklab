@@ -4,7 +4,7 @@ import {
   comparison, isRecolor, renderBrandFilter, renderLayerCard, renderScore, setCompareButtons, type CompareView,
 } from './compare-view'
 import { lastLayerInk } from './core/compare'
-import { RESERVA_LABEL, type InventoryItem } from './core/inventory'
+import { pendingLabel, RESERVA_LABEL, type InventoryItem } from './core/inventory'
 import { DEFAULT_CAMERA, isPaperLayer } from './core/model'
 import type { Camera, LayerInk, Mode, Project } from './core/model'
 import { canUndoLayer, layerProgress, setLayerDone, type PaletteRow } from './core/order'
@@ -18,6 +18,11 @@ import { angleLabel, viewOf, type View } from './view-transform'
 
 const ROTATE_STEP = 15
 const QUARTER_TURN = 90
+/** Píxeles por pulsación de flecha con zoom (Mayús: el triple). */
+const PAN_STEP = 40
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
+}
 
 type SafariFullscreen = {
   webkitFullscreenElement?: Element
@@ -208,16 +213,18 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   }
 
   function renderMatches() {
-    const { matches, distant, neutral } = chosen ? recommendLayerInks(chosen.entry, inks)
-      : { matches: [], distant: false, neutral: false }
+    const { matches, distant, neutral, hasRecommendation } = chosen ? recommendLayerInks(chosen.entry, inks)
+      : { matches: [], distant: false, neutral: false, hasRecommendation: false }
     const otherChoices = [
       ...layerInkExtras(inks),
-      ...usableBottles(inks).map(({ id, name }) => ({ label: name, components: [{ id, parts: 1 }] })),
+      ...usableBottles(inks).map((item) => ({ label: pendingLabel(item, item.name), components: [{ id: item.id, parts: 1 }] })),
     ].filter((ink) => !matches.some((match) => sameInk(ink, match)))
     inkChoices = [...matches, ...otherChoices]
     element('layer-no-inks').hidden = !!matches.length
-    setText('layer-no-inks', distant ? 'Sin tinta cercana.' : 'No hay tintas neutras ni lavados disponibles en Mis tintas.')
-    element('layer-ink-reference').hidden = neutral || !matches.length
+    setText('layer-no-inks', distant ? 'Sin tinta cercana.'
+      : neutral ? 'No hay negros, blancos ni lavados disponibles en «Disponibles hoy».' : 'No hay tintas disponibles con color de referencia.')
+    // Todas las sugerencias llevan su ΔE00 (también los grises y los lavados): la nota lo explica.
+    element('layer-ink-reference').hidden = !matches.some(({ score }) => score !== undefined)
     inkList.replaceChildren(...matches.map((ink, i) => {
       const item = document.createElement('li')
       if (ink.hex) {
@@ -232,8 +239,12 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
       name.textContent = ink.label
       const detail = document.createElement('small')
       detail.className = 'helper'
-      const type = ink.approximate ? 'Mezcla aproximada' : i === 0 ? 'Tinta más parecida' : 'Alternativa'
-      detail.textContent = ink.score === undefined ? ink.detail ?? '' : `${type} · ΔE00 ${formats.value.format(ink.score)}`
+      const recommended = i === 0 && hasRecommendation
+      const type = ink.kind === 'lavado' ? 'Lavado preparado (aproximado)' : ink.kind === 'mezcla' ? 'Mezcla por gotas (aproximada)'
+        : recommended ? 'Tinta más parecida' : 'Alternativa'
+      const lead = recommended ? 'Recomendada · ' : ''
+      detail.textContent = ink.score === undefined ? ink.detail ?? ''
+        : `${lead}${type}${ink.brand ? ' · ' + ink.brand : ''} · ΔE00 ${formats.value.format(ink.score)}`
       info.append(name, detail)
       item.append(info)
       return item
@@ -252,9 +263,11 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     usedInk.value = previousIndex < 0 ? '' : String(previousIndex)
   }
 
+  /** Misma tinta o mezcla por sus componentes (el texto puede cambiar entre versiones o con «por confirmar»). */
   function sameInk(a: LayerInk, b: LayerInk) {
-    return a.label === b.label && a.components.length === b.components.length &&
-      a.components.every(({ id, parts }, i) => id === b.components[i].id && parts === b.components[i].parts)
+    return a.components.length === b.components.length &&
+      a.components.every(({ id, parts }, i) => id === b.components[i].id && parts === b.components[i].parts) &&
+      (a.components.length > 0 || a.label === b.label)
   }
 
   function usedInkLabel() {
@@ -429,6 +442,11 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
       target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)
   }
 
+  /** El foco está en el inspector (listas y desplegables que se desplazan con las flechas). */
+  function inScrollableList(target: EventTarget | null) {
+    return target instanceof Element && !!target.closest('.layer-inspector')
+  }
+
   function releaseStickyOnly() {
     // Escape (or Android's back) first leaves the sticky original; the next one closes the screen.
     releaseOriginal()
@@ -461,6 +479,14 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     // focus now (a mouse click on the map or another button moves it away from «Ver original»).
     if (holdKey !== undefined && event.key === holdKey) {
       event.preventDefault()
+      return
+    }
+    // B11 (WCAG 2.1.1): con zoom > 100 %, las flechas desplazan el mapa (Mayús: pasos más largos). Solo
+    // con el foco en el mapa, en la barra o en el propio diálogo, nunca en listas, campos o desplegables.
+    const arrow = ARROWS[event.key]
+    if (arrow && !event.metaKey && !event.ctrlKey && !event.altKey && !typing(event.target) && !inScrollableList(event.target)) {
+      const step = event.shiftKey ? PAN_STEP * 3 : PAN_STEP
+      if (canvas.pan(arrow[0] * step, arrow[1] * step)) event.preventDefault()
       return
     }
     // [ and ] rotate 15°. Alt/Ctrl are allowed because AltGr or Option type them on many layouts;
