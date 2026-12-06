@@ -74,7 +74,7 @@ describe('Inventario Killer Ink', () => {
 
   it('aproxima colores por el nombre y no los trata como muestras de laboratorio', () => {
     expect(APPROX_DISCLAIMER).toMatch(/no es una muestra medida/i)
-    const red = recommendOwned(color('#D84C41'))
+    const red = recommendOwned(color('#C41E3A'))
     expect(red[0]?.label).toMatch(/Barcelona Red/i)
     expect(red[0]?.detail).toMatch(/RADEVO30-BARRED/)
     expect(APPROX_DISCLAIMER).toMatch(/aproximado/i)

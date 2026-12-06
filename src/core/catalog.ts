@@ -1,11 +1,11 @@
-import { OWNED_BOTTLES, RESERVA_ID, RESERVA_LABEL, itemLabel, pendingLabel, type InventoryItem } from './inventory'
+import { OWNED_BOTTLES, RESERVA_ID, RESERVA_LABEL, itemLabel, type InventoryItem } from './inventory'
 import type { Ink } from './model'
 
 // Sin fechas de compra (ni por defecto): la app no depende de ellas.
 export function inkFromItem(item: InventoryItem): Ink {
   const base = {
     id: item.id,
-    nombre: pendingLabel(item, itemLabel(item)),
+    nombre: itemLabel(item),
     fabricante: item.brand,
     linea: item.brand,
     referencia: item.sku || item.name,
@@ -15,7 +15,7 @@ export function inkFromItem(item: InventoryItem): Ink {
   if (item.role === 'negro') return { ...base, tipo: 'negro' }
   if (item.role === 'blanco') return { ...base, tipo: 'gris con blanco' }
   if (item.role === 'diluyente') return { ...base, tipo: 'greywash' }
-  // Un color sin referencia (p. ej. por confirmar o importado sin hex) se queda sin hex, nunca con uno inventado.
+  // Un color sin referencia se queda sin hex.
   return item.approxHex ? { ...base, tipo: 'color', hex: item.approxHex } : { ...base, tipo: 'color' }
 }
 

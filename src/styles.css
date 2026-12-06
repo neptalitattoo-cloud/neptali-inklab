@@ -220,7 +220,7 @@ label { font-weight: 600; }
 .backup h3 { margin: 0; font-size: 1rem; }
 .backup .notice { margin: 0; flex-wrap: wrap; }
 .backup .notice p { margin: 0; }
-.pending-note, .ink-row-note, .suggestion-mix { margin: 4px 0 6px; padding: 6px 9px; border: 1px solid #d8b878; background: #fbf3df; color: #5b4211; border-radius: 7px; font-size: .9rem; }
+.ink-row-note, .suggestion-mix { margin: 4px 0 6px; padding: 6px 9px; border: 1px solid #d8b878; background: #fbf3df; color: #5b4211; border-radius: 7px; font-size: .9rem; }
 .ink-row-note { margin-left: 36px; }
 .new-ink-color { display: grid; gap: 6px; align-content: start; }
 .new-ink-color input[type=color] { padding: 4px; }

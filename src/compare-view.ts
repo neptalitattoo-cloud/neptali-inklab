@@ -376,7 +376,7 @@ function pickRow(title: string, pick: InkPick, kind: 'mine' | 'catalog') {
   const detail = document.createElement('small')
   const source = pick.source === 'mezcla' ? 'mezcla aproximada' : pick.source === 'reserva' ? 'sin tinta'
     : pick.source === 'ninguna' ? 'sin tinta' : pick.source === 'propia' && kind === 'catalog' ? 'ya la tienes' : ''
-  const ignored = pick.ignoredChoice ? ignoredChoiceText(pick.ignoredChoice, pick.ignoredPending) : ''
+  const ignored = pick.ignoredChoice ? ignoredChoiceText(pick.ignoredChoice) : ''
   detail.textContent = ['ΔE00 ' + formatDelta(pick.score), source, pick.assigned ? 'tu elección' : '', ignored].filter(Boolean).join(' · ')
   const info = document.createElement('div')
   info.append(name, detail)

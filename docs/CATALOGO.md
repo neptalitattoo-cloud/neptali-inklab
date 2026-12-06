@@ -75,15 +75,11 @@ Archivo versionado: `src/core/catalogo-killer-ink-completo.json`. Contiene las t
 - `confidence: "baja"` se muestra como **confianza baja** e `inStock: false` como **sin stock**. El enlace **Ver en la tienda** usa `searchUrl`.
 - `families`: todas las familias de color en las que la tienda lista la tinta; la primera es la principal (aquella en la que cabe el color estimado).
 
-### Quantum Heavy Flow: color por confirmar
+### Quantum Heavy Flow, rojo confirmado por el dueño
 
-El dueño aún no sabe si el bote Quantum Gold Label **Heavy Flow** (`QUAGL30-HEAFLOV2`) es negro o rojo. La tienda lo lista solo en la familia **roja** (`rot`) y el nombre encaja con los rojos «sangre» de Quantum, pero no hay confirmación del fabricante. Mientras tanto la app **no asume ninguno de los dos**:
+El dueño confirmó que su bote Quantum Gold Label **Heavy Flow** (`QUAGL30-HEAFLOV2`, `ink-quagl30-heaflov2`) es rojo. Su equivalente `ki-quantum-heavy-flow` pertenece a la familia `rot` de Killer Ink. Las fuentes recopiladas carecen de carta y foto oficial para esta tinta, así que la app usa el tono estimado de esa familia (`#C21F2E`, fuente **Estimado**, confianza **baja**).
 
-- no entra en la regla de negros por nombre ni en ninguna sugerencia (grises, negros ni colores), ni en las mezclas, ni en la vista **Con mis tintas**;
-- no tiene color (ni hex inventado ni el rojo del catálogo), así que tampoco lleva el aviso de alergia de rojos;
-- su fila en **Mis tintas**, la lista **Disponibles hoy**, los selectores y el registro muestran: **«Color por confirmar: revisa el bote (¿negro o rojo?)»**. Si alguien lo eligió para una capa, la carta y la comparación lo avisan y muestran la sugerencia.
-
-**Cómo cambiarlo cuando se sepa** (un único lugar): en `src/core/inventory.ts`, `COLOR_CHECKS`, cambia `'ink-quagl30-heaflov2': 'por-confirmar'` por `'negro'` (se trata como negro, con el negro de referencia) o por `'rojo'` (se trata como color y toma el rojo de su equivalente del catálogo, confianza baja). Ejecuta `npm test`: `tests/auditoria-2026-12-05.test.ts` prueba los tres casos. Si es rojo y quieres un color mejor que el típico de la familia, añádelo a `APPROX_HEX_BY_ID` en el mismo archivo.
+Heavy Flow figura como bote propio con rol `color`. Entra en sugerencias y mezclas de color, aparece en las cartas y en la comparación, y lleva la nota de alergia de los rojos. Las sugerencias de capas grises y negras se reservan para tintas neutras y lavados.
 
 ### Sin fechas de compra
 

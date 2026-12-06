@@ -30,7 +30,7 @@ const oneDecimal = new Intl.NumberFormat('es-AT', { minimumFractionDigits: 1, ma
 const deltaText = (score: number) => 'ΔE00 ' + oneDecimal.format(score)
 
 export function ownedColors(items: readonly InventoryItem[] = OWNED_ITEMS): InventoryItem[] {
-  return items.filter((item) => item.origin !== 'wishlist' && item.role === 'color' && item.approxHex && !item.colorPending)
+  return items.filter((item) => item.origin !== 'wishlist' && item.role === 'color' && item.approxHex)
 }
 
 // ---------------------------------------------------------------- opciones ordenadas

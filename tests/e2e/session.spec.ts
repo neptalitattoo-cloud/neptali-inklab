@@ -2261,7 +2261,7 @@ async function openCards(page: Page, button: string) {
 }
 
 const SIMILARITY_LABEL = /^(IDÉNTICA|MUY PARECIDA|PARECIDA|APROXIMADA|LEJANA)$/
-const SOURCE = /^(Carta oficial|Foto oficial \(aprox\.\)|Estimado por el nombre|Color indicado por ti \(aprox\.\))/
+const SOURCE = /^(Carta oficial|Foto oficial \(aprox\.\)|Estimado|Color indicado por ti \(aprox\.\))/
 
 test('cartas por zona con el osito: insignia, parecido, fuente, muestras, tienda, chips y pestañas', async ({ page }, info) => {
   const cards = await openCards(page, '#example-color-button')
@@ -2457,6 +2457,28 @@ test('página Mis tintas: buscar, filtrar marca, solo las mías y marcar cambia 
   await list.locator(`input[value="${inkId}"]`).uncheck()
   await dialog.getByRole('button', { name: 'Cerrar Mis tintas' }).tap()
   await expect(page.locator(`#cards-list > li[data-index="${index}"] .ink-card[data-kind=comprar]`)).toHaveAttribute('data-id', inkId)
+})
+
+test('Heavy Flow aparece como rojo propio estimado y con nota de alergia', async ({ page }) => {
+  const image = new PNG({ width: 120, height: 120 })
+  for (let i = 0; i < image.data.length; i += 4) image.data.set([194, 31, 46, 255], i)
+  await open(page)
+  await page.locator('#image-input').setInputFiles({ name: 'Rojo de control.png', mimeType: 'image/png', buffer: PNG.sync.write(image) })
+  const card = page.locator('.ink-card[data-kind=propia][data-id=ki-quantum-heavy-flow]')
+  await expect(card).toHaveAttribute('data-hex', '#C21F2E')
+  await expect(card.locator('.ink-fact').filter({ hasText: 'Dato' }).locator('dd')).toHaveText('Estimado')
+  await expect(card).toContainText('confianza baja')
+  await expect(card.locator('.ink-note.allergy')).toHaveText(/pigmentos rojos.*prueba de parche/)
+
+  await page.locator('#open-inks-page').tap()
+  const dialog = page.getByRole('dialog', { name: 'Mis tintas' })
+  await dialog.getByLabel('Buscar').fill('Heavy Flow')
+  const row = dialog.locator('#inks-list li').filter({ hasText: 'Heavy Flow' })
+  await expect(row.getByRole('checkbox')).toBeChecked()
+  await expect(row.getByRole('checkbox')).toBeDisabled()
+  await expect(row.locator('.swatch')).toHaveCSS('background-color', 'rgb(194, 31, 46)')
+  await expect(row.getByText('Estimado', { exact: true })).toBeVisible()
+  await expect(row).not.toContainText(/por confirmar/i)
 })
 
 test('mezcla por gotas en un caso controlado: un naranja entre dos tintas propias', async ({ page }) => {

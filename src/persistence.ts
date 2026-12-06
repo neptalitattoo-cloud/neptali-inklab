@@ -2,7 +2,7 @@ import { openDB } from 'idb'
 import type { DBSchema, IDBPDatabase } from 'idb'
 import { DEFAULT_CAMERA, PROJECT_VERSION } from './core/model'
 import type { Camera, Project, Settings } from './core/model'
-import { withoutDates, type InventoryItem } from './core/inventory'
+import { restoreInkLabels, restoreInventoryItem, withoutDates, type InventoryItem } from './core/inventory'
 
 type StoredImage = { name: string; type: string; bytes: ArrayBuffer }
 type StoredAvailability = { unavailableIds: string[] }
@@ -145,7 +145,7 @@ export class ProjectStore {
       map,
       camera: camera ?? DEFAULT_CAMERA,
       settings: { ...project.settings, minAreaMm2: project.settings.minAreaMm2 ?? 0 },
-      log: project.log ?? [],
+      ...restoreInkLabels(project.progress ?? {}, project.log ?? []),
       // Proyectos anteriores: las tintas propias traían `fecha` (de compra). Ya no se usa ni se muestra.
       customInks: (project.customInks ?? []).map(withoutDates),
     }
@@ -229,8 +229,7 @@ export class ProjectStore {
   async loadInventory(): Promise<InventoryItem[]> {
     await this.lastWrite.catch(() => {})
     const stored = await (await this.db).get('inventory', 'extras')
-    // Versiones anteriores podían guardar fechas (`purchased`, `date`, `fecha`): se quitan al leer.
-    return Array.isArray(stored) ? stored.map(withoutDates) : []
+    return Array.isArray(stored) ? stored.map(restoreInventoryItem) : []
   }
 
   saveInventory(items: InventoryItem[]): Promise<unknown> {

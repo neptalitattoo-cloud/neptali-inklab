@@ -11,7 +11,7 @@
 //   inventory?: { extras: InventoryItem[] } }
 // Las etiquetas del mapa van comprimidas por tramos (valor, longitud): un mapa de 4 MP ocupa unos cientos de kB.
 import { calculateCap, validateFill } from './caps'
-import { applyColorCheck, withoutDates, type InventoryItem } from './inventory'
+import { restoreInkLabels, restoreInventoryItem, withoutDates, type InventoryItem } from './inventory'
 import {
   DEFAULT_CAMERA, GRAY_LIMITS, PROJECT_VERSION,
   type Camera, type Cap, type Fragment, type FragmentMap, type Ingredient, type Ink, type LayerInk, type PaletteEntry, type Progress, type Project,
@@ -251,8 +251,8 @@ function extraOf(value: unknown): InventoryItem[] {
   if (!isObject(value) || !isText(value.id) || !isText(value.brand) || !isText(value.name)) return []
   if (!['negro', 'blanco', 'color', 'diluyente'].includes(value.role as string)) return []
   if (!['imported', 'manual'].includes(value.origin as string)) return []
-  const item = withoutDates(value) as unknown as InventoryItem
-  return [applyColorCheck({ ...item, approxHex: isHex(item.approxHex) ? item.approxHex.toUpperCase() : undefined })]
+  const item = restoreInventoryItem(value as unknown as InventoryItem)
+  return [{ ...item, approxHex: isHex(item.approxHex) ? item.approxHex.toUpperCase() : undefined }]
 }
 
 /**
@@ -292,8 +292,7 @@ export function decodeProjectFile(text: string): ProjectFile {
     map,
     customInks,
     caps: capsOf(state.caps),
-    progress: progressOf(state.progress, ids),
-    log: logOf(state.log),
+    ...restoreInkLabels(progressOf(state.progress, ids), logOf(state.log)),
     selectedId,
     view: state.view === 'original' ? 'original' : 'mapa',
     camera: cameraOf(state.camera),

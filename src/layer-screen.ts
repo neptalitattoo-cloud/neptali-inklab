@@ -4,7 +4,7 @@ import {
   comparison, isRecolor, renderBrandFilter, renderLayerCard, renderScore, setCompareButtons, type CompareView,
 } from './compare-view'
 import { lastLayerInk } from './core/compare'
-import { pendingLabel, RESERVA_LABEL, type InventoryItem } from './core/inventory'
+import { RESERVA_LABEL, type InventoryItem } from './core/inventory'
 import { DEFAULT_CAMERA, isPaperLayer } from './core/model'
 import type { Camera, LayerInk, Mode, Project } from './core/model'
 import { canUndoLayer, layerProgress, setLayerDone, type PaletteRow } from './core/order'
@@ -217,7 +217,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
       : { matches: [], distant: false, neutral: false, hasRecommendation: false }
     const otherChoices = [
       ...layerInkExtras(inks),
-      ...usableBottles(inks).map((item) => ({ label: pendingLabel(item, item.name), components: [{ id: item.id, parts: 1 }] })),
+      ...usableBottles(inks).map((item) => ({ label: item.name, components: [{ id: item.id, parts: 1 }] })),
     ].filter((ink) => !matches.some((match) => sameInk(ink, match)))
     inkChoices = [...matches, ...otherChoices]
     element('layer-no-inks').hidden = !!matches.length
@@ -263,7 +263,7 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     usedInk.value = previousIndex < 0 ? '' : String(previousIndex)
   }
 
-  /** Misma tinta o mezcla por sus componentes (el texto puede cambiar entre versiones o con «por confirmar»). */
+  /** Misma tinta o mezcla por sus componentes (el texto puede cambiar entre versiones). */
   function sameInk(a: LayerInk, b: LayerInk) {
     return a.components.length === b.components.length &&
       a.components.every(({ id, parts }, i) => id === b.components[i].id && parts === b.components[i].parts) &&

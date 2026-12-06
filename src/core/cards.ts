@@ -3,10 +3,11 @@
 // Módulo puro, sin DOM. Todos los colores son aproximados (ver README, «Cartas por zona»).
 import { deltaE2000, hexToRgb, labToHex, rgbToLab } from './color-space'
 import {
-  catalogByKey, catalogCandidates, catalogMatch, choiceIsPending, httpUrl, ignoredChoiceText, inkKey, MIN_GAIN,
+  catalogByKey, catalogCandidates, catalogMatch, httpUrl, ignoredChoiceText, inkKey, MIN_GAIN,
   sameNeutralExtreme, withCatalogReferences, type CatalogInk, type CatalogSet, type CatalogSource, type PigmentsStatus,
 } from './compare'
-import { applyColorCheck, colorCheckFor, KILLER_INK_SEARCH, OWNED_ITEMS, PENDING_COLOR_NOTE, RESERVA_LABEL, type InventoryItem } from './inventory'
+import { chroma, NEUTRAL_CHROMA } from './ink-color'
+import { KILLER_INK_SEARCH, OWNED_ITEMS, RESERVA_LABEL, type InventoryItem } from './inventory'
 import { isPaperLayer, type FragmentMap, type Lab, type LayerInk, type PaletteEntry } from './model'
 import type { PaletteRow } from './order'
 import { bestDropMix, dropRatios, grayUsesWash, mixDrops, suggestionEngine, type DropInk, type DropMix } from './suggest'
@@ -16,7 +17,6 @@ const oneDecimal = new Intl.NumberFormat('es-AT', { minimumFractionDigits: 1, ma
 export const formatDelta = (value: number) => oneDecimal.format(value)
 
 const hexLab = (hex: string) => rgbToLab(...hexToRgb(hex))
-const chroma = ({ a, b }: Lab) => Math.hypot(a, b)
 const hueDegrees = ({ a, b }: Lab) => (Math.atan2(b, a) * 180 / Math.PI + 360) % 360
 
 // ---------------------------------------------------------------- parecido
@@ -197,8 +197,6 @@ export interface ZoneChoice {
   kind: 'tinta' | 'mezcla' | 'reserva'
   /** Sin color de referencia (bote sin hex ni equivalente): se muestra la sugerencia y se avisa. */
   ignored: boolean
-  /** La elección ignorada es un bote con el color por confirmar (Heavy Flow): el aviso lo dice. */
-  pending?: true
 }
 
 export interface ZoneCard {
@@ -311,9 +309,7 @@ export function zoneCardBuilder(options: ZoneCardOptions): (row: PaletteRow, pos
     const chosenBottle = kind === 'tinta' ? bottles.find(({ item }) => item.id === chosen!.components[0].id) : undefined
     const chosenMix = kind === 'mezcla' ? engine.componentsMix(target, chosen!.components) : undefined
     const ignored = (kind === 'tinta' && !chosenBottle) || (kind === 'mezcla' && !chosenMix)
-    const choice: ZoneChoice | undefined = kind && {
-      label: chosen!.label, kind, ignored, ...ignored && choiceIsPending(chosen!, references) && { pending: true as const },
-    }
+    const choice: ZoneChoice | undefined = kind && { label: chosen!.label, kind, ignored }
 
     // Si gana el lavado, el bote más parecido (incluido el blanco) se muestra como alternativa.
     const best = chosenBottle ?? (suggestion.mixWins ? suggestion.bottles[0] : suggestion.bestBottle) ?? suggestion.bottles[0]
@@ -334,6 +330,7 @@ export function zoneCardBuilder(options: ZoneCardOptions): (row: PaletteRow, pos
     let buy: CatalogInk | undefined
     let buyScore = Infinity
     for (const candidate of forSale) {
+      if (neutral && chroma(candidate.lab) >= NEUTRAL_CHROMA) continue
       if (grayWash && candidate.white) continue
       const score = deltaE2000(target, candidate.lab)
       if (score < buyScore - 1e-9 || (score <= buyScore + 1e-9 && candidate.catalog?.inStock && !buy?.inStock)) {
@@ -388,7 +385,7 @@ export function zoneChoiceNote(zone: Pick<ZoneCard, 'choice'>): string | undefin
   if (!choice) return
   if (choice.kind === 'reserva') return `Tu elección: ${RESERVA_LABEL}. Esta capa se deja sin tinta; abajo, la tinta más parecida por si cambias de idea.`
   if (choice.ignored) {
-    const text = ignoredChoiceText(choice.label, choice.pending)
+    const text = ignoredChoiceText(choice.label)
     return text[0].toUpperCase() + text.slice(1) + '.'
   }
 }
@@ -434,10 +431,10 @@ export function catalogRole(ink: Pick<CatalogInk, 'approxLab' | 'families'>): In
 
 /** Ítem propio ('manual') para una tinta del catálogo marcada en «Mis tintas». */
 export function itemFromCatalog(ink: CatalogInk): InventoryItem {
-  return applyColorCheck({
+  return {
     id: 'cat-' + ink.id, brand: ink.brand, name: ink.name, size: ink.size, role: catalogRole(ink), origin: 'manual',
     approxHex: ink.approxHex, searchUrl: httpUrl(ink.productUrl) ?? httpUrl(ink.searchUrl) ?? undefined, catalogId: ink.id,
-  })
+  }
 }
 
 /** ¿El set trae más botes (según su nombre, «6x») de los que se encontraron en el catálogo? */
@@ -464,7 +461,7 @@ export interface InkRow {
   locked: boolean
   catalog?: CatalogInk
   item?: InventoryItem
-  /** Aviso visible (p. ej. PENDING_COLOR_NOTE de un bote con el color por confirmar). */
+  /** Nota sobre la fuente del color del catálogo. */
   note?: string
 }
 
@@ -483,13 +480,6 @@ export function inkRows(catalog: readonly CatalogInk[], items: readonly Inventor
   const rows: InkRow[] = catalog.map((ink) => {
     const item = byCatalogId.get(ink.id) ?? byKey.get(inkKey(ink.brand, ink.name))
     if (item) used.add(item.id)
-    // Color por confirmar (Heavy Flow): sin muestra (ni la del catálogo) y con el aviso.
-    if (item?.colorPending || colorCheckFor(ink) === 'por-confirmar') {
-      return {
-        key: ink.id, name: ink.name, brand: ink.brand, line: ink.line, source: 'estimado', owned: !!item,
-        locked: !!item && lockedIds.has(item.id), catalog: ink, item, note: PENDING_COLOR_NOTE,
-      }
-    }
     // Un bote propio con otro color (tabla a mano, color indicado por ti) muestra el suyo, sin la fuente del catálogo.
     const own = item?.approxHex && item.approxHex.toUpperCase() !== ink.approxHex ? item.approxHex.toUpperCase() : undefined
     return {
@@ -502,7 +492,7 @@ export function inkRows(catalog: readonly CatalogInk[], items: readonly Inventor
     if (used.has(item.id)) continue
     rows.push({
       key: item.id, name: item.name, brand: item.brand, hex: item.approxHex, source: item.origin === 'owned' || item.catalogId ? 'estimado' : 'propia',
-      owned: true, locked: lockedIds.has(item.id), item, ...item.colorPending && { note: PENDING_COLOR_NOTE },
+      owned: true, locked: lockedIds.has(item.id), item,
     })
   }
   return rows
@@ -518,7 +508,7 @@ export function filterInkRows(rows: readonly InkRow[], query: string, brand = ''
 export const SOURCE_LABEL: Record<CardSource, string> = {
   'carta-oficial': 'Carta oficial',
   'foto-oficial': 'Foto oficial (aprox.)',
-  estimado: 'Estimado por el nombre',
+  estimado: 'Estimado',
   propia: 'Color indicado por ti (aprox.)',
 }
 

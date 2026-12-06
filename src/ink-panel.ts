@@ -4,7 +4,6 @@ import {
   RESERVA_ID,
   RESERVA_LABEL,
   appendLog,
-  applyColorCheck,
   availableMixes,
   byBrand,
   findInventoryItems,
@@ -12,8 +11,6 @@ import {
   idFromSku,
   itemLabel,
   mixLabel,
-  PENDING_COLOR_NOTE,
-  pendingLabel,
   roleFromName,
   WISHLIST,
   type InventoryItem,
@@ -45,7 +42,7 @@ export function parseAssignment(value: string, items: readonly InventoryItem[], 
   if (value.startsWith('item:')) {
     const item = usableBottles(items).find((ink) => ink.id === value.slice(5))
     if (!item) return
-    return { kind: 'bote', itemId: item.id, label: pendingLabel(item, itemLabel(item)), origin: item.origin, at }
+    return { kind: 'bote', itemId: item.id, label: itemLabel(item), origin: item.origin, at }
   }
 }
 
@@ -62,7 +59,7 @@ export function fillInkSelect(select: HTMLSelectElement, inventory: readonly Inv
     group.label = brand
     for (const item of items) {
       const tag = item.origin === 'imported' ? ' · importada' : item.origin === 'manual' ? ' · añadida' : ''
-      group.append(option(pendingLabel(item, itemLabel(item)) + tag, 'item:' + item.id))
+      group.append(option(itemLabel(item) + tag, 'item:' + item.id))
     }
     groups.push(group)
   }
@@ -133,15 +130,9 @@ export function renderInventoryList(items: readonly InventoryItem[], unavailable
     checkbox.checked = !unavailable.has(item.id)
     const name = document.createElement('span')
     name.className = 'ink-item-name'
-    renderInkLabel(name, itemLabel(item), item.colorPending ? undefined : item.approxHex)
+    renderInkLabel(name, itemLabel(item), item.approxHex)
     label.append(checkbox, name)
     row.append(label)
-    if (item.colorPending) {
-      const note = document.createElement('p')
-      note.className = 'helper pending-note'
-      note.textContent = PENDING_COLOR_NOTE
-      row.append(note)
-    }
     return row
   }))
 }
@@ -269,7 +260,7 @@ export function manualItem(fields: { brand: string; name: string; size?: string;
   const { brand, name, size, sku, notes } = fields
   const hex = fields.approxHex?.toUpperCase() ?? ''
   const role = roleFromName(name)
-  return applyColorCheck({
+  return {
     id: idFromSku(sku || `${brand} ${name}`, name),
     brand,
     name,
@@ -280,7 +271,7 @@ export function manualItem(fields: { brand: string; name: string; size?: string;
     notes,
     // Sin color indicado no se inventa ninguno: un negro o un blanco usa REFERENCE_HEX (ink-color.ts).
     approxHex: /^#[0-9A-F]{6}$/.test(hex) ? hex : undefined,
-  })
+  }
 }
 
 export { inkFromItem, APPROX_DISCLAIMER, setText }

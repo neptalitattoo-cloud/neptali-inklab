@@ -1,4 +1,4 @@
-import { applyColorCheck, idFromSku, roleFromName, type InventoryItem, type InventoryOrigin, type InventoryRole } from './inventory'
+import { idFromSku, roleFromName, type InventoryItem, type InventoryOrigin, type InventoryRole } from './inventory'
 
 const ROLES: InventoryRole[] = ['negro', 'blanco', 'color', 'diluyente']
 const ORIGINS: InventoryOrigin[] = ['owned', 'imported', 'manual', 'wishlist']
@@ -37,7 +37,7 @@ function fromRow(value: unknown, fallbackOrigin: InventoryOrigin, line: number):
   if (!brand || !name) return `Falta marca o nombre en la fila ${line}.`
   const sku = field(row.sku, row.referencia) || undefined
   const hex = field(row.approxHex, row.hex)
-  const item: InventoryItem = {
+  return {
     id: idFromSku(sku || `${brand} ${name}`, name),
     brand,
     name,
@@ -48,7 +48,6 @@ function fromRow(value: unknown, fallbackOrigin: InventoryOrigin, line: number):
     notes: field(row.notes, row.notas) || undefined,
     approxHex: /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toUpperCase() : undefined,
   }
-  return applyColorCheck(item)
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
