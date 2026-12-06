@@ -5,6 +5,7 @@ import { formatWhen, OWNED_ITEMS, RESERVA_LABEL, type InventoryItem } from '../s
 import { DEFAULT_CAMERA, DEFAULT_SETTINGS, PROJECT_VERSION, type Project } from '../src/core/model'
 import { applicationOrder, canUndoLayer, layerProgress, setLayerDone } from '../src/core/order'
 import { recommendLayerInks } from '../src/core/recommend'
+import { MIN_GAIN } from '../src/core/ink-color'
 import { buildMap, fragmentAt, mapPixels } from '../src/core/segment'
 import { ProjectStore } from '../src/persistence'
 
@@ -66,36 +67,41 @@ describe('Cuentagotas y tintas', () => {
     expect(recommendLayerInks(entry, [wishlist, solution])).toEqual({ matches: [], distant: true, neutral: false })
   })
 
-  it('sugiere lavados y tintas neutras para grises y colores de croma bajo', () => {
+  it('sugiere lavados y tintas neutras para grises y colores de croma bajo, ordenados por ΔE00 (A2)', () => {
     const gray = { kind: 'gris' as const, hex: '#777777', value: 5 }
     const items = [red, blue, black, white, solution]
     for (const entry of [gray, { ...color('#807C78'), lab: { l: 50, a: 3, b: 7 } }]) {
       const { matches, neutral } = recommendLayerInks(entry, items)
       expect(neutral).toBe(true)
-      expect(matches.map(({ label }) => label)).toEqual([
-        expect.stringContaining('Lavado claro'), expect.stringContaining('Lavado medio'), white.name,
-      ])
-      expect(matches[0].components).toEqual([{ id: black.id, parts: 1 }, { id: solution.id, parts: 3 }])
-      expect(matches.every(({ score, approximate }) => score === undefined && !approximate)).toBe(true)
+      // Nunca un color en una capa neutra, y todas las sugerencias llevan su ΔE00.
+      expect(matches.some(({ label }) => label === red.name || label === blue.name)).toBe(false)
+      expect(matches.every(({ score }) => typeof score === 'number')).toBe(true)
+      expect(matches.some(({ kind }) => kind === 'lavado')).toBe(true)
+      expect(matches.filter(({ kind }) => kind === 'lavado').every(({ approximate }) => approximate)).toBe(true)
+      // La primera es la de menor ΔE00 (un lavado solo pasa delante si mejora al bote en MIN_GAIN).
+      const [first, ...rest] = matches
+      expect(rest.every(({ score }) => score! >= first.score! - MIN_GAIN)).toBe(true)
+      const scores = rest.map(({ score }) => score!)
+      expect(scores).toEqual([...scores].sort((a, b) => a - b))
     }
-    expect(recommendLayerInks(gray, [black, white]).matches.map(({ label }) => label)).toEqual([white.name])
+    expect(recommendLayerInks(gray, [black, white]).matches.map(({ label }) => label).sort()).toEqual([black.name, white.name].sort())
     expect(recommendLayerInks({ ...gray, value: 0, hex: '#FFFFFF' }, items).matches[0])
       .toMatchObject({ label: RESERVA_LABEL, components: [] })
   })
 
-  it('limita las mezclas a tonos vecinos y exige una mejora de al menos 3 ΔE00', () => {
+  it('limita las mezclas a tonos vecinos y exige una mejora de al menos MIN_GAIN ΔE00 (M3)', () => {
     const orange = colorInk('Naranja', '#FF9700')
     const green = colorInk('Verde', '#25AE38')
     const accepted = recommendLayerInks(between(red, orange), [red, orange])
-    const [best, mix] = accepted.matches
-    expect(mix).toMatchObject({ approximate: true, score: 0 })
-    expect(mix.label).toContain('1:1, aproximado')
-    expect(best.score! - mix.score!).toBeGreaterThanOrEqual(3)
+    const [mix, best] = accepted.matches
+    expect(mix).toMatchObject({ kind: 'mezcla', approximate: true, score: expect.closeTo(0, 1) })
+    expect(mix.label).toMatch(/gota.*aproximado/)
+    expect(best.score! - mix.score!).toBeGreaterThanOrEqual(MIN_GAIN)
 
     const rejected = recommendLayerInks(between(red, green), [red, green])
-    expect(rejected).toEqual({ matches: [], distant: true, neutral: false })
-    const close = recommendLayerInks(between(red, orange, .9), [red, orange])
-    expect(close.matches[0].score).toBeGreaterThan(3)
+    expect(rejected.matches.some(({ approximate }) => approximate)).toBe(false)
+    const close = recommendLayerInks(between(red, orange, .97), [red, orange])
+    expect(close.matches[0].kind).toBe('bote')
     expect(close.matches.some(({ approximate }) => approximate)).toBe(false)
   })
 

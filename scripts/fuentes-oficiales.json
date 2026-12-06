@@ -2190,7 +2190,7 @@
     "source": "carta-oficial",
     "sourceUrl": "https://unistarink.com/",
     "confidence": "media",
-    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante publica el mismo hex para varias tintas distintas (posible error de la fuente)"
+    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante repite #FFFFFF para «Blending White», «Heavy White» y «Top Basic White» (probable error de la fuente): confianza media"
    },
    "Blue Clouds": {
     "hex": "#C0D6EE",
@@ -2379,7 +2379,7 @@
     "source": "carta-oficial",
     "sourceUrl": "https://unistarink.com/",
     "confidence": "media",
-    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante publica el mismo hex para varias tintas distintas (posible error de la fuente)"
+    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante repite #FFFFFF para «Blending White», «Heavy White» y «Top Basic White» (probable error de la fuente): confianza media"
    },
    "Hot Pink": {
     "hex": "#A34156",
@@ -2463,7 +2463,7 @@
     "source": "carta-oficial",
     "sourceUrl": "https://unistarink.com/",
     "confidence": "media",
-    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante publica el mismo hex para varias tintas distintas (posible error de la fuente)"
+    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante repite #E61858 para «Pink» y «Neon Pink» (probable error de la fuente): confianza media"
    },
    "Nightshade Blue": {
     "hex": "#211B43",
@@ -2505,7 +2505,7 @@
     "source": "carta-oficial",
     "sourceUrl": "https://unistarink.com/",
     "confidence": "media",
-    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante publica el mismo hex para varias tintas distintas (posible error de la fuente)"
+    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante repite #E61858 para «Pink» y «Neon Pink» (probable error de la fuente): confianza media"
    },
    "Process Blue": {
     "hex": "#5874B7",
@@ -2750,7 +2750,7 @@
     "source": "carta-oficial",
     "sourceUrl": "https://unistarink.com/",
     "confidence": "media",
-    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante publica el mismo hex para varias tintas distintas (posible error de la fuente)"
+    "note": "Hex publicado por el fabricante en unistarink.com; el fabricante repite #FFFFFF para «Blending White», «Heavy White» y «Top Basic White» (probable error de la fuente): confianza media"
    },
    "Top Basic Yellow": {
     "hex": "#EDB24A",

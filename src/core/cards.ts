@@ -59,8 +59,8 @@ const mixLab = (first: Lab, second: Lab, secondShare: number): Lab => ({
 const clampLab = ({ l, a, b }: Lab): Lab => ({ l: Math.max(0, Math.min(100, l)), a, b })
 
 /**
- * «Recién hecha» (aproximado): la tinta casi pura con un 8 % de piel, una leve rojez de la piel irritada
- * (a* + 4) y algo de brillo (L* + 2).
+ * «Recién hecha» (aproximado): la tinta casi pura con un 8 % de piel, una leve rojez y calidez de la piel
+ * irritada (a* + 4, b* + 1) y algo de brillo (L* + 2).
  */
 export function freshLab(ink: Lab, skin: Lab = LIGHT_SKIN): Lab {
   const mixed = mixLab(ink, skin, 0.08)
