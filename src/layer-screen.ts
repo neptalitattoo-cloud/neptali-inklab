@@ -4,7 +4,7 @@ import {
   comparison, isRecolor, renderBrandFilter, renderLayerCard, renderScore, setCompareButtons, type CompareView,
 } from './compare-view'
 import { lastLayerInk } from './core/compare'
-import { RESERVA_LABEL, type InventoryItem } from './core/inventory'
+import { pendingLabel, RESERVA_LABEL, type InventoryItem } from './core/inventory'
 import { DEFAULT_CAMERA, isPaperLayer } from './core/model'
 import type { Camera, LayerInk, Mode, Project } from './core/model'
 import { canUndoLayer, layerProgress, setLayerDone, type PaletteRow } from './core/order'
@@ -212,12 +212,14 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
       : { matches: [], distant: false, neutral: false }
     const otherChoices = [
       ...layerInkExtras(inks),
-      ...usableBottles(inks).map(({ id, name }) => ({ label: name, components: [{ id, parts: 1 }] })),
+      ...usableBottles(inks).map((item) => ({ label: pendingLabel(item, item.name), components: [{ id: item.id, parts: 1 }] })),
     ].filter((ink) => !matches.some((match) => sameInk(ink, match)))
     inkChoices = [...matches, ...otherChoices]
     element('layer-no-inks').hidden = !!matches.length
-    setText('layer-no-inks', distant ? 'Sin tinta cercana.' : 'No hay tintas neutras ni lavados disponibles en Mis tintas.')
-    element('layer-ink-reference').hidden = neutral || !matches.length
+    setText('layer-no-inks', distant ? 'Sin tinta cercana.'
+      : neutral ? 'No hay negros, blancos ni lavados disponibles en «Disponibles hoy».' : 'No hay tintas disponibles con color de referencia.')
+    // Todas las sugerencias llevan su ΔE00 (también los grises y los lavados): la nota lo explica.
+    element('layer-ink-reference').hidden = !matches.some(({ score }) => score !== undefined)
     inkList.replaceChildren(...matches.map((ink, i) => {
       const item = document.createElement('li')
       if (ink.hex) {
@@ -232,8 +234,12 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
       name.textContent = ink.label
       const detail = document.createElement('small')
       detail.className = 'helper'
-      const type = ink.approximate ? 'Mezcla aproximada' : i === 0 ? 'Tinta más parecida' : 'Alternativa'
-      detail.textContent = ink.score === undefined ? ink.detail ?? '' : `${type} · ΔE00 ${formats.value.format(ink.score)}`
+      const type = ink.kind === 'lavado' ? 'Lavado preparado (aproximado)' : ink.kind === 'mezcla' ? 'Mezcla por gotas (aproximada)'
+        : i === 0 ? 'Tinta más parecida' : 'Alternativa'
+      // La primera es la recomendación: la misma que la carta de la capa y que «Mis tintas».
+      const lead = i === 0 && ink.kind !== 'reserva' ? 'Recomendada · ' : ''
+      detail.textContent = ink.score === undefined ? ink.detail ?? ''
+        : `${lead}${type}${ink.brand ? ' · ' + ink.brand : ''} · ΔE00 ${formats.value.format(ink.score)}`
       info.append(name, detail)
       item.append(info)
       return item
@@ -252,9 +258,11 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     usedInk.value = previousIndex < 0 ? '' : String(previousIndex)
   }
 
+  /** Misma tinta o mezcla por sus componentes (el texto puede cambiar entre versiones o con «por confirmar»). */
   function sameInk(a: LayerInk, b: LayerInk) {
-    return a.label === b.label && a.components.length === b.components.length &&
-      a.components.every(({ id, parts }, i) => id === b.components[i].id && parts === b.components[i].parts)
+    return a.components.length === b.components.length &&
+      a.components.every(({ id, parts }, i) => id === b.components[i].id && parts === b.components[i].parts) &&
+      (a.components.length > 0 || a.label === b.label)
   }
 
   function usedInkLabel() {

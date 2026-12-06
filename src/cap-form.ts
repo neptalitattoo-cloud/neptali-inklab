@@ -101,7 +101,6 @@ export function connectCapForm(onSave: (cap: NewCap, ink?: Ink) => void) {
             linea: value('ink-line'),
             referencia: nombre,
             fuente: '',
-            fecha: new Date().toISOString().slice(0, 10),
           }
           onSave({ ...base, inkId: ink.id }, ink)
           break

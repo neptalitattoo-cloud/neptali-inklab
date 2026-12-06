@@ -33,11 +33,13 @@ export interface InkSample {
   lab: Lab
   soporte: string
   acabado: string
-  fecha: string
+  /** Fecha de la muestra medida (no de compra). Opcional. */
+  fecha?: string
 }
 
 export type InkType = 'greywash' | 'gris con blanco' | 'negro' | 'reserva' | 'color'
 
+// Sin fecha de compra: los proyectos antiguos la traían (`fecha`) y se quita al leerlos (persistence.ts).
 interface InkReference {
   id: string
   nombre: string
@@ -45,14 +47,14 @@ interface InkReference {
   linea: string
   referencia: string
   fuente: string
-  fecha: string
   evidencia: 'catálogo' | 'manual'
   muestras?: InkSample[]
 }
 
 export type Ink = InkReference & (
   | { tipo: Exclude<InkType, 'color'> }
-  | { tipo: 'color'; hex: string }
+  /** Sin hex: color sin referencia (por confirmar o importado sin color). */
+  | { tipo: 'color'; hex?: string }
 )
 
 export interface Ingredient {

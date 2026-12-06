@@ -3,12 +3,13 @@
 // Módulo puro, sin DOM. Todos los colores son aproximados (ver README, «Cartas por zona»).
 import { deltaE2000, hexToRgb, labToHex, rgbToLab } from './color-space'
 import {
-  catalogByKey, catalogCandidates, catalogMatch, entryLab, httpUrl, ignoredChoiceText, inkKey, inkLab, MIN_GAIN, ownedBottles,
+  catalogByKey, catalogCandidates, catalogMatch, choiceIsPending, entryLab, httpUrl, ignoredChoiceText, inkKey, MIN_GAIN,
   sameNeutralExtreme, withCatalogReferences, type CatalogInk, type CatalogSet, type CatalogSource, type PigmentsStatus,
 } from './compare'
-import { availableMixes, KILLER_INK_SEARCH, MIX_PRESETS, OWNED_ITEMS, RESERVA_LABEL, type InventoryItem } from './inventory'
+import { KILLER_INK_SEARCH, OWNED_ITEMS, PENDING_COLOR_NOTE, RESERVA_LABEL, type InventoryItem } from './inventory'
 import { isPaperLayer, type FragmentMap, type Lab, type LayerInk, type PaletteEntry } from './model'
 import type { PaletteRow } from './order'
+import { bestDropMix, dropRatios, isNeutralEntry, mixDrops, suggestionEngine, type DropInk, type DropMix } from './suggest'
 
 const oneDecimal = new Intl.NumberFormat('es-AT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 /** ΔE con un decimal y coma decimal («2,4»). */
@@ -109,113 +110,26 @@ export function isRedInk(lab: Lab, families: readonly string[] = []): boolean {
 export const ALLERGY_NOTE = 'Algunos pigmentos rojos causan más reacciones alérgicas; considera una prueba de parche.'
 export const EU_LABEL = 'Versión UE (Killer Ink DE)'
 
-/** Avisos REACH (en la carta y en su PNG). */
+const RESTRICTED_TEXT = 'Según la ficha de seguridad, lleva sustancias restringidas por REACH en la UE. Consulta al fabricante antes de usarla.'
+const ADDED_TEXT = 'Tinta añadida por ti, no de Killer Ink: comprueba que sea una versión conforme a REACH (UE).'
+
+/**
+ * Avisos REACH (en la carta y en su PNG). 'añadida-restringida' (B21): una tinta añadida o importada por
+ * ti cuyo equivalente del catálogo está restringido conserva los dos avisos.
+ */
 export const REACH_NOTE = {
-  restringida: 'Según la ficha de seguridad, lleva sustancias restringidas por REACH en la UE. Consulta al fabricante antes de usarla.',
-  añadida: 'Tinta añadida por ti, no de Killer Ink: comprueba que sea una versión conforme a REACH (UE).',
+  restringida: RESTRICTED_TEXT,
+  añadida: ADDED_TEXT,
+  'añadida-restringida': `${ADDED_TEXT} ${RESTRICTED_TEXT}`,
 } as const
+
+export type ReachNote = keyof typeof REACH_NOTE
 
 // ---------------------------------------------------------------- mezcla por gotas
 
-export interface DropInk {
-  id: string
-  label: string
-  brand?: string
-  /** Sin hex: diluyente transparente (solo en los lavados). */
-  hex?: string
-  lab?: Lab
-}
-
-export interface DropMix {
-  parts: { ink: DropInk; drops: number }[]
-  total: number
-  hex: string
-  lab: Lab
-  /** ΔE00 frente al color de la zona. */
-  score: number
-  /** Nombre del lavado preparado (capas grises). */
-  name?: string
-}
-
-const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a
-
-/** Proporciones enteras de 1 a `max` gotas por tinta, sin repetir (2:2 = 1:1). */
-export function dropRatios(inks: number, max = 4): number[][] {
-  const result: number[][] = []
-  const walk = (prefix: number[]) => {
-    if (prefix.length === inks) {
-      if (prefix.reduce(gcd) === 1) result.push(prefix)
-      return
-    }
-    for (let drops = 1; drops <= max; drops++) walk([...prefix, drops])
-  }
-  walk([])
-  return result
-}
-
-/** Color de una mezcla por gotas: media en CIELAB ponderada por gotas (como recommend.ts). Aproximado. */
-export function mixDrops(parts: readonly { lab: Lab; drops: number }[]): Lab {
-  const total = parts.reduce((sum, { drops }) => sum + drops, 0)
-  return parts.reduce((sum, { lab, drops }) => ({
-    l: sum.l + lab.l * drops / total, a: sum.a + lab.a * drops / total, b: sum.b + lab.b * drops / total,
-  }), { l: 0, a: 0, b: 0 })
-}
-
-const MAX_HUE_GAP = 90
-const NEUTRAL = 8
-
-function hueGap(first: Lab, second: Lab) {
-  const gap = Math.abs(hueDegrees(first) - hueDegrees(second)) % 360
-  return Math.min(gap, 360 - gap)
-}
-
-/**
- * Mejor mezcla de 2 (y 3) tintas propias con 1 a 4 gotas de cada una. Los colores de una mezcla deben
- * estar a menos de 90° de tono entre sí (rojo + amarillo sí; rojo + azul o complementarios no, la media
- * en Lab daría un gris que en piel no sale); negro y blanco combinan con
- * todo. Para que sea rápida en un iPhone se prueban los 10 colores más cercanos (6 para tres tintas) más
- * el negro y el blanco más cercanos. Una mezcla de tres solo gana a la de dos si mejora 1 ΔE00 o más.
- */
-export function bestDropMix(target: Lab, inks: readonly DropInk[], maxDrops = 4): DropMix | undefined {
-  const usable = inks.filter((ink): ink is DropInk & { hex: string; lab: Lab } => !!ink.hex && !!ink.lab)
-    .map((ink) => ({ ink, score: deltaE2000(target, ink.lab), neutral: chroma(ink.lab) < NEUTRAL }))
-    .sort((a, b) => a.score - b.score)
-  const colors = usable.filter(({ neutral }) => !neutral)
-  const neutrals = [usable.find(({ ink }) => ink.lab.l < 30 && chroma(ink.lab) < NEUTRAL), usable.find(({ ink }) => ink.lab.l > 85 && chroma(ink.lab) < NEUTRAL)]
-    .filter((ink) => ink !== undefined)
-  const evaluate = (pool: typeof usable, size: number) => {
-    let best: DropMix | undefined
-    const ratios = dropRatios(size, maxDrops)
-    const combine = (start: number, chosen: typeof usable) => {
-      if (chosen.length === size) {
-        const tinted = chosen.filter(({ neutral }) => !neutral)
-        if (!tinted.length) return
-        for (let i = 0; i < tinted.length; i++) {
-          for (let j = i + 1; j < tinted.length; j++) if (hueGap(tinted[i].ink.lab, tinted[j].ink.lab) >= MAX_HUE_GAP) return
-        }
-        for (const ratio of ratios) {
-          const lab = mixDrops(chosen.map(({ ink }, k) => ({ lab: ink.lab, drops: ratio[k] })))
-          const score = deltaE2000(target, lab)
-          if (!best || score < best.score - 1e-9) {
-            best = {
-              parts: chosen.map(({ ink }, k) => ({ ink, drops: ratio[k] })), total: ratio.reduce((a, b) => a + b, 0),
-              hex: labToHex(lab), lab, score,
-            }
-          }
-        }
-        return
-      }
-      for (let i = start; i < pool.length; i++) combine(i + 1, [...chosen, pool[i]])
-    }
-    combine(0, [])
-    return best
-  }
-  const unique = (list: typeof usable) => [...new Map(list.map((entry) => [entry.ink.id, entry])).values()]
-  const pair = evaluate(unique([...colors.slice(0, 10), ...neutrals]), 2)
-  const triple = evaluate(unique([...colors.slice(0, 6), ...neutrals]), 3)
-  if (triple && (!pair || pair.score - triple.score >= 1)) return triple
-  return pair
-}
+// La mezcla por gotas, los lavados y el orden por ΔE00 viven en el motor único (suggest.ts), que comparten
+// el cuentagotas, la comparación y la guía. Se reexportan por compatibilidad.
+export { bestDropMix, dropRatios, mixDrops, type DropInk, type DropMix }
 
 /** «2 gotas A + 1 gota B = 3 gotas». */
 export function dropMixText(mix: Pick<DropMix, 'parts' | 'total'>): string {
@@ -247,8 +161,8 @@ export interface InkCard {
   pigmentsUrl: string | null
   /** Tinta vendida por Killer Ink DE (versión UE). */
   euVersion: boolean
-  /** Aviso REACH: tinta añadida por el usuario que no viene de Killer Ink, o marcada como restringida. */
-  reach?: 'añadida' | 'restringida'
+  /** Aviso REACH: tinta añadida por el usuario que no viene de Killer Ink, marcada como restringida, o ambas. */
+  reach?: ReachNote
   red: boolean
   shopUrl?: string
   /** Tinta elegida por Neptali para esta capa (anotada al marcarla o asignada a sus zonas). */
@@ -278,6 +192,8 @@ export interface ZoneChoice {
   kind: 'tinta' | 'mezcla' | 'reserva'
   /** Sin color de referencia (bote sin hex ni equivalente): se muestra la sugerencia y se avisa. */
   ignored: boolean
+  /** La elección ignorada es un bote con el color por confirmar (Heavy Flow): el aviso lo dice. */
+  pending?: true
 }
 
 export interface ZoneCard {
@@ -335,7 +251,8 @@ function ownCard(item: InventoryItem, hex: string, lab: Lab, target: Lab, match:
     }
     if (!fromKillerInk) {
       card.euVersion = false
-      card.reach = 'añadida'
+      // B21: si su equivalente del catálogo está restringido, se conservan los dos avisos.
+      card.reach = card.reach === 'restringida' ? 'añadida-restringida' : 'añadida'
     }
     return card
   }
@@ -348,14 +265,6 @@ function ownCard(item: InventoryItem, hex: string, lab: Lab, target: Lab, match:
     shopUrl: httpUrl(item.searchUrl) ?? (fromKillerInk ? KILLER_INK_SEARCH + encodeURIComponent(`${item.brand} ${item.name}`) : undefined),
     itemId: item.id, assigned, ...swatches(lab),
   }
-}
-
-/** Nombre del lavado preparado si los componentes son los de un preset («Lavado medio»). */
-function presetName(components: LayerInk['components']): string | undefined {
-  const [black, solution] = components
-  const preset = components.length === 2 ? MIX_PRESETS.find(({ blackId, solutionId, blackParts, solutionParts }) =>
-    black.id === blackId && black.parts === blackParts && solution.id === solutionId && solution.parts === solutionParts) : undefined
-  return preset?.name.replace(/\s*\(mezcla\)\s*$/i, '')
 }
 
 const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -377,64 +286,37 @@ export interface ZoneCardOptions {
 export function zoneCardBuilder(options: ZoneCardOptions): (row: PaletteRow, position: number, chosen?: LayerInk) => ZoneCard | undefined {
   const { rows, map, items, catalog, excluded } = options
   const references = withCatalogReferences(items, catalog)
-  const bottles = ownedBottles(references)
+  // El mismo motor (y la misma caché) que el cuentagotas y la comparación: misma recomendación por capa.
+  const engine = suggestionEngine(references)
+  const { bottles } = engine
   const byId = new Map(catalog.map((ink) => [ink.id, ink]))
   const byKey = catalogByKey(catalog)
   const forSale = catalogCandidates(catalog, references, excluded).filter(({ owned }) => !owned)
-  const dropInks: DropInk[] = bottles.map(({ item, hex, lab }) => ({ id: item.id, label: item.name, brand: item.brand, hex, lab }))
-  const mixes = availableMixes(references)
   const shares = zoneShares(rows, map)
-  const dropInk = (id: string): DropInk => {
-    const item = references.find((entry) => entry.id === id) ?? OWNED_ITEMS.find((entry) => entry.id === id)
-    const bottle = bottles.find((entry) => entry.item.id === id)
-    return { id, label: item?.name ?? id, brand: item?.brand, hex: bottle?.hex, lab: bottle?.lab }
-  }
-  /** Mezcla por gotas a partir de componentes por partes (lavados: modelo de diluyente de inkLab). */
-  const componentsMix = (target: Lab, components: LayerInk['components']): DropMix | undefined => {
-    const lab = inkLab(components, references)
-    if (!lab) return
-    const parts = components.filter(({ parts: n }) => n > 0).map(({ id, parts: n }) => ({ ink: dropInk(id), drops: n }))
-    return {
-      parts, total: parts.reduce((sum, { drops }) => sum + drops, 0), hex: labToHex(lab), lab, score: deltaE2000(target, lab),
-      name: presetName(components),
-    }
-  }
 
   return (row, position, chosen) => {
     if (isPaperLayer(row.entry)) return
     const target = entryLab(row.entry)
-    const neutral = row.entry.kind === 'gris' || chroma(target) < NEUTRAL
+    const neutral = isNeutralEntry(row.entry)
+    const suggestion = engine.suggest(target, neutral)
     // Elección de Neptali: un bote, una mezcla (lavado o mezcla de color) o la reserva de piel.
     const kind: ZoneChoice['kind'] | undefined = !chosen ? undefined
       : !chosen.components.length ? 'reserva' : chosen.components.length === 1 ? 'tinta' : 'mezcla'
     const chosenBottle = kind === 'tinta' ? bottles.find(({ item }) => item.id === chosen!.components[0].id) : undefined
-    const chosenMix = kind === 'mezcla' ? componentsMix(target, chosen!.components) : undefined
+    const chosenMix = kind === 'mezcla' ? engine.componentsMix(target, chosen!.components) : undefined
+    const ignored = (kind === 'tinta' && !chosenBottle) || (kind === 'mezcla' && !chosenMix)
     const choice: ZoneChoice | undefined = kind && {
-      label: chosen!.label, kind, ignored: (kind === 'tinta' && !chosenBottle) || (kind === 'mezcla' && !chosenMix),
+      label: chosen!.label, kind, ignored, ...ignored && choiceIsPending(chosen!, references) && { pending: true as const },
     }
 
-    // Tinta sola: la elegida por Neptali si es un bote con color; si no, la más parecida.
-    let best = chosenBottle
-    let bestScore = best ? deltaE2000(target, best.lab) : Infinity
-    if (!best) {
-      for (const bottle of bottles) {
-        const score = deltaE2000(target, bottle.lab)
-        if (score < bestScore) { best = bottle; bestScore = score }
-      }
-    }
+    // Tinta sola: la elegida por Neptali si es un bote con color; si no, la más parecida del motor (en las
+    // capas neutras, solo negros, blancos y grises).
+    const best = chosenBottle ?? suggestion.bottles[0]
     const own = best && ownCard(best.item, best.hex, best.lab, target, catalogMatch(best.item, byId, byKey), !!chosenBottle)
 
-    // Mezcla: la anotada por Neptali; si no, lavados preparados en las capas neutras y mezcla por gotas de
-    // colores propios en las demás.
-    let mix: DropMix | undefined = chosenMix
-    if (!mix && neutral) {
-      for (const preset of mixes) {
-        const candidate = componentsMix(target, [{ id: preset.blackId, parts: preset.blackParts }, { id: preset.solutionId, parts: preset.solutionParts }])
-        if (candidate && (!mix || candidate.score < mix.score)) mix = candidate
-      }
-    } else if (!mix) {
-      mix = bestDropMix(target, dropInks)
-    }
+    // Mezcla: la anotada por Neptali; si no, la del motor (lavado preparado en las capas neutras y mezcla
+    // por gotas de colores propios en las demás).
+    const mix: DropMix | undefined = chosenMix ?? suggestion.mix
     // La elegida se muestra siempre; una sugerida, solo si mejora la tinta sola en MIN_GAIN.
     const showMix = !!mix && (!!chosenMix || !own || own.score - mix.score >= MIN_GAIN)
     const ownBest = Math.min(own?.score ?? Infinity, showMix && mix ? mix.score : Infinity)
@@ -496,7 +378,7 @@ export function zoneChoiceNote(zone: Pick<ZoneCard, 'choice'>): string | undefin
   if (!choice) return
   if (choice.kind === 'reserva') return `Tu elección: ${RESERVA_LABEL}. Esta capa se deja sin tinta; abajo, la tinta más parecida por si cambias de idea.`
   if (choice.ignored) {
-    const text = ignoredChoiceText(choice.label)
+    const text = ignoredChoiceText(choice.label, choice.pending)
     return text[0].toUpperCase() + text.slice(1) + '.'
   }
 }
@@ -570,6 +452,8 @@ export interface InkRow {
   locked: boolean
   catalog?: CatalogInk
   item?: InventoryItem
+  /** Aviso visible (p. ej. PENDING_COLOR_NOTE de un bote con el color por confirmar). */
+  note?: string
 }
 
 /**
@@ -587,6 +471,13 @@ export function inkRows(catalog: readonly CatalogInk[], items: readonly Inventor
   const rows: InkRow[] = catalog.map((ink) => {
     const item = byCatalogId.get(ink.id) ?? byKey.get(inkKey(ink.brand, ink.name))
     if (item) used.add(item.id)
+    // Color por confirmar (Heavy Flow): sin muestra (ni la del catálogo) y con el aviso.
+    if (item?.colorPending) {
+      return {
+        key: ink.id, name: ink.name, brand: ink.brand, line: ink.line, source: 'estimado', owned: true,
+        locked: lockedIds.has(item.id), catalog: ink, item, note: PENDING_COLOR_NOTE,
+      }
+    }
     // Un bote propio con otro color (tabla a mano, color indicado por ti) muestra el suyo, sin la fuente del catálogo.
     const own = item?.approxHex && item.approxHex.toUpperCase() !== ink.approxHex ? item.approxHex.toUpperCase() : undefined
     return {
@@ -599,7 +490,7 @@ export function inkRows(catalog: readonly CatalogInk[], items: readonly Inventor
     if (used.has(item.id)) continue
     rows.push({
       key: item.id, name: item.name, brand: item.brand, hex: item.approxHex, source: item.origin === 'owned' || item.catalogId ? 'estimado' : 'propia',
-      owned: true, locked: lockedIds.has(item.id), item,
+      owned: true, locked: lockedIds.has(item.id), item, ...item.colorPending && { note: PENDING_COLOR_NOTE },
     })
   }
   return rows

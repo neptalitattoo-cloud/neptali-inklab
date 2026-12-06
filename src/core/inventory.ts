@@ -14,12 +14,16 @@ export interface InventoryItem {
   role: InventoryRole
   origin: InventoryOrigin
   notes?: string
-  /** Approximate sRGB from the product name only. Never a lab-measured sample. */
+  /** sRGB aproximado (carta, foto o nombre). Nunca es una muestra medida en laboratorio. */
   approxHex?: string
-  purchased?: string
   searchUrl?: string
   /** Tinta del catálogo completo marcada como propia en la página «Mis tintas» (opcional, compatible). */
   catalogId?: string
+  /**
+   * Bote propio cuyo color está por confirmar (ver COLOR_CHECKS): no se usa en ninguna recomendación ni
+   * mezcla, no muestra color y lleva PENDING_COLOR_NOTE.
+   */
+  colorPending?: true
 }
 
 export interface MixPreset {
@@ -33,7 +37,40 @@ export interface MixPreset {
 
 export type { InkAssignment, SessionLogEntry }
 
-export const APPROX_DISCLAIMER = 'Tono aproximado por el nombre del producto, no es una muestra medida en laboratorio.'
+export const APPROX_DISCLAIMER = 'Tono aproximado (carta, foto o nombre del producto), no es una muestra medida en laboratorio.'
+
+// ---------------------------------------------------------------- colores por confirmar
+
+export type ColorCheck = 'por-confirmar' | 'negro' | 'rojo'
+
+/**
+ * Botes propios cuyo color hay que confirmar mirando el bote. ES EL ÚNICO LUGAR QUE HAY QUE CAMBIAR cuando
+ * se sepa (docs/CATALOGO.md, «Quantum Heavy Flow: color por confirmar»):
+ * - 'por-confirmar': fuera de todas las sugerencias (grises, negros y colores) y de las mezclas, sin color
+ *   en la interfaz y con PENDING_COLOR_NOTE en su ficha, su carta y «Mis tintas».
+ * - 'negro': se trata como negro (REFERENCE_HEX.negro o el negro de su equivalente del catálogo).
+ * - 'rojo': se trata como color y toma el rojo de su equivalente del catálogo (estimado, confianza baja).
+ */
+export const COLOR_CHECKS: Readonly<Record<string, ColorCheck>> = {
+  // Quantum Gold Label Heavy Flow (QUAGL30-HEAFLOV2): la tienda lo lista en rojos; el nombre no lo aclara.
+  'ink-quagl30-heaflov2': 'por-confirmar',
+}
+
+export const PENDING_COLOR_NOTE = 'Color por confirmar: revisa el bote (¿negro o rojo?)'
+
+/** Aplica la decisión de COLOR_CHECKS a un bote (exportada para las pruebas de los tres casos). */
+export function applyColorCheck(item: InventoryItem, check: ColorCheck | undefined = COLOR_CHECKS[item.id]): InventoryItem {
+  if (!check) return item
+  const { colorPending: _pending, approxHex: _hex, ...rest } = item
+  if (check === 'negro') return { ...rest, role: 'negro' }
+  if (check === 'rojo') return { ...rest, role: 'color' }
+  return { ...rest, role: 'color', colorPending: true }
+}
+
+/** Nombre con el aviso de color por confirmar, para listas y selectores. */
+export function pendingLabel(item: Pick<InventoryItem, 'colorPending'>, label: string): string {
+  return item.colorPending ? `${label} · color por confirmar` : label
+}
 
 /**
  * Color de referencia de un negro o blanco propio sin hex. Son los mismos valores que usa
@@ -46,7 +83,8 @@ export const KILLER_INK_SEARCH = 'https://www.killerinktattoo.de/search?sSearch=
 
 const ROLE_BY_NAME: Array<[RegExp, InventoryRole]> = [
   [/shading solution|mixing solution|so liquid|diluy/i, 'diluyente'],
-  [/union black|eclipse black|heavy flow/i, 'negro'],
+  // Heavy Flow no está aquí: su color se decide en COLOR_CHECKS (está por confirmar).
+  [/union black|eclipse black/i, 'negro'],
   [/bitchin white|mixing white/i, 'blanco'],
 ]
 
@@ -65,7 +103,8 @@ export function idFromSku(sku: string, fallback: string): string {
   return 'ink-' + (sku || fallback).toLowerCase().replace(/[^a-z0-9]+/g, '-')
 }
 
-type RawRow = { brand: string; name: string; size?: string; sku?: string; date?: string }
+// Sin fechas de compra: el archivo público solo lleva marca, nombre, tamaño y SKU (tests/no-dates.test.ts).
+type RawRow = { brand: string; name: string; size?: string; sku?: string }
 
 function cleanName(brand: string, name: string): string {
   let text = name.replace(/\s+\d+\s*ml$/i, '').trim()
@@ -74,7 +113,7 @@ function cleanName(brand: string, name: string): string {
 }
 
 function ownedItem(row: RawRow): InventoryItem {
-  return {
+  return applyColorCheck({
     id: idFromSku(row.sku || row.name, row.name),
     brand: row.brand,
     name: cleanName(row.brand, row.name),
@@ -82,11 +121,23 @@ function ownedItem(row: RawRow): InventoryItem {
     sku: row.sku,
     role: roleFromName(row.name),
     origin: 'owned',
-    purchased: row.date,
-  }
+  })
 }
 
-/** Conservative sRGB guesses from the name only. Used for hue ranking, never as a measured sample. */
+/**
+ * Campos que ya no se guardan (fechas de compra de versiones anteriores: `purchased`, `date`, `fecha`).
+ * Se quitan al leer tintas guardadas o importadas para que no vuelvan a mostrarse ni a guardarse.
+ */
+export const DROPPED_DATE_FIELDS = ['purchased', 'date', 'fecha', 'purchaseDate', 'fechaCompra'] as const
+
+export function withoutDates<T extends object>(value: T): T {
+  if (!DROPPED_DATE_FIELDS.some((key) => key in value)) return value
+  const copy = { ...value } as Record<string, unknown>
+  for (const key of DROPPED_DATE_FIELDS) delete copy[key]
+  return copy as T
+}
+
+/** sRGB conservador puesto a mano por el nombre (si hay carta o foto oficial, manda la del catálogo). Nunca es una muestra medida. */
 export const APPROX_HEX_BY_ID: Record<string, string> = {
   'ink-radevo30-faryel': '#E8C84A',
   'ink-radevo30-barred': '#C41E3A',
