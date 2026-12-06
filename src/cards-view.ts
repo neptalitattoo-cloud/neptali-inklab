@@ -119,6 +119,7 @@ function inkCard(zone: ZoneCard, card: InkCard, actions: CardActions) {
   const tags = el('div', 'ink-card-tags')
   tags.append(badge(card))
   if (card.assigned) tags.append(el('span', 'ink-tag', 'Tu elección'))
+  if (card.alternative) tags.append(el('span', 'ink-tag', 'Alternativa'))
   if (card.kind === 'comprar') tags.append(el('span', 'ink-tag buy', 'Por comprar'))
   if (card.inStock === false) tags.append(el('span', 'ink-tag out', 'sin stock'))
   if (card.confidence === 'baja') tags.append(el('span', 'ink-tag', 'confianza baja'))
@@ -142,6 +143,7 @@ function inkCard(zone: ZoneCard, card: InkCard, actions: CardActions) {
   article.append(head, body, samples(zone.entry.hex, card.fresh, card.healed))
 
   const notes = el('div', 'ink-notes')
+  if (card.note) notes.append(el('p', 'ink-note', card.note))
   if (card.red) notes.append(el('p', 'ink-note allergy', ALLERGY_NOTE))
   if (card.euVersion) notes.append(el('p', 'ink-tag eu', EU_LABEL))
   if (card.reach) notes.append(el('p', 'ink-note reach', REACH_NOTE[card.reach]))
@@ -174,6 +176,7 @@ function mixCard(zone: ZoneCard, suggestion: MixSuggestion) {
   const tags = el('div', 'ink-card-tags')
   tags.append(badge(suggestion))
   if (suggestion.assigned) tags.append(el('span', 'ink-tag', 'Tu elección'))
+  else if (zone.entry.kind === 'gris' && !zone.own?.assigned) tags.append(el('span', 'ink-tag', 'Recomendada'))
   tags.append(el('span', 'ink-tag', 'aproximado'))
   head.append(title, tags)
   if (suggestion.assigned) section.dataset.assigned = 'true'

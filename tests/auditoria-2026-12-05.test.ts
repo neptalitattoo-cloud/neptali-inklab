@@ -1,11 +1,11 @@
 // Pruebas de la auditoría completa del 2026-12-05: motor único de grises y mezclas (A2, M3), Heavy Flow
 // por confirmar (M2), pigmentos con código no estándar (M1, B4, B5), importación inválida (B1), tinta
 // añadida sin color (B2), exportar/importar proyecto (A1), rueda por líneas (B20) y avisos REACH (B21).
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import catalogSource from '../src/core/catalogo-killer-ink-completo.json'
-import { buildZoneCards, inkRows, pigmentsText, REACH_NOTE } from '../src/core/cards'
+import { buildZoneCards, cardNotes, catalogCard, inkRows, itemFromCatalog, pigmentsText, REACH_NOTE, zoneInkText } from '../src/core/cards'
 import { deltaE2000, hexToRgb, neutralHex, rgbToLab } from '../src/core/color-space'
-import { minePick, parseCatalog, withCatalogReferences } from '../src/core/compare'
+import { catalogCandidates, catalogHexFor, catalogPick, minePick, parseCatalog, withCatalogReferences } from '../src/core/compare'
 import { mergeInventory, parseCatalogJson } from '../src/core/import-catalog'
 import { inkLab, MIN_GAIN, ownedBottles, ownHex } from '../src/core/ink-color'
 import {
@@ -77,6 +77,36 @@ describe('A2 / M3: un solo motor para el cuentagotas, las cartas y la comparaci�
     expect(guide.map(({ score }) => score)).toEqual(dropper.map(({ score }) => score))
     expect(guide.every(({ detail }) => /ΔE00 \d/.test(detail))).toBe(true)
   })
+
+  it.each([[5, 2.5], [11, 1], [11, 2]] as const)('con %i tonos, Gris %s recomienda un lavado claro en las tres vistas', (grayLimit, value) => {
+    const data = Uint8ClampedArray.of(...hexToRgb(neutralHex(100 - value * 10)), 255)
+    const settings = { ...DEFAULT_SETTINGS, grayLimit, minAreaMm2: 0 }
+    const map = buildMap({ data, width: 1, height: 1 }, 'grises', settings, 7)
+    const rows = applicationOrder(map)
+    const entry = rows[0].entry
+    expect(entry).toMatchObject({ kind: 'gris', value })
+    const { matches, hasRecommendation } = recommendLayerInks(entry, references)
+    expect(hasRecommendation).toBe(true)
+    expect(matches[0].kind).toBe('lavado')
+    expect(matches[0].score).toBeLessThan(6)
+    expect(matches.slice(1).some(({ label }) => /white/i.test(label))).toBe(true)
+    const [zone] = buildZoneCards({ rows, map, items: references, catalog })
+    expect(zone.own).toMatchObject({ alternative: true, name: expect.stringMatching(/white/i) })
+    expect(zone.mix?.to).toBe(matches[0].score)
+    expect(zoneInkText(zone)).toBe(zone.mix?.mix.name)
+    const mine = minePick(entry, references)
+    expect(mine).toMatchObject({ source: 'mezcla', score: matches[0].score })
+    expect(catalogPick(entry, catalogCandidates(catalog, references), mine).label).not.toMatch(/white/i)
+  })
+
+  it('con solo blancos disponibles, ofrece una alternativa sin recomendarla', () => {
+    const whites = references.filter(({ role }) => role === 'blanco')
+    const entry = gray(90, 1)
+    const result = recommendLayerInks(entry, whites)
+    expect(result.hasRecommendation).toBe(false)
+    expect(result.matches[0]?.label).toMatch(/white/i)
+    expect(minePick(entry, whites).source).toBe('ninguna')
+  })
 })
 
 describe('M2: Quantum Heavy Flow, color por confirmar', () => {
@@ -111,12 +141,21 @@ describe('M2: Quantum Heavy Flow, color por confirmar', () => {
     const red = applyColorCheck(raw, 'rojo')
     expect(red).toMatchObject({ role: 'color' })
     expect(red.colorPending).toBeUndefined()
-    // Como rojo toma el color de su equivalente del catálogo (familia «rot»).
-    const withRed = withCatalogReferences(OWNED_ITEMS.map((item) => item.id === raw.id ? red : item), catalog)
-    const hex = withRed.find(({ id }) => id === raw.id)?.approxHex
-    expect(hex).toMatch(/^#[0-9A-F]{6}$/i)
-    const { a } = rgbToLab(...hexToRgb(hex!))
-    expect(a).toBeGreaterThan(20)
+  })
+
+  it('reconoce Heavy Flow por marca y nombre o por id de catálogo, incluso sin SKU', () => {
+    const match = catalog.find(({ id }) => id === 'ki-quantum-heavy-flow')!
+    const manual = manualItem({ brand: 'Quantum', name: 'Heavy Flow', approxHex: '#C21F2E' })
+    const [imported] = parseCatalogJson('[{"brand":"Quantum Gold Label","name":"Heavy Flow"}]').items
+    const old = { ...manual, name: 'Heavy', catalogId: match.id, colorPending: undefined, approxHex: '#C21F2E' } as const
+    expect(catalogHexFor(old, match)).toBeUndefined()
+    for (const item of [manual, imported, itemFromCatalog(match), withCatalogReferences([old], catalog)[0]]) {
+      expect(item.colorPending).toBe(true)
+      expect(item.approxHex).toBeUndefined()
+      expect(ownedBottles([item])).toEqual([])
+      expect(inkRows(catalog, [item]).find(({ key }) => key === match.id)?.note).toBe(PENDING_COLOR_NOTE)
+    }
+    expect(catalogCandidates(catalog, []).some(({ catalog }) => catalog?.id === match.id)).toBe(false)
   })
 })
 
@@ -139,6 +178,18 @@ describe('M1 / B4 / B5: pigmentos y confianza del catálogo', () => {
     expect(ink('World Famous Limitless', 'Light Flesh 1 v2')?.confidence).toBe('media')
     for (const name of ['Pink', 'Neon Pink', 'Blending White', 'Heavy White', 'Top Basic White']) {
       expect(ink('Unistar Colours', name)?.confidence, name).toBe('media')
+    }
+  })
+
+  it('publica las notas de las fuentes en las cartas y en «Mis tintas»', () => {
+    const flesh = ink('World Famous Limitless', 'Light Flesh 1 v2')
+    const white = ink('Unistar Colours', 'Blending White')
+    const rows = inkRows([flesh, white], [itemFromCatalog(flesh)])
+    for (const [source, snippet] of [[flesh, /muestra de la versión anterior/], [white, /repite #FFFFFF/]] as const) {
+      const card = catalogCard(source, source.approxLab, 'comprar')
+      expect(card.note).toMatch(snippet)
+      expect(rows.find(({ key }) => key === source.id)?.note).toBe(card.note)
+      expect(cardNotes({}, card)).toContain(card.note)
     }
   })
 })
@@ -173,8 +224,14 @@ describe('B1 / B2: importar y añadir tintas', () => {
 
 describe('B21: avisos REACH', () => {
   it('una tinta añadida equivalente a una restringida conserva los dos avisos', () => {
-    expect(REACH_NOTE['añadida-restringida']).toContain(REACH_NOTE.añadida)
-    expect(REACH_NOTE['añadida-restringida']).toContain(REACH_NOTE.restringida)
+    const item = manualItem({ brand: 'Marca A', name: 'Rojo de prueba', approxHex: '#D84C41' })
+    const catalog = parseCatalog({ inks: [{ ...item, id: 'rojo-restringido', reach: 'restringida' }] })
+    const map = mapOf([color('#D84C41')])
+    const [zone] = buildZoneCards({ rows: applicationOrder(map), map, items: [item], catalog })
+    expect(zone.own).toMatchObject({ itemId: item.id, reach: 'añadida-restringida', euVersion: false })
+    const notes = cardNotes(zone, zone.own!).join(' ')
+    expect(notes).toContain(REACH_NOTE.añadida)
+    expect(notes).toContain(REACH_NOTE.restringida)
   })
 })
 
@@ -195,7 +252,12 @@ describe('A1: exportar e importar el proyecto', () => {
       original: { name: 'Payasa chicana.png', blob: new Blob([Uint8Array.of(137, 80, 78, 71, 1, 2, 3)], { type: 'image/png' }) },
       map, view: 'mapa', camera: { zoom: 2, x: 0.4, y: 0.6 }, // el giro (angle) no se guarda: model.ts
       customInks: [{ id: 'rojo', nombre: 'Rojo', fabricante: '', linea: '', referencia: 'Rojo', fuente: '', tipo: 'color', evidencia: 'manual', hex: '#D84C41' }],
-      caps: [{ id: 'cap-1', name: 'Rojo', fillMl: 0.8, capacityMl: 1, inkId: 'rojo' }],
+      caps: [
+        { id: 'cap-1', name: 'Rojo', fillMl: 0.8, capacityMl: 1, inkId: 'rojo' },
+        { id: 'cap-2', name: 'Lavado', fillMl: 0.8, capacityMl: 1, formula: {
+          name: 'Lavado de prueba', origin: 'manual', ingredients: [{ name: 'Negro', parts: 1 }, { name: 'Diluyente', parts: 3, mlPerDrop: 0.02 }],
+        } },
+      ],
       progress: { [map.fragments[0].id]: { status: 'hecho', capId: 'cap-1' } },
       log: [
         { at: '2026-12-05T10:00:00.000Z', fragmentId: map.fragments[0].id, zona: 'Zona 1', tinta: 'Rojo', kind: 'bote', origin: 'owned' },
@@ -221,6 +283,38 @@ describe('A1: exportar e importar el proyecto', () => {
     expect(new Uint8Array(await image.blob.arrayBuffer())).toEqual(new Uint8Array(await image0.blob.arrayBuffer()))
     expect(extras).toEqual([extra])
     expect(projectFilename(original)).toBe('inklab-proyecto-payasa-chicana.json')
+  })
+
+  it('rechaza caps mal formados y componentes inválidos del registro', async () => {
+    const good = JSON.parse(await encodeProjectFile(project()))
+    const { inkId, ...cap } = good.project.caps[0]
+    const { formula } = good.project.caps[1]
+    for (const invalid of [cap, { ...cap, inkId: ' ' }, { ...cap, formula: {} }, { ...cap, formula: { ...formula, ingredients: [null] } },
+      { ...cap, formula: { ...formula, ingredients: [{ name: 'Negro', parts: -1 }] } }, { ...cap, inkId, fillMl: 2 }]) {
+      expect(() => decodeProjectFile(JSON.stringify({ ...good, project: { ...good.project, caps: [invalid] } }))).toThrow(/cap 1/)
+    }
+    const [zone, layer] = good.project.log
+    for (const ink of [{ label: 'Sin componentes' }, { ...layer.ink, components: [{}] }, { ...layer.ink, components: [{ id: inkId, parts: '1' }] }]) {
+      const log = [zone, { ...layer, ink }]
+      expect(() => decodeProjectFile(JSON.stringify({ ...good, project: { ...good.project, log } }))).toThrow(/entrada 2 del registro/)
+    }
+    good.project.log[1].ink = { label: 'Reserva', components: [] }
+    expect(decodeProjectFile(JSON.stringify(good)).project.log[1]).toMatchObject({ ink: { components: [] } })
+    delete good.project.log[1].ink
+    expect(decodeProjectFile(JSON.stringify(good)).project.log[1]).not.toHaveProperty('ink')
+  })
+
+  it('avisa de ambos límites antes de leer la imagen', async () => {
+    const snapshot = project()
+    const { blob } = snapshot.original
+    const read = vi.spyOn(blob, 'arrayBuffer')
+    const limit = 80 * 1024 * 1024
+    Object.defineProperty(blob, 'size', { value: limit + 1, configurable: true })
+    await expect(encodeProjectFile(snapshot)).rejects.toThrow(/imagen original.*80 MB/)
+    Object.defineProperty(blob, 'size', { value: limit })
+    snapshot.original.name = 'ñ'.repeat(7 * 1024 * 1024)
+    await expect(encodeProjectFile(snapshot)).rejects.toThrow(/archivo.*120 MB/)
+    expect(read).not.toHaveBeenCalled()
   })
 
   it('rechaza archivos que no son proyectos, versiones más nuevas y datos dañados, con un motivo claro', async () => {

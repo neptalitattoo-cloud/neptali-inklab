@@ -567,7 +567,7 @@ function render() {
   for (const id of ['import-button', 'example-button', 'example-color-button', 'new-project', 'open-cap', 'open-ink', 'import-ink', 'show-map', 'show-original', 'show-mis-tintas', 'show-catalogo', 'zoom-reset', 'import-project']) {
     element<HTMLButtonElement>(id).disabled = busy
   }
-  element<HTMLButtonElement>('export-project').disabled = busy || !loaded
+  element<HTMLButtonElement>('export-project').disabled = element<HTMLButtonElement>('export-storage-note').disabled = busy || !loaded
   renderSettings()
   if (project) {
     const { width, height } = project.map
@@ -897,12 +897,16 @@ function inventoryFeedback(message: string) {
   element('inventory-feedback').hidden = !message
 }
 
-function persistExtras(items: InventoryItem[]) {
-  if (!extrasRead) throw new Error(extrasReadError)
+function setInventory(items: InventoryItem[]) {
   extras = items
   inventory = inventoryItems(extras)
   refreshInventory()
   filterInventory()
+}
+
+function persistExtras(items: InventoryItem[]) {
+  if (!extrasRead) throw new Error(extrasReadError)
+  setInventory(items)
   trackSave(store.saveInventory(items), 'Catálogo actualizado en este dispositivo')
   render()
 }
@@ -1043,7 +1047,7 @@ element('close-storage-note').addEventListener('click', () => {
   try { globalThis.localStorage?.setItem(STORAGE_NOTE_KEY, '1') } catch { /* Safari en privado: solo esta sesión. */ }
 })
 
-element('export-project').addEventListener('click', async () => {
+async function exportProject() {
   if (!project || busy) return
   const snapshot = project
   try {
@@ -1053,7 +1057,9 @@ element('export-project').addEventListener('click', async () => {
   } catch (error) {
     backupFeedback('No se pudo exportar el proyecto. ' + errorText(error))
   }
-})
+}
+element('export-project').addEventListener('click', exportProject)
+element('export-storage-note').addEventListener('click', exportProject)
 element('import-project').addEventListener('click', () => projectFileInput.click())
 projectFileInput.addEventListener('change', async () => {
   const file = projectFileInput.files?.[0]
@@ -1062,8 +1068,9 @@ projectFileInput.addEventListener('change', async () => {
   backupFeedback('')
   let decoded: ReturnType<typeof decodeProjectFile>
   try {
-    if (file.size > MAX_PROJECT_FILE_BYTES) throw new Error('El archivo es demasiado grande para un proyecto de InkLab.')
+    if (file.size > MAX_PROJECT_FILE_BYTES) throw new Error('El archivo supera el límite de importación de 120 MB.')
     decoded = decodeProjectFile(await file.text())
+    if (decoded.extras.length && !extrasRead) throw new Error(extrasReadError)
   } catch (error) {
     backupFeedback('No se pudo importar el proyecto. ' + errorText(error))
     return
@@ -1072,18 +1079,33 @@ projectFileInput.addEventListener('change', async () => {
   await runProcessing(async () => {
     const { project: imported, extras: importedExtras } = decoded
     const { mode, settings, widthCm, map } = imported
-    const result = await openImage(imported.original.blob, { mode, settings, widthCm, savedMap: map })
-    releaseCanvas(original)
-    releaseCanvas(mapCanvas)
+    const previous = { project, original, mapCanvas, surface, stageFolded, mapReviewed, guideStep, extras }
+    const merged = importedExtras.length ? mergeInventory(extras, importedExtras) : undefined
+    try {
+      const result = await openImage(imported.original.blob, { mode, settings, widthCm, savedMap: map })
+      project = imported
+      original = result.original
+      mapCanvas = result.canvas
+      surface = 'zonas'
+      stageFolded = false
+      mapReviewed = !!imported.selectedId
+      guideStep = imported.selectedId ? stepForZone(imported) : 2
+      if (merged) setInventory(merged)
+      // Comprueba que se puede mostrar antes de guardar el proyecto y sus tintas juntos.
+      render()
+      await store.save(imported, merged)
+    } catch (error) {
+      if (original !== previous.original) releaseCanvas(original)
+      if (mapCanvas !== previous.mapCanvas) releaseCanvas(mapCanvas)
+      ;({ project, original, mapCanvas, surface, stageFolded, mapReviewed, guideStep } = previous)
+      if (extras !== previous.extras) setInventory(previous.extras)
+      backupFeedback('No se pudo importar el proyecto. ' + errorText(error))
+      return
+    }
+    releaseCanvas(previous.original)
+    releaseCanvas(previous.mapCanvas)
     releaseStencil()
-    original = result.original
-    mapCanvas = result.canvas
-    surface = 'zonas'
-    stageFolded = false
-    mapReviewed = !!imported.selectedId
-    guideStep = imported.selectedId ? stepForZone(imported) : 2
-    commit(imported)
-    if (importedExtras.length && extrasRead) persistExtras(mergeInventory(extras, importedExtras))
+    trackSave(Promise.resolve())
     void comparison.load()
     askPersistence()
     backupFeedback(`Proyecto importado: ${imported.original.name}.`)

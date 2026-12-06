@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, test as base } from '@playwright/test'
 import type { Page, TestInfo } from '@playwright/test'
@@ -70,12 +70,12 @@ async function trackDiscardedCanvases(page: Page) {
   return () => page.evaluate<number>('window.discardedCanvases()')
 }
 
-async function tapMotif(page: Page, x: number, y: number, width = 640, height = 640) {
+async function tapMotif(page: Page, x: number, y: number, width = 640, height = 640, scroll = true) {
   const canvas = page.locator('#motif')
   await expect(canvas).toBeVisible()
-  const point = await canvas.evaluate(async (element, { x, y, width, height }) => {
+  const point = await canvas.evaluate(async (element, { x, y, width, height, scroll }) => {
     // Let the mobile compositor apply the scroll before reading viewport coordinates.
-    element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    if (scroll) element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     const bounds = element.getBoundingClientRect()
     const padding = bounds.width < 500 ? 22 : 36
@@ -84,7 +84,7 @@ async function tapMotif(page: Page, x: number, y: number, width = 640, height = 
       x: bounds.x + bounds.width / 2 + (x - width / 2) * scale,
       y: bounds.y + bounds.height / 2 + (y - height / 2) * scale,
     }
-  }, { x, y, width, height })
+  }, { x, y, width, height, scroll })
   await page.touchscreen.tap(point.x, point.y)
 }
 
@@ -133,8 +133,11 @@ const completion = (page: Page) => page.locator('#completion-text')
 const cleanup = (page: Page) => page.getByLabel('Quitar motas menores de')
 const advanced = (page: Page) => page.locator('#advanced')
 const more = (page: Page) => advanced(page).locator('summary')
-async function reachable(locator: ReturnType<Page['locator']>) {
-  await locator.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+const isPhone = (info: TestInfo) => /iphone|android/.test(info.project.name)
+async function reachable(locator: ReturnType<Page['locator']>, info: TestInfo) {
+  if (isPhone(info)) {
+    await locator.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  }
   await expect(locator).toBeInViewport({ ratio: 1 })
 }
 const saved = (page: Page) => expect(page.locator('#save-state')).toHaveText('Guardado en este dispositivo')
@@ -248,6 +251,9 @@ test('PNG y sombras independientes con el mismo cap, recarga y proyecto nuevo', 
 })
 
 test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ page }, info) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.storage, 'persist', { value: async () => false })
+  })
   await open(page)
   const checklist = page.getByRole('navigation', { name: 'Guía de cinco pasos' })
   await expect(checklist.getByRole('button')).toHaveCount(5)
@@ -259,7 +265,8 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await expect(cleanup(page)).toBeHidden()
 
   const example = page.getByRole('button', { name: 'Cargar ejemplo' })
-  await reachable(example)
+  await reachable(page.getByRole('button', { name: 'Elegir imagen' }), info)
+  await reachable(example, info)
   await screenshot(page, info, '01-inicio')
   await example.tap()
   await expect(page.locator('#file-detail')).toHaveText('payasa_chicana.jpg · 864 × 1152 px')
@@ -270,7 +277,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   expect(tick!.x).toBeGreaterThanOrEqual(number!.x + number!.width)
   await expect(step(page, 2)).toHaveAttribute('aria-current', 'step')
   await expect(page.getByLabel('Cuántos tonos')).toHaveValue('5')
-  await reachable(page.getByRole('progressbar'))
+  await reachable(page.getByRole('progressbar'), info)
   await expect(completion(page)).toHaveText(/^Hechas 0 de [1-9]\d* zonas$/)
   const cleanedText = (await completion(page).textContent())!
   const cleanedCount = Number(cleanedText.match(/de (\d+) zonas/)![1])
@@ -278,7 +285,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await screenshot(page, info, '02-ejemplo-cargado')
 
   const chooseZone = page.getByRole('button', { name: 'Elegir una zona' })
-  await reachable(chooseZone)
+  await reachable(chooseZone, info)
   await chooseZone.tap()
   await expect(step(page, 3)).toHaveAttribute('aria-current', 'step')
   await expect(step(page, 2).locator('.step-check')).toBeVisible()
@@ -300,13 +307,13 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await expect(completion(page)).toHaveText(cleanedText)
   await more(page).tap()
 
-  await tapMotif(page, 498, 577, 864, 1152)
+  await tapMotif(page, 498, 577, 864, 1152, isPhone(info))
   await expect(id(page)).toHaveText(/^F-\d+$/)
   const cheek = (await id(page).textContent())!
   await expect(page.locator('#fragment-tone')).toHaveText(/^gris (0|2,5) de 10$/)
   await expect(step(page, 4)).toHaveAttribute('aria-current', 'step')
   await expect(step(page, 3).locator('.step-check')).toBeVisible()
-  await reachable(page.getByRole('button', { name: 'Nuevo cap' }))
+  await reachable(page.getByRole('button', { name: 'Nuevo cap' }), info)
   await startCap(page, 'Cap de mejilla')
   await page.getByLabel('¿Qué tinta lleva?').selectOption({ label: 'Mezcla propia (partes)' })
   await page.getByLabel('Negro', { exact: true }).fill('Negro de ejemplo')
@@ -322,7 +329,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await screenshot(page, info, '03-zona-con-cap')
 
   const finished = page.getByRole('button', { name: 'Hecha', exact: true })
-  await reachable(finished)
+  await reachable(finished, info)
   await page.getByRole('button', { name: 'En curso', exact: true }).tap()
   await expect(status(page)).toHaveText('En curso')
   await finished.tap()
@@ -355,6 +362,61 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await page.getByRole('button', { name: 'Siguiente zona pendiente' }).tap()
   await expect(id(page)).not.toHaveText(cheek)
   await expect(status(page)).toHaveText('Pendiente')
+})
+
+test('copia de seguridad: exporta desde el aviso, rechaza un cap inválido y restaura el progreso', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.storage, 'persist', { value: async () => false })
+    Object.defineProperty(navigator, 'canShare', { value: () => false })
+  })
+  await open(page)
+  await page.locator('#image-input').setInputFiles(grayFile())
+  await tapMotif(page, 172, 190)
+  await startCap(page, 'Cap de la copia')
+  await saveCatalogCap(page)
+  await page.getByRole('button', { name: 'Hecha', exact: true }).tap()
+  await saved(page)
+
+  await step(page, 1).tap()
+  const notice = page.locator('#backup #storage-note')
+  await expect(notice).toBeVisible()
+  const downloaded = page.waitForEvent('download')
+  await notice.getByRole('button', { name: 'Exportar ahora' }).tap()
+  const download = await downloaded
+  expect(download.suggestedFilename()).toBe('inklab-proyecto-sombras-de-control.json')
+  await expect(page.locator('#backup-feedback')).toContainText('Proyecto exportado.')
+  const file = (await download.path())!
+
+  await step(page, 5).tap()
+  await page.getByRole('button', { name: 'Pendiente', exact: true }).tap()
+  await saved(page)
+  await step(page, 1).tap()
+  const inventoryCount = page.locator('#inventory-count')
+  const countBefore = (await inventoryCount.textContent())!
+  const invalid = JSON.parse(await readFile(file, 'utf8'))
+  delete invalid.project.caps[0].inkId
+  invalid.image.name = 'Proyecto que debe rechazarse.png'
+  invalid.inventory.extras.push({ id: 'tinta-de-prueba', brand: 'Prueba', name: 'Roja', role: 'color', origin: 'manual', approxHex: '#D84C41' })
+  const fileInput = page.locator('#project-file')
+  await fileInput.setInputFiles({ name: 'copia-dañada.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(invalid)) })
+  await expect(page.locator('#backup-feedback')).toContainText('El cap 1 no es válido')
+  await page.reload()
+  await expect(page.locator('#file-detail')).toContainText('Sombras de control.png')
+  await expect(status(page)).toHaveText('Pendiente')
+  await expect(cap(page)).toHaveValue('cap-1')
+  await expect(inventoryCount).toHaveText(countBefore)
+
+  await step(page, 1).tap()
+  page.once('dialog', (dialog) => void dialog.accept())
+  await fileInput.setInputFiles(file)
+  await expect(status(page)).toHaveText('Hecha')
+  await expect(cap(page)).toHaveValue('cap-1')
+  await step(page, 1).tap()
+  await expect(page.locator('#backup-feedback')).toContainText('Proyecto importado: Sombras de control.png.')
+  await saved(page)
+  await page.reload()
+  await expect(status(page)).toHaveText('Hecha')
+  await expect(cap(page)).toHaveValue('cap-1')
 })
 
 test('color conserva el punto carbón y restaura la tinta manual', async ({ page }, info) => {
@@ -1100,10 +1162,12 @@ for (const example of [
     await expect(used).toHaveValue('')
     await expect(usedSummary).toHaveText('Sin tinta registrada')
     await expect(used.locator('option', { hasText: 'Reserva de piel' })).toHaveCount(1)
-    await expect(used.locator('option', { hasText: /Lavado (claro|medio|oscuro)/ })).toHaveCount(3)
+    await expect(used.locator('option', { hasText: /^Lavado / })).toHaveCount(5)
     if (example.view === 'Grises') {
       const matches = dialog.locator('#layer-ink-matches')
-      await expect(matches).toContainText(/Lavado (claro|medio|oscuro)/)
+      const recommended = matches.locator('li').first()
+      await expect(recommended).toContainText(/Lavado .*Recomendada/)
+      await expect(matches.locator('li').filter({ hasText: 'Bitchin White' })).toContainText('Alternativa')
       // Los grises también muestran su ΔE00 (auditoría 2026-12-05, sugerencia 8), nunca un color.
       await expect(matches).toContainText(/ΔE00 \d/)
       await expect(matches).not.toContainText(/Mezcla por gotas|Barcelona Red/)

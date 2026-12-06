@@ -151,15 +151,16 @@ export class ProjectStore {
     }
   }
 
-  save(project: Project | null): Promise<unknown> {
+  save(project: Project | null, importedInventory?: InventoryItem[]): Promise<unknown> {
     this.lastProjectWrite = this.enqueueWrite(async (db) => {
-      await this.writeProject(db, project)
+      await this.writeProject(db, project, importedInventory)
       this.announce('proyecto')
+      if (importedInventory) this.announce('tintas')
     })
     return this.lastProjectWrite
   }
 
-  private async writeProject(db: IDBPDatabase<InkLabDB>, project: Project | null) {
+  private async writeProject(db: IDBPDatabase<InkLabDB>, project: Project | null, importedInventory?: InventoryItem[]) {
     { // Bloque conservado de la versión anterior (antes era el cuerpo de save()).
       if (!project) {
         const tx = db.transaction(['projects', 'projectAssets', 'camera'], 'readwrite')
@@ -174,7 +175,7 @@ export class ProjectStore {
       }
       const { original, map, camera, ...state } = project
       const saved = this.savedAssets
-      if (saved?.map === map && saved.original.blob === original.blob && saved.original.name === original.name) {
+      if (!importedInventory && saved?.map === map && saved.original.blob === original.blob && saved.original.name === original.name) {
         const tx = db.transaction(['projects', 'camera'], 'readwrite')
         const projects = tx.objectStore('projects')
         const cameras = tx.objectStore('camera')
@@ -197,11 +198,14 @@ export class ProjectStore {
       const bytes = this.imageBytes.get(blob) ?? await blob.arrayBuffer()
       this.imageBytes.set(blob, bytes)
       const id = assetId()
-      const tx = db.transaction(['projects', 'projectAssets', 'camera'], 'readwrite')
+      const stores = importedInventory ? ['projects', 'projectAssets', 'camera', 'inventory'] as const
+        : ['projects', 'projectAssets', 'camera'] as const
+      const tx = db.transaction(stores, 'readwrite')
       await Promise.all([
         tx.objectStore('projects').put({ ...state, assetId: id }, 'active'),
         tx.objectStore('projectAssets').put({ original: { name, type: blob.type, bytes }, map }, 'active'),
         tx.objectStore('camera').put(camera, 'active'),
+        importedInventory && tx.objectStore('inventory').put(importedInventory.map(withoutDates), 'extras'),
         tx.done,
       ])
       this.savedAssets = { original, map, assetId: id }

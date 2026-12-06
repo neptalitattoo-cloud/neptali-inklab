@@ -40,8 +40,9 @@ export function ownedBottles(items: readonly InventoryItem[]): { item: Inventory
  * Color aproximado de una tinta o mezcla (componentes por partes). Los colores se mezclan en Lab
  * (media ponderada). Un diluyente sin color de referencia aclara hacia la piel: con una fracción f de
  * pigmento, L = 100 − (100 − L_mezcla) · √f y a, b se escalan por √f. Con Union Black (#151515, L* 6,8):
- * lavado claro 1:3 ≈ L* 53,4, medio 1:2 ≈ L* 46,2 y oscuro 3:1 ≈ L* 19,3. Es un modelo digital sin calibrar
- * con muestras en piel. Devuelve undefined si algún componente no tiene color (p. ej. por confirmar).
+ * lavado claro 1:3 ≈ L* 53,4, muy claro 1:15 ≈ L* 76,7 y extraclaro 1:31 ≈ L* 83,5.
+ * Es un modelo digital sin calibrar con muestras en piel. Devuelve undefined si algún componente no
+ * tiene color (p. ej. por confirmar).
  */
 export function inkLab(components: LayerInk['components'], items: readonly InventoryItem[]): Lab | undefined {
   let pigment = 0, clear = 0

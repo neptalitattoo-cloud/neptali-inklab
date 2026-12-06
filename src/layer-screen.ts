@@ -213,8 +213,8 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
   }
 
   function renderMatches() {
-    const { matches, distant, neutral } = chosen ? recommendLayerInks(chosen.entry, inks)
-      : { matches: [], distant: false, neutral: false }
+    const { matches, distant, neutral, hasRecommendation } = chosen ? recommendLayerInks(chosen.entry, inks)
+      : { matches: [], distant: false, neutral: false, hasRecommendation: false }
     const otherChoices = [
       ...layerInkExtras(inks),
       ...usableBottles(inks).map((item) => ({ label: pendingLabel(item, item.name), components: [{ id: item.id, parts: 1 }] })),
@@ -239,10 +239,10 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
       name.textContent = ink.label
       const detail = document.createElement('small')
       detail.className = 'helper'
+      const recommended = i === 0 && hasRecommendation
       const type = ink.kind === 'lavado' ? 'Lavado preparado (aproximado)' : ink.kind === 'mezcla' ? 'Mezcla por gotas (aproximada)'
-        : i === 0 ? 'Tinta más parecida' : 'Alternativa'
-      // La primera es la recomendación: la misma que la carta de la capa y que «Mis tintas».
-      const lead = i === 0 && ink.kind !== 'reserva' ? 'Recomendada · ' : ''
+        : recommended ? 'Tinta más parecida' : 'Alternativa'
+      const lead = recommended ? 'Recomendada · ' : ''
       detail.textContent = ink.score === undefined ? ink.detail ?? ''
         : `${lead}${type}${ink.brand ? ' · ' + ink.brand : ''} · ΔE00 ${formats.value.format(ink.score)}`
       info.append(name, detail)

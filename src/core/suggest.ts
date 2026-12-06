@@ -12,7 +12,7 @@
 import { deltaE2000, labToHex } from './color-space'
 import { chroma, hexLab, inkLab, MIN_GAIN, NEUTRAL_CHROMA, ownedBottles } from './ink-color'
 import { availableMixes, MIX_PRESETS, OWNED_ITEMS, type InventoryItem, type MixPreset } from './inventory'
-import type { Lab, LayerInk, PaletteEntry } from './model'
+import { isPaperLayer, type Lab, type LayerInk, type PaletteEntry } from './model'
 
 // ---------------------------------------------------------------- mezcla por gotas
 
@@ -140,6 +140,17 @@ export interface BottleOption {
   score: number
 }
 
+/** En grises con tinta, los blancos se pueden elegir como alternativa al lavado. */
+export function grayUsesWash(entry: PaletteEntry): boolean {
+  return entry.kind === 'gris' && !isPaperLayer(entry)
+}
+
+export function isWhiteBottle(role: InventoryItem['role'] | undefined, lab: Lab, name: string): boolean {
+  const namedWhite = /\b(?:white|blanco|weiss)\b|\bweiß(?!\p{L})/iu.test(name)
+  return role === 'blanco' || (lab.l > 85 && chroma(lab) < 15 && namedWhite) ||
+    (lab.l > 92 && chroma(lab) < NEUTRAL_CHROMA)
+}
+
 export interface WashOption extends DropMix {
   preset: MixPreset
   components: LayerInk['components']
@@ -151,6 +162,8 @@ export interface Suggestions {
   neutral: boolean
   /** Botes propios por ΔE00 (en las capas neutras, solo los neutros). */
   bottles: BottleOption[]
+  /** Mejor bote que puede recomendarse. Los blancos siguen disponibles como alternativas en grises. */
+  bestBottle?: BottleOption
   /** Lavados preparados por ΔE00 (solo capas neutras). */
   washes: WashOption[]
   /** Mejor mezcla: el lavado más parecido (neutras) o la mezcla por gotas (color). */
@@ -164,7 +177,7 @@ export interface Suggestions {
 export interface SuggestionEngine {
   readonly items: readonly InventoryItem[]
   readonly bottles: readonly Omit<BottleOption, 'score'>[]
-  suggest(target: Lab, neutral: boolean): Suggestions
+  suggest(entry: PaletteEntry): Suggestions
   /** Mezcla por gotas a partir de componentes por partes (lavados: modelo de diluyente de inkLab). */
   componentsMix(target: Lab, components: LayerInk['components']): DropMix | undefined
   dropInk(id: string): DropInk
@@ -206,8 +219,11 @@ export function suggestionEngine(items: readonly InventoryItem[]): SuggestionEng
     }
   }
 
-  const suggest = (target: Lab, neutral: boolean): Suggestions => {
-    const key = `${target.l},${target.a},${target.b},${neutral ? 1 : 0}`
+  const suggest = (entry: PaletteEntry): Suggestions => {
+    const target = entryLab(entry)
+    const neutral = entry.kind === 'gris' || chroma(target) < NEUTRAL_CHROMA
+    const grayWash = grayUsesWash(entry)
+    const key = `${target.l},${target.a},${target.b},${neutral},${grayWash}`
     const cached = cache.get(key)
     if (cached) return cached
     const ranked = (neutral ? neutralBottles : bottles)
@@ -217,6 +233,7 @@ export function suggestionEngine(items: readonly InventoryItem[]): SuggestionEng
     let mix: DropMix | undefined
     if (neutral) {
       for (const preset of presets) {
+        if (preset.suggestOnlyInGray && !grayWash) continue
         const components = [{ id: preset.blackId, parts: preset.blackParts }, { id: preset.solutionId, parts: preset.solutionParts }]
         const wash = componentsMix(target, components)
         if (wash) washes.push({ ...wash, preset, components })
@@ -226,10 +243,11 @@ export function suggestionEngine(items: readonly InventoryItem[]): SuggestionEng
     } else {
       mix = bestDropMix(target, dropInks)
     }
-    const single = ranked[0]?.score ?? Infinity
-    const mixWins = !!mix && (!ranked.length || single - mix.score >= MIN_GAIN)
+    const bestBottle = grayWash ? ranked.find(({ item, lab }) => !isWhiteBottle(item.role, lab, item.name)) : ranked[0]
+    const single = bestBottle?.score ?? Infinity
+    const mixWins = !!mix && single - mix.score >= MIN_GAIN
     const result: Suggestions = {
-      target, neutral, bottles: ranked, washes, mix, mixWins, bestScore: mixWins && mix ? mix.score : single,
+      target, neutral, bottles: ranked, bestBottle, washes, mix, mixWins, bestScore: mixWins && mix ? mix.score : single,
     }
     cache.set(key, result)
     return result
@@ -245,14 +263,9 @@ export function entryLab(entry: PaletteEntry): Lab {
   return entry.kind === 'color' ? entry.lab : hexLab(entry.hex)
 }
 
-/** Capa neutra: gris del mapa o color con croma menor que NEUTRAL_CHROMA. */
-export function isNeutralEntry(entry: PaletteEntry): boolean {
-  return entry.kind === 'gris' || chroma(entryLab(entry)) < NEUTRAL_CHROMA
-}
-
 /** Sugerencias de una capa del mapa con las tintas dadas. */
 export function suggestFor(entry: PaletteEntry, items: readonly InventoryItem[]): Suggestions {
-  return suggestionEngine(items).suggest(entryLab(entry), isNeutralEntry(entry))
+  return suggestionEngine(items).suggest(entry)
 }
 
 /** Componentes de la recomendación (para pintar «Mis tintas» o registrar la capa). */

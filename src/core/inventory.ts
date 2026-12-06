@@ -33,11 +33,27 @@ export interface MixPreset {
   solutionId: string
   blackParts: number
   solutionParts: number
+  /** Disponible como elección manual en cualquier capa. Se sugiere automáticamente en grises. */
+  suggestOnlyInGray?: true
 }
 
 export type { InkAssignment, SessionLogEntry }
 
 export const APPROX_DISCLAIMER = 'Tono aproximado (carta, foto o nombre del producto), no es una muestra medida en laboratorio.'
+
+const words = (value: string) => value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(Boolean)
+const FILLER = new Set(['ink', 'inks', 'tattoo', 'tattoofarbe', 'farbe', 'tinta', 'ml'])
+
+/** Clave de marca: «Quantum Gold Label» y «Quantum» coinciden. */
+export const brandKey = (brand: string) => words(brand)[0] ?? ''
+
+/** Clave del nombre sin la marca, tamaños ni palabras de relleno. */
+export function nameKey(brand: string, name: string): string {
+  const brandWords = new Set(words(brand))
+  return words(name.replace(/\d+\s*ml\b/gi, ' ')).filter((word) => !FILLER.has(word) && !brandWords.has(word)).join(' ')
+}
+
+export const inkKey = (brand: string, name: string) => brandKey(brand) + '|' + nameKey(brand, name)
 
 // ---------------------------------------------------------------- colores por confirmar
 
@@ -58,9 +74,21 @@ export const COLOR_CHECKS: Readonly<Record<string, ColorCheck>> = {
 
 export const PENDING_COLOR_NOTE = 'Color por confirmar: revisa el bote (¿negro o rojo?)'
 
+const COLOR_CHECK_IDS: Readonly<Record<string, string>> = {
+  'quantum|heavy flow': 'ink-quagl30-heaflov2',
+  'ki-quantum-heavy-flow': 'ink-quagl30-heaflov2',
+}
+
+export function colorCheckFor(item: Pick<InventoryItem, 'brand' | 'name'> & { id?: string; catalogId?: string }): ColorCheck | undefined {
+  const id = item.id ?? ''
+  const key = COLOR_CHECK_IDS[item.catalogId ?? id] ?? COLOR_CHECK_IDS[inkKey(item.brand, item.name)]
+  return COLOR_CHECKS[id] ?? COLOR_CHECKS[key]
+}
+
 /** Aplica la decisión de COLOR_CHECKS a un bote (exportada para las pruebas de los tres casos). */
-export function applyColorCheck(item: InventoryItem, check: ColorCheck | undefined = COLOR_CHECKS[item.id]): InventoryItem {
+export function applyColorCheck(item: InventoryItem, check: ColorCheck | undefined = colorCheckFor(item)): InventoryItem {
   if (!check) return item
+  if (check === 'por-confirmar' && item.role === 'color' && item.colorPending && !item.approxHex) return item
   const { colorPending: _pending, approxHex: _hex, ...rest } = item
   if (check === 'negro') return { ...rest, role: 'negro' }
   if (check === 'rojo') return { ...rest, role: 'color' }
@@ -167,7 +195,7 @@ export const OWNED_SOLUTIONS = OWNED_ITEMS.filter((item) => item.role === 'diluy
 export function inventoryItems(extras: readonly InventoryItem[]): InventoryItem[] {
   const items = new Map(OWNED_ITEMS.map((item) => [item.id, item]))
   for (const item of extras) {
-    if (item.origin !== 'wishlist' && !items.has(item.id)) items.set(item.id, item)
+    if (item.origin !== 'wishlist' && !items.has(item.id)) items.set(item.id, applyColorCheck(item))
   }
   return [...items.values()]
 }
@@ -185,6 +213,8 @@ export const MIX_PRESETS: MixPreset[] = [
   { id: 'mix-oscuro', name: 'Lavado oscuro (mezcla)', blackId: unionBlack.id, solutionId: shading.id, blackParts: 3, solutionParts: 1 },
   { id: 'mix-medio', name: 'Lavado medio (mezcla)', blackId: unionBlack.id, solutionId: shading.id, blackParts: 1, solutionParts: 2 },
   { id: 'mix-claro', name: 'Lavado claro (mezcla)', blackId: unionBlack.id, solutionId: shading.id, blackParts: 1, solutionParts: 3 },
+  { id: 'mix-muy-claro', name: 'Lavado muy claro (mezcla)', blackId: unionBlack.id, solutionId: shading.id, blackParts: 1, solutionParts: 15, suggestOnlyInGray: true },
+  { id: 'mix-extraclaro', name: 'Lavado extraclaro (mezcla)', blackId: unionBlack.id, solutionId: shading.id, blackParts: 1, solutionParts: 31, suggestOnlyInGray: true },
 ]
 
 export function availableMixes(items: readonly InventoryItem[]): MixPreset[] {

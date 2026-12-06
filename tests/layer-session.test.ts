@@ -64,7 +64,7 @@ describe('Cuentagotas y tintas', () => {
     expect(exact.matches.some(({ approximate }) => approximate)).toBe(false)
     const scores = exact.matches.map(({ score }) => score!)
     expect(scores).toEqual([...scores].sort((a, b) => a - b))
-    expect(recommendLayerInks(entry, [wishlist, solution])).toEqual({ matches: [], distant: true, neutral: false })
+    expect(recommendLayerInks(entry, [wishlist, solution])).toEqual({ matches: [], distant: true, neutral: false, hasRecommendation: false })
   })
 
   it('sugiere lavados y tintas neutras para grises y colores de croma bajo, ordenados por ΔE00 (A2)', () => {

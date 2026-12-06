@@ -4,6 +4,7 @@ import {
   RESERVA_ID,
   RESERVA_LABEL,
   appendLog,
+  applyColorCheck,
   availableMixes,
   byBrand,
   findInventoryItems,
@@ -268,7 +269,7 @@ export function manualItem(fields: { brand: string; name: string; size?: string;
   const { brand, name, size, sku, notes } = fields
   const hex = fields.approxHex?.toUpperCase() ?? ''
   const role = roleFromName(name)
-  return {
+  return applyColorCheck({
     id: idFromSku(sku || `${brand} ${name}`, name),
     brand,
     name,
@@ -279,7 +280,7 @@ export function manualItem(fields: { brand: string; name: string; size?: string;
     notes,
     // Sin color indicado no se inventa ninguno: un negro o un blanco usa REFERENCE_HEX (ink-color.ts).
     approxHex: /^#[0-9A-F]{6}$/.test(hex) ? hex : undefined,
-  }
+  })
 }
 
 export { inkFromItem, APPROX_DISCLAIMER, setText }

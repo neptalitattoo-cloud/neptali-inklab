@@ -12,14 +12,15 @@
 // - Fidelidad: ΔE00 medio ponderado por píxeles de cada capa frente al color de la capa en el mapa.
 import { deltaE2000, hexToRgb, labToHex, neutralHex } from './color-space'
 import { chroma, hexLab, inkLab, MIN_GAIN, ownedBottles } from './ink-color'
-import { MIX_PRESETS, OWNED_ITEMS, REFERENCE_HEX, RESERVA_LABEL, type InventoryItem } from './inventory'
+import { applyColorCheck, colorCheckFor, inkKey, MIX_PRESETS, OWNED_ITEMS, REFERENCE_HEX, RESERVA_LABEL, type InventoryItem } from './inventory'
 import { isPaperLayer } from './model'
 import type { FragmentMap, InkAssignment, Lab, LayerInk, PaletteEntry, Progress, SessionLogEntry } from './model'
 import type { PaletteRow } from './order'
-import { entryLab, mixComponents, suggestFor } from './suggest'
+import { entryLab, grayUsesWash, isWhiteBottle, mixComponents, suggestFor } from './suggest'
 
 // Piezas que viven en ink-color.ts y suggest.ts (motor único); se reexportan por compatibilidad.
 export { entryLab, inkLab, MIN_GAIN, ownedBottles }
+export { brandKey, inkKey, nameKey } from './inventory'
 
 export type CompareView = 'mapa' | 'original' | 'mis-tintas' | 'catalogo'
 export type RecolorView = Extract<CompareView, 'mis-tintas' | 'catalogo'>
@@ -47,6 +48,7 @@ export interface CatalogInk {
   /** De dónde sale el color: 'estimado' si el JSON no lo dice. */
   source: CatalogSource
   sourceUrl: string | null
+  note?: string
   /** Pigmentos publicados (p. ej. «CI 77266»); null si no hay dato. */
   pigments: string[] | null
   pigmentsStatus: PigmentsStatus
@@ -179,6 +181,7 @@ export function parseCatalog(raw: RawCatalog): CatalogInk[] {
       productUrl: httpUrl(ink.productUrl),
       source: oneOf(ink.source, ['carta-oficial', 'foto-oficial', 'estimado'] as const, 'estimado'),
       sourceUrl: httpUrl(ink.sourceUrl),
+      note: text(ink.note),
       pigments,
       pigmentsStatus,
       pigmentsUrl: httpUrl(ink.pigmentsUrl),
@@ -210,22 +213,6 @@ export function catalogBrands(catalog: readonly CatalogInk[]): { brand: string; 
 export function filterCatalog(catalog: readonly CatalogInk[], excluded: ReadonlySet<string>): CatalogInk[] {
   return excluded.size ? catalog.filter(({ brand }) => !excluded.has(brand)) : [...catalog]
 }
-
-const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-const words = (text: string) => normalize(text).split(/[^a-z0-9]+/).filter(Boolean)
-const FILLER = new Set(['ink', 'inks', 'tattoo', 'tattoofarbe', 'farbe', 'tinta', 'ml'])
-
-/** Clave de marca (primera palabra): «Quantum Gold Label» y «Quantum», «Dynamic» y «Dynamic Color». */
-export const brandKey = (brand: string) => words(brand)[0] ?? ''
-
-/** Clave del nombre sin la marca, tamaños ni palabras de relleno: «Dynamic Union Black Ink» → «union black». */
-export function nameKey(brand: string, name: string): string {
-  const brandWords = new Set(words(brand))
-  return words(name.replace(/\d+\s*ml\b/gi, ' ')).filter((word) => !FILLER.has(word) && !brandWords.has(word)).join(' ')
-}
-
-/** Clave «marca|nombre» para reconocer la misma tinta en Mis tintas y en el catálogo. */
-export const inkKey = (brand: string, name: string) => brandKey(brand) + '|' + nameKey(brand, name)
 
 /**
  * El ítem propio (no wishlist: botes con o sin color, importados, manuales y diluyentes) que corresponde
@@ -266,6 +253,7 @@ export function catalogMatch(
  */
 export function catalogHexFor(item: InventoryItem, match: CatalogInk | undefined): string | undefined {
   if (!match || item.origin === 'wishlist' || item.role === 'diluyente' || item.colorPending) return
+  if (colorCheckFor(item) === 'por-confirmar' || colorCheckFor(match) === 'por-confirmar') return
   const takes = !item.approxHex || (item.catalogId !== undefined && item.catalogId === match.id) ||
     (item.origin === 'owned' && match.source !== 'estimado')
   if (!takes) return
@@ -299,11 +287,13 @@ function computeReferences(items: readonly InventoryItem[], catalog: readonly Ca
   const byKey = catalogByKey(catalog)
   const byId = new Map(catalog.map((ink) => [ink.id, ink]))
   let changed = false
-  const result = items.map((item) => {
-    const hex = catalogHexFor(item, catalogMatch(item, byId, byKey))
-    if (!hex || hex === item.approxHex) return item
-    changed = true
-    return { ...item, approxHex: hex }
+  const result = items.map((original) => {
+    const match = catalogMatch(original, byId, byKey)
+    const item = applyColorCheck(original, colorCheckFor(original) ?? (match && colorCheckFor(match)))
+    const hex = catalogHexFor(item, match)
+    const reference = hex && hex !== item.approxHex ? { ...item, approxHex: hex } : item
+    changed ||= reference !== original
+    return reference
   })
   return changed ? result : items
 }
@@ -411,8 +401,8 @@ export function minePick(entry: PaletteEntry, items: readonly InventoryItem[], a
   if (suggestion.mixWins && suggestion.mix) {
     const { mix } = suggestion
     pick = inkPick({ label: mix.name ? mix.name : 'Mezcla ' + mix.parts.map(({ ink }) => ink.label).join(' + '), components: mixComponents(mix) }, target, items)
-  } else if (suggestion.bottles.length) {
-    const { item, hex, lab, score } = suggestion.bottles[0]
+  } else if (suggestion.bestBottle) {
+    const { item, hex, lab, score } = suggestion.bestBottle
     pick = { label: item.name, brand: item.brand, hex: hex.toUpperCase(), lab, score, source: 'propia', owned: true }
   }
   pick ??= nonePick(target)
@@ -426,6 +416,7 @@ export interface CatalogCandidate {
   hex: string
   lab: Lab
   owned: boolean
+  white?: boolean
   catalog?: CatalogInk
 }
 
@@ -440,10 +431,16 @@ export function catalogCandidates(
   const owned = ownedBottles(withCatalogReferences(items, catalog))
   const keys = new Set(items.filter(({ origin }) => origin !== 'wishlist').map((item) => inkKey(item.brand, item.name)))
   return [
-    ...owned.map(({ item, hex, lab }) => ({ label: item.name, brand: item.brand, hex: hex.toUpperCase(), lab, owned: true })),
+    ...owned.map(({ item, hex, lab }) => ({
+      label: item.name, brand: item.brand, hex: hex.toUpperCase(), lab, owned: true, white: isWhiteBottle(item.role, lab, item.name),
+    })),
     ...filterCatalog(catalog, excluded)
-      .filter((ink) => !keys.has(inkKey(ink.brand, ink.name)))
-      .map((ink) => ({ label: ink.name, brand: ink.brand, hex: ink.approxHex, lab: ink.approxLab, owned: false, catalog: ink })),
+      .filter((ink) => colorCheckFor(ink) !== 'por-confirmar' && !keys.has(inkKey(ink.brand, ink.name)))
+      .map((ink) => ({
+        label: ink.name, brand: ink.brand, hex: ink.approxHex, lab: ink.approxLab, owned: false, catalog: ink,
+        white: isWhiteBottle(undefined, ink.approxLab, ink.name) ||
+          (ink.families.includes('weiss') && ink.approxLab.l > 85 && chroma(ink.approxLab) < 15),
+      })),
   ]
 }
 
@@ -473,8 +470,9 @@ const candidatePick = (best: CatalogCandidate & { score: number }): InkPick => (
 export function catalogPick(entry: PaletteEntry, candidates: readonly CatalogCandidate[], mine?: InkPick): InkPick {
   const target = entryLab(entry)
   if (isPaperLayer(entry)) return reservePick(target)
-  const bestOwned = bestCandidate(target, candidates.filter(({ owned }) => owned))
-  const bestBuy = bestCandidate(target, candidates.filter(({ owned }) => !owned))
+  const eligible = grayUsesWash(entry) ? candidates.filter(({ white, lab, label }) => !(white ?? isWhiteBottle(undefined, lab, label))) : candidates
+  const bestOwned = bestCandidate(target, eligible.filter(({ owned }) => owned))
+  const bestBuy = bestCandidate(target, eligible.filter(({ owned }) => !owned))
   let current: InkPick | undefined = mine?.owned ? mine : undefined
   if (bestOwned && (!current || current.score - bestOwned.score >= MIN_GAIN)) current = candidatePick(bestOwned)
   if (bestBuy && (!current || (current.score - bestBuy.score >= MIN_GAIN && !sameNeutralExtreme(current.lab, bestBuy.lab)))) {

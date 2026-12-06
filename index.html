@@ -30,10 +30,6 @@
 
     <main>
       <div id="app-error" class="notice" role="alert" hidden></div>
-      <div id="storage-note" class="notice soft" role="note" hidden>
-        <p>Este navegador no garantiza conservar el proyecto si pasas días sin abrir InkLab (Safari puede borrarlo). Usa <strong>Exportar proyecto</strong> (paso 1) para guardar una copia.</p>
-        <button id="close-storage-note" class="quiet" type="button" aria-label="Cerrar aviso de almacenamiento">✕</button>
-      </div>
       <div id="tab-note" class="notice soft" role="alert" hidden>
         <p id="tab-note-text"></p>
         <div class="button-row">
@@ -173,6 +169,13 @@
                 <button id="import-project" type="button" disabled>Importar proyecto</button>
               </div>
               <input id="project-file" type="file" accept=".json,application/json" hidden>
+              <div id="storage-note" class="notice soft" role="note" hidden>
+                <p>El navegador puede borrar el proyecto si pasas días sin abrir InkLab. Guarda una copia para poder recuperarlo.</p>
+                <div class="button-row">
+                  <button id="export-storage-note" type="button" disabled>Exportar ahora</button>
+                  <button id="close-storage-note" class="quiet" type="button" aria-label="Cerrar aviso de almacenamiento">✕</button>
+                </div>
+              </div>
               <p id="backup-feedback" class="helper" role="status" hidden></p>
             </div>
           </section>

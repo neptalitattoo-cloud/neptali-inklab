@@ -105,7 +105,7 @@ export function connectInksPage(options: InksPageOptions) {
       tags.append(span)
     }
     // Color por confirmar (Heavy Flow): sin etiqueta de fuente (no hay color) y con el aviso visible.
-    if (!row.note) tag(SOURCE_LABEL[row.source])
+    if (row.hex) tag(SOURCE_LABEL[row.source])
     if (row.locked) tag('De tus pedidos', 'mine')
     else if (row.owned) tag('La tengo', 'mine')
     label.append(input, swatch, text, tags)

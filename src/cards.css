@@ -86,7 +86,7 @@
 .zone-buy-note { font-size: .85rem; }
 .mix-drops { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: .875rem; }
 .mix-drops li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; overflow-wrap: anywhere; }
-.mix-dots { display: inline-flex; gap: 4px; }
+.mix-dots { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .mix-dot { width: 13px; height: 13px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 1px solid #0004; }
 .mix-dot.clear { background: repeating-linear-gradient(45deg, #fff 0 3px, #dfe7ee 3px 6px) !important; }
 .mix-recipe, .mix-gain { font-size: .9rem; overflow-wrap: anywhere; }

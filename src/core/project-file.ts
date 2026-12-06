@@ -10,10 +10,11 @@
 //   image: { name, type, base64 },
 //   inventory?: { extras: InventoryItem[] } }
 // Las etiquetas del mapa van comprimidas por tramos (valor, longitud): un mapa de 4 MP ocupa unos cientos de kB.
-import { withoutDates, type InventoryItem } from './inventory'
+import { calculateCap, validateFill } from './caps'
+import { applyColorCheck, withoutDates, type InventoryItem } from './inventory'
 import {
   DEFAULT_CAMERA, GRAY_LIMITS, PROJECT_VERSION,
-  type Camera, type Cap, type Fragment, type FragmentMap, type Ink, type PaletteEntry, type Progress, type Project,
+  type Camera, type Cap, type Fragment, type FragmentMap, type Ingredient, type Ink, type LayerInk, type PaletteEntry, type Progress, type Project,
   type SessionLogEntry, type Settings, type Status,
 } from './model'
 
@@ -22,6 +23,7 @@ export const PROJECT_FILE_SCHEMA = 1
 /** Límite del archivo y de la imagen (una foto de 48 MP en JPEG ronda los 20 MB). */
 export const MAX_PROJECT_FILE_BYTES = 120 * 1024 * 1024
 const MAX_IMAGE_BYTES = 80 * 1024 * 1024
+const FILE_TOO_LARGE = 'El archivo supera el límite de importación de 120 MB.'
 const MAX_MAP_PIXELS = 4096 * 4096
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
@@ -82,7 +84,7 @@ export function decodeLabels(text: string, length: number): Uint32Array {
 /** Texto del archivo .json del proyecto (con la imagen original y, si se pasan, las tintas añadidas). */
 export async function encodeProjectFile(project: Project, extras: readonly InventoryItem[] = []): Promise<string> {
   const { original, map, ...state } = project
-  const bytes = new Uint8Array(await original.blob.arrayBuffer())
+  if (original.blob.size > MAX_IMAGE_BYTES) fail('La imagen original supera el límite de importación de 80 MB.')
   const file = {
     app: PROJECT_FILE_APP,
     kind: 'proyecto',
@@ -92,9 +94,17 @@ export async function encodeProjectFile(project: Project, extras: readonly Inven
       width: map.width, height: map.height, palette: map.palette, fragments: map.fragments,
       labels: { encoding: 'rle-u32', base64: encodeLabels(map.labels) },
     },
-    image: { name: original.name, type: original.blob.type || 'image/png', base64: bytesToBase64(bytes) },
+    image: { name: original.name, type: original.blob.type || 'image/png', base64: '' },
     inventory: { extras: extras.map(withoutDates) },
   }
+  // El base64 añade cuatro bytes por cada grupo de tres bytes de la imagen. Se comprueba
+  // el tamaño UTF-8 del resto antes de leer o convertir una imagen grande.
+  const overhead = JSON.stringify(file)
+  const base64Size = Math.ceil(original.blob.size / 3) * 4
+  if (overhead.length * 3 + base64Size > MAX_PROJECT_FILE_BYTES &&
+      new Blob([overhead]).size + base64Size > MAX_PROJECT_FILE_BYTES) fail(FILE_TOO_LARGE)
+  const bytes = new Uint8Array(await original.blob.arrayBuffer())
+  file.image.base64 = bytesToBase64(bytes)
   return JSON.stringify(file)
 }
 
@@ -114,6 +124,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const isInt = (value: unknown): value is number => Number.isInteger(value)
 const isText = (value: unknown): value is string => typeof value === 'string'
+const hasText = (value: unknown): value is string => isText(value) && !!value.trim()
 const isHex = (value: unknown): value is string => isText(value) && /^#[0-9a-f]{6}$/i.test(value)
 const STATUSES: Status[] = ['pendiente', 'en curso', 'hecho']
 
@@ -188,12 +199,46 @@ function progressOf(value: unknown, ids: ReadonlySet<string>): Record<string, Pr
   return progress
 }
 
+function capsOf(value: unknown): Cap[] {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) return fail('La lista de caps no es válida.')
+  return value.map((cap, index) => {
+    const invalid = () => fail(`El cap ${index + 1} no es válido. Revisa su tinta o los ingredientes de la mezcla.`)
+    if (!isObject(cap) || !hasText(cap.id) || !hasText(cap.name) || !isNumber(cap.capacityMl) || !isNumber(cap.fillMl)) return invalid()
+    const { id, name, capacityMl, fillMl } = cap
+    try { validateFill(fillMl, capacityMl) } catch { return invalid() }
+    if (hasText(cap.inkId)) return { id, name, capacityMl, fillMl, inkId: cap.inkId }
+    const { formula } = cap
+    if (!isObject(formula) || !hasText(formula.name) || (formula.origin !== 'manual' && formula.origin !== 'demostración') ||
+        !Array.isArray(formula.ingredients)) return invalid()
+    const ingredients: Ingredient[] = formula.ingredients.map((ingredient) => {
+      if (!isObject(ingredient) || !isText(ingredient.name) || !isNumber(ingredient.parts) ||
+          (ingredient.mlPerDrop !== undefined && !isNumber(ingredient.mlPerDrop))) return invalid()
+      const { name, parts, mlPerDrop } = ingredient
+      return { name, parts, ...(mlPerDrop !== undefined && { mlPerDrop }) }
+    })
+    try { calculateCap(fillMl, capacityMl, ingredients) } catch { return invalid() }
+    return { id, name, capacityMl, fillMl, formula: { name: formula.name, origin: formula.origin, ingredients } }
+  })
+}
+
+function isLayerInk(value: unknown): value is LayerInk {
+  return isObject(value) && isText(value.label) && Array.isArray(value.components) &&
+    value.components.every((part) => isObject(part) && hasText(part.id) && isNumber(part.parts) && part.parts > 0)
+}
+
 function logOf(value: unknown): SessionLogEntry[] {
-  if (!Array.isArray(value)) return []
-  return value.filter((entry): entry is SessionLogEntry => isObject(entry) && isText(entry.at) &&
-    (entry.action === 'hecho' || entry.action === 'deshecho'
-      ? isInt(entry.layer) && isText(entry.hex) && Array.isArray(entry.zoneIds)
-      : isText(entry.fragmentId) && isText(entry.tinta)))
+  if (value === undefined) return []
+  if (!Array.isArray(value)) return fail('El registro de la sesión no es válido.')
+  return value.map((entry, index) => {
+    const invalid = () => fail(`La entrada ${index + 1} del registro no es válida. Revisa sus datos y los componentes de la tinta.`)
+    if (!isObject(entry) || !isText(entry.at) || !Number.isFinite(Date.parse(entry.at))) return invalid()
+    if (entry.action === 'hecho' || entry.action === 'deshecho') {
+      if (!isInt(entry.layer) || !isHex(entry.hex) || !Array.isArray(entry.zoneIds) || !entry.zoneIds.every(isText) ||
+          (entry.ink !== undefined && !isLayerInk(entry.ink))) return invalid()
+    } else if (entry.action !== undefined || !isText(entry.fragmentId) || !isText(entry.tinta)) return invalid()
+    return entry as unknown as SessionLogEntry
+  })
 }
 
 function cameraOf(value: unknown): Camera {
@@ -207,7 +252,7 @@ function extraOf(value: unknown): InventoryItem[] {
   if (!['negro', 'blanco', 'color', 'diluyente'].includes(value.role as string)) return []
   if (!['imported', 'manual'].includes(value.origin as string)) return []
   const item = withoutDates(value) as unknown as InventoryItem
-  return [{ ...item, approxHex: isHex(item.approxHex) ? item.approxHex.toUpperCase() : undefined }]
+  return [applyColorCheck({ ...item, approxHex: isHex(item.approxHex) ? item.approxHex.toUpperCase() : undefined })]
 }
 
 /**
@@ -236,8 +281,6 @@ export function decodeProjectFile(text: string): ProjectFile {
   const customInks = (Array.isArray(state.customInks) ? state.customInks : [])
     .filter((ink): ink is Ink => isObject(ink) && isText(ink.id) && isText(ink.nombre) && isText(ink.tipo))
     .map((ink) => withoutDates(ink))
-  const caps = (Array.isArray(state.caps) ? state.caps : [])
-    .filter((cap): cap is Cap => isObject(cap) && isText(cap.id) && isText(cap.name) && isNumber(cap.capacityMl) && isNumber(cap.fillMl))
   const project: Project = {
     version: PROJECT_VERSION,
     mode: state.mode as Project['mode'],
@@ -248,7 +291,7 @@ export function decodeProjectFile(text: string): ProjectFile {
     original: { name: isText(image.name) && image.name.trim() ? image.name : 'imagen', blob: new Blob([bytes as BlobPart], { type: image.type as string }) },
     map,
     customInks,
-    caps,
+    caps: capsOf(state.caps),
     progress: progressOf(state.progress, ids),
     log: logOf(state.log),
     selectedId,

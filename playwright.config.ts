@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test'
 
+const port = Number(process.env.INKLAB_E2E_PORT ?? 4173)
+const baseURL = `http://127.0.0.1:${port}`
+
 // Device matrix: iPad (portrait/landscape), iPhone-size, Android-size (portrait/landscape) and desktop,
 // each in Chromium (Chrome/Android engine) and WebKit (Safari/iOS engine).
 const devices = {
@@ -18,7 +21,7 @@ export default defineConfig({
   workers: 4,
   use: {
     browserName: 'chromium',
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL,
     hasTouch: true,
     isMobile: true,
     deviceScaleFactor: 1,
@@ -29,7 +32,7 @@ export default defineConfig({
     { name: 'webkit-' + name, use: { ...use, browserName: 'webkit' as const } },
   ]),
   webServer: {
-    command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4173',
-    url: 'http://127.0.0.1:4173',
+    command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${port}`,
+    url: baseURL,
   },
 })

@@ -50,7 +50,7 @@ function orderedOptions(suggestion: Suggestions): Option[] {
   if (suggestion.neutral) {
     const washes: Option[] = suggestion.washes.map((wash) => ({ kind: 'lavado', score: wash.score, wash }))
     const all = [...bottles, ...washes].sort((a, b) => a.score - b.score)
-    const first = suggestion.mixWins ? washes[0] : bottles[0]
+    const first = suggestion.mixWins ? washes[0] : bottles.find((option) => option.kind === 'bote' && option.bottle === suggestion.bestBottle)
     return first ? [first, ...all.filter((option) => option !== first)] : all
   }
   if (suggestion.mixWins && suggestion.mix) return [{ kind: 'mezcla', score: suggestion.mix.score, mix: suggestion.mix }, ...bottles]
@@ -69,7 +69,9 @@ export function ownedFits(entry: PaletteEntry, items: readonly InventoryItem[] =
 
 /** Texto corto de la leyenda de capas: «bote X», «mezcla A + B» o «lavado medio»; undefined si no hay ajuste. */
 export function legendInk(entry: PaletteEntry, items: readonly InventoryItem[] = OWNED_ITEMS): string | undefined {
-  const [first] = orderedOptions(suggestFor(entry, items))
+  const suggestion = suggestFor(entry, items)
+  if (!suggestion.bestBottle && !suggestion.mixWins) return
+  const [first] = orderedOptions(suggestion)
   if (!first || first.score > COLOR_FIT_LIMIT) return
   if (first.kind === 'bote') return 'bote ' + first.bottle.item.name
   if (first.kind === 'lavado') return (first.wash.name ?? 'lavado').toLowerCase()
@@ -151,6 +153,7 @@ export function recommendLayerInks(entry: PaletteEntry, items: readonly Inventor
   matches: LayerInkMatch[]
   distant: boolean
   neutral: boolean
+  hasRecommendation: boolean
 } {
   const suggestion = suggestFor(entry, items)
   const options = orderedOptions(suggestion)
@@ -173,10 +176,13 @@ export function recommendLayerInks(entry: PaletteEntry, items: readonly Inventor
   })
   if (suggestion.neutral) {
     const reserve: LayerInkMatch[] = isPaperLayer(entry) ? [{ kind: 'reserva', label: RESERVA_LABEL, components: [], detail: 'Dejar piel sin tinta' }] : []
-    return { matches: [...reserve, ...matches].slice(0, 4), distant: false, neutral: true }
+    return {
+      matches: [...reserve, ...matches].slice(0, 4), distant: false, neutral: true,
+      hasRecommendation: !reserve.length && (!!suggestion.bestBottle || suggestion.mixWins),
+    }
   }
   const distant = suggestion.bestScore > DISTANT_COLOR_LIMIT
-  return { matches: distant ? [] : matches.slice(0, suggestion.mixWins ? 4 : 3), distant, neutral: false }
+  return { matches: distant ? [] : matches.slice(0, suggestion.mixWins ? 4 : 3), distant, neutral: false, hasRecommendation: !distant }
 }
 
 // ---------------------------------------------------------------- lista de compra (guía)
