@@ -142,9 +142,9 @@ html.layer-screen-open { overflow: hidden; overscroll-behavior: none; }
 #layer-list button { width: 100%; text-align: start; }
 #layer-list button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
 #layer-session-log li { border-top: 1px solid var(--line); padding-block: 6px; }
-#layer-session-log li summary { color: var(--muted); font-size: .875rem; }
+#layer-session-log li summary { color: var(--muted); font-size: .875rem; min-height: 44px; padding-block: 10px; }
 #layer-session-log li p { font-size: .875rem; }
-#layer-session-log:not(:empty) + #layer-log-empty { display: none; }
+#layer-session-log:not(:empty) ~ #layer-log-empty { display: none; }
 
 .layer-inspector-footer {
   grid-row: 4;

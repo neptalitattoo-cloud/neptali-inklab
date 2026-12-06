@@ -303,7 +303,7 @@ export function renderScore(element: HTMLElement, view: CompareView) {
   } else if (view === 'mapa') {
     const mine = score('mis-tintas')
     const catalog = comparison.ready ? score('catalogo') : null
-    if (mine !== null) parts.push('Mis tintas ', strong('ΔE ' + formatDelta(mine)))
+    if (mine !== null) parts.push('Con mis tintas ', strong('ΔE ' + formatDelta(mine)))
     if (catalog !== null) parts.push(' · Catálogo ', strong('ΔE ' + formatDelta(catalog)))
     if (parts.length) parts.push(' · ', note())
   } else if (view === 'catalogo' && !comparison.ready) {
@@ -325,8 +325,8 @@ export function gainText(layer: LayerComparison, ready: boolean, error?: string)
   if (!ready) return error ?? 'Cargando catálogo…'
   const { mine, catalog, gain, nearest } = layer
   if (mine.source === 'reserva' && catalog.source === 'reserva') return 'Reserva de piel en las dos vistas.'
-  if (catalog.source === 'ninguna') return 'Sin tinta disponible: ni en Mis tintas ni en las marcas activas del catálogo.'
-  if (mine.source === 'ninguna') return `Sin tinta en Mis tintas: el catálogo propone ${inkName(catalog)}.`
+  if (catalog.source === 'ninguna') return 'Sin tinta disponible: ni entre tus tintas disponibles hoy ni en las marcas activas del catálogo.'
+  if (mine.source === 'ninguna') return `Sin tinta propia disponible: el catálogo propone ${inkName(catalog)}.`
   if (gain >= MIN_GAIN) {
     return catalog.owned ? `Otro bote tuyo se acerca más: ${inkName(catalog)} (${formatDelta(gain)} ΔE00 menos).`
       : `Mejora con el catálogo: ${formatDelta(gain)} ΔE00 menos.`
@@ -375,8 +375,8 @@ function pickRow(title: string, pick: InkPick, kind: 'mine' | 'catalog') {
   name.textContent = pick.source === 'catalogo' ? inkName(pick) : pick.label
   const detail = document.createElement('small')
   const source = pick.source === 'mezcla' ? 'mezcla aproximada' : pick.source === 'reserva' ? 'sin tinta'
-    : pick.source === 'ninguna' ? 'sin tinta' : pick.source === 'propia' && kind === 'catalog' ? 'ya está en Mis tintas' : ''
-  const ignored = pick.ignoredChoice ? ignoredChoiceText(pick.ignoredChoice) : ''
+    : pick.source === 'ninguna' ? 'sin tinta' : pick.source === 'propia' && kind === 'catalog' ? 'ya la tienes' : ''
+  const ignored = pick.ignoredChoice ? ignoredChoiceText(pick.ignoredChoice, pick.ignoredPending) : ''
   detail.textContent = ['ΔE00 ' + formatDelta(pick.score), source, pick.assigned ? 'tu elección' : '', ignored].filter(Boolean).join(' · ')
   const info = document.createElement('div')
   info.append(name, detail)
@@ -410,10 +410,10 @@ export function renderLayerCard(container: HTMLElement, layer: LayerComparison |
     return
   }
   const heading = document.createElement('h3')
-  heading.textContent = 'Mis tintas frente al catálogo'
+  heading.textContent = 'Tus tintas frente al catálogo'
   const list = document.createElement('dl')
   list.className = 'compare-card'
-  list.append(pickRow('Mis tintas', layer.mine, 'mine'))
+  list.append(pickRow('Con mis tintas', layer.mine, 'mine'))
   const gain = document.createElement('p')
   gain.className = 'compare-gain'
   if (comparison.ready) {
@@ -424,7 +424,7 @@ export function renderLayerCard(container: HTMLElement, layer: LayerComparison |
   if (!comparison.ready && comparison.error) gain.append(' ', ...catalogStatus().slice(1))
   const note = document.createElement('p')
   note.className = 'helper'
-  note.textContent = 'Colores aproximados por el nombre, no muestras medidas.'
+  note.textContent = 'Colores aproximados (carta, foto o nombre), no muestras medidas.'
   container.replaceChildren(heading, list, gain, note)
 }
 

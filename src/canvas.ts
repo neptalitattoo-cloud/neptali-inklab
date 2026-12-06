@@ -4,7 +4,7 @@ import { fragmentAt } from './core/segment'
 import { rasterCanvas } from './image'
 import {
   gestureView, panBy, passesRotationThreshold, rotateBy, ROTATION_THRESHOLD, toImage, toScreen, twoFingerView,
-  viewMatrix, viewOf, viewScale, wheelRotation, zoomAround, clampView,
+  viewMatrix, viewOf, viewScale, wheelPixels, wheelRotation, wheelZoomFactor, zoomAround, clampView,
 } from './view-transform'
 import type { Point, Stage, TwoFingers, View } from './view-transform'
 
@@ -105,6 +105,16 @@ export class MotifCanvas {
 
   zoom(step: number) {
     this.onCamera(this.report(clampView({ ...this.camera, zoom: this.camera.zoom * step })))
+  }
+
+  /**
+   * Desplaza el mapa ampliado (B11: flechas del teclado). Devuelve false si no hay zoom (nada que mover):
+   * así las flechas siguen sirviendo para desplazar la página o la lista.
+   */
+  pan(dx: number, dy: number): boolean {
+    if (!this.project || this.camera.zoom <= 1) return false
+    this.onCamera(this.report(panBy(this.stage(), this.camera, dx, dy)))
+    return true
   }
 
   /** Rotates around the centre of the canvas, keeping the zoom. Only on the dropper screen. */
@@ -299,12 +309,13 @@ export class MotifCanvas {
     if (this.gesture || this.pinch) return
     const stage = this.stage()
     if (zooming) {
-      this.camera = zoomAround(stage, this.camera, this.camera.zoom * Math.exp(-event.deltaY * 0.0015), this.local(event))
+      // B20: el delta se normaliza (líneas o páginas → píxeles), igual que el giro y el desplazamiento.
+      this.camera = zoomAround(stage, this.camera, this.camera.zoom * wheelZoomFactor(event, this.cssHeight), this.local(event))
     } else if (rotating) {
       this.camera = rotateBy(this.camera, wheelRotation(event, this.cssHeight))
     } else {
-      const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.cssHeight : 1
-      this.camera = panBy(stage, this.camera, -event.deltaX * step, -event.deltaY * step)
+      this.camera = panBy(stage, this.camera,
+        -wheelPixels(event.deltaX, event.deltaMode, this.cssHeight), -wheelPixels(event.deltaY, event.deltaMode, this.cssHeight))
     }
     this.scheduleCameraDraw()
     clearTimeout(this.wheelTimer)

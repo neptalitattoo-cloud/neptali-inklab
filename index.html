@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f5f2eb" />
+    <meta name="description" content="Mapa de grises y de color por zonas para preparar una sesión de tatuaje. Funciona en el dispositivo." />
+    <!-- Manifiesto e iconos (A1): rutas absolutas que Vite reescribe con la base ('/' en desarrollo, '/neptali-inklab/' en Pages). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="InkLab" />
     <title>Neptali InkLab</title>
   </head>
   <body>
@@ -14,7 +21,7 @@
           <div><strong>Neptali InkLab</strong><small>neptali.tattoo</small></div>
         </div>
         <div class="top-actions">
-          <span id="save-state" class="save-state" role="status">Abriendo proyecto…</span>
+          <span id="save-state" class="save-state">Abriendo proyecto…</span>
           <button id="open-inks-page" type="button" aria-haspopup="dialog">Mis tintas</button>
           <button id="new-project" type="button" disabled>Nuevo proyecto</button>
         </div>
@@ -23,6 +30,17 @@
 
     <main>
       <div id="app-error" class="notice" role="alert" hidden></div>
+      <div id="storage-note" class="notice soft" role="note" hidden>
+        <p>Este navegador no garantiza conservar el proyecto si pasas días sin abrir InkLab (Safari puede borrarlo). Usa <strong>Exportar proyecto</strong> (paso 1) para guardar una copia.</p>
+        <button id="close-storage-note" class="quiet" type="button" aria-label="Cerrar aviso de almacenamiento">✕</button>
+      </div>
+      <div id="tab-note" class="notice soft" role="alert" hidden>
+        <p id="tab-note-text"></p>
+        <div class="button-row">
+          <button id="tab-note-reload" type="button" class="primary">Recargar</button>
+          <button id="tab-note-close" class="quiet" type="button" aria-label="Cerrar aviso de otra pestaña">✕</button>
+        </div>
+      </div>
 
       <section id="completion" class="completion" aria-label="Progreso de la sesión" hidden>
         <div class="progress-readout">
@@ -65,11 +83,11 @@
           </div>
           <div id="compare-panel" class="compare-panel" hidden>
             <div id="ink-tools" class="segmented ink-tools" role="group" aria-label="Pintar con">
-              <button id="show-mis-tintas" type="button" data-compare="mis-tintas" aria-pressed="false">Mis tintas</button>
-              <button id="show-catalogo" type="button" data-compare="catalogo" aria-pressed="false">Catálogo<span class="sr-only"> Killer Ink</span></button>
+              <button id="show-mis-tintas" type="button" data-compare="mis-tintas" aria-pressed="false">Con mis tintas</button>
+              <button id="show-catalogo" type="button" data-compare="catalogo" aria-pressed="false">Con el catálogo<span class="sr-only"> Killer Ink</span></button>
             </div>
             <p id="compare-score" class="compare-score" role="status"></p>
-            <section id="compare-layer" class="compare-layer" aria-label="Mis tintas frente al catálogo" hidden></section>
+            <section id="compare-layer" class="compare-layer" aria-label="Tus tintas frente al catálogo" hidden></section>
             <details id="compare-brands-box" class="brands-box">
               <summary>Marcas del catálogo <span class="helper" data-brand-count></span></summary>
               <div data-brand-list></div>
@@ -91,17 +109,17 @@
               <li><button type="button" data-step="2" aria-controls="step-panel-2"><span class="step-number">2</span><span class="step-name">Elegir grises o color</span><span class="step-check" hidden><span aria-hidden="true">✓</span><span class="sr-only">Completado</span></span></button></li>
               <li><button type="button" data-step="3" aria-controls="step-panel-3"><span class="step-number">3</span><span class="step-name">Tocar una zona</span><span class="step-check" hidden><span aria-hidden="true">✓</span><span class="sr-only">Completado</span></span></button></li>
               <li><button type="button" data-step="4" aria-controls="step-panel-4"><span class="step-number">4</span><span class="step-name">Asignar cap/tinta</span><span class="step-check" hidden><span aria-hidden="true">✓</span><span class="sr-only">Completado</span></span></button></li>
-              <li><button type="button" data-step="5" aria-controls="step-panel-5"><span class="step-number">5</span><span class="step-name">Marcar terminado</span><span class="step-check" hidden><span aria-hidden="true">✓</span><span class="sr-only">Completado</span></span></button></li>
+              <li><button type="button" data-step="5" aria-controls="step-panel-5"><span class="step-number">5</span><span class="step-name">Marcar hecha</span><span class="step-check" hidden><span aria-hidden="true">✓</span><span class="sr-only">Completado</span></span></button></li>
             </ol>
           </nav>
 
           <details id="inventory-panel" class="advanced inventory-panel">
-            <summary><span>Mis tintas</span><span id="inventory-count" class="helper" role="status"></span></summary>
+            <summary><span>Disponibles hoy</span><span id="inventory-count" class="helper" role="status"></span></summary>
             <fieldset id="inventory-settings" class="advanced-body" disabled>
               <label class="standalone">Buscar por SKU o nombre
                 <input id="inventory-search" type="search" placeholder="p. ej. RADEVO30-BARRED" spellcheck="false" autocomplete="off">
               </label>
-              <p class="helper">Marca las tintas y los diluyentes que tienes a mano.</p>
+              <p class="helper">Marca las tintas y los diluyentes que tienes a mano hoy: las sugerencias solo usan las marcadas. Para añadir tintas que tienes, usa <strong>Mis tintas</strong> (arriba).</p>
               <p id="inventory-empty" class="helper" role="status" hidden>No hay coincidencias. Puedes añadir una tinta con su ficha.</p>
               <ul id="inventory-list" class="inventory-list" aria-label="Disponibilidad de tintas y diluyentes"></ul>
               <div class="button-row">
@@ -147,6 +165,16 @@
               <input id="width-cm" type="number" value="7" min="0.01" step="any" inputmode="decimal" aria-describedby="width-help" required>
               <p id="width-help" class="helper">Mide el ancho real del diseño sobre la piel</p>
             </div>
+            <div id="backup" class="backup">
+              <h3>Copia de seguridad</h3>
+              <p class="helper">Guarda el proyecto (imagen, zonas, marcas «Hecho», caps, registro y tus tintas añadidas) en un archivo .json. Así no lo pierdes si el navegador borra sus datos, y puedes abrirlo en otro dispositivo.</p>
+              <div class="button-row">
+                <button id="export-project" type="button" disabled>Exportar proyecto</button>
+                <button id="import-project" type="button" disabled>Importar proyecto</button>
+              </div>
+              <input id="project-file" type="file" accept=".json,application/json" hidden>
+              <p id="backup-feedback" class="helper" role="status" hidden></p>
+            </div>
           </section>
 
           <section id="step-panel-2" class="step-panel" aria-label="Elegir grises o color" hidden>
@@ -171,7 +199,7 @@
             <label class="standalone" id="ink-pick-label" for="ink-pick">Tinta de la zona
               <select id="ink-pick"></select>
             </label>
-            <p id="approx-note" class="helper">Colores aproximados por el nombre, no medidos en laboratorio. El cap es opcional.</p>
+            <p id="approx-note" class="helper">Colores aproximados (carta, foto o nombre), no medidos en laboratorio. El cap es opcional.</p>
             <div class="cap-actions">
               <label id="cap-choice-label" class="sr-only" for="fragment-cap">Cap de la zona</label>
               <select id="fragment-cap" aria-describedby="fragment-ink"></select>
@@ -197,12 +225,12 @@
             </details>
           </section>
 
-          <section id="step-panel-5" class="step-panel" aria-label="Marcar terminado" hidden>
+          <section id="step-panel-5" class="step-panel" aria-label="Marcar hecha" hidden>
             <p id="assigned-ink" class="helper"></p>
             <div class="status-buttons" role="group" aria-label="Estado de la zona">
               <button type="button" data-status="pendiente" aria-pressed="true">Pendiente</button>
-              <button type="button" data-status="en curso" aria-pressed="false">Trabajando</button>
-              <button type="button" data-status="hecho" aria-pressed="false">Terminado</button>
+              <button type="button" data-status="en curso" aria-pressed="false">En curso</button>
+              <button type="button" data-status="hecho" aria-pressed="false">Hecha</button>
             </div>
           </section>
 
@@ -279,13 +307,13 @@
             <div id="layer-compare-tools" class="segmented compare-tools" role="group" aria-label="Comparar vistas">
               <button type="button" data-compare="mapa" aria-pressed="true">Mapa</button>
               <button type="button" data-compare="original" aria-pressed="false">Original</button>
-              <button type="button" data-compare="mis-tintas" aria-pressed="false">Mis tintas</button>
+              <button type="button" data-compare="mis-tintas" aria-pressed="false">Con mis tintas</button>
               <button type="button" data-compare="catalogo" aria-pressed="false">Catálogo<span class="compare-brand"> Killer Ink</span></button>
             </div>
             <p id="layer-compare-score" class="compare-score" role="status"></p>
           </div>
           <div class="layer-canvas-box">
-            <canvas id="layer-motif" aria-label="Mapa del cuentagotas. Toca una zona para resaltar todas las de su capa."></canvas>
+            <canvas id="layer-motif" tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown [ ]" aria-label="Mapa del cuentagotas. Toca una zona para resaltar todas las de su capa. Con zoom, las flechas desplazan el mapa."></canvas>
             <span id="layer-original-badge" class="layer-map-badge" aria-hidden="true" hidden>Imagen original</span>
           </div>
           <p id="layer-rotate-status" class="sr-only" role="status"></p>
@@ -304,15 +332,15 @@
               <label id="layer-ink-used-field" class="standalone" hidden>Tinta o mezcla usada
                 <select id="layer-ink-used"></select>
               </label>
-              <h3>Tintas que tienes a mano</h3>
+              <h3>Tintas disponibles hoy</h3>
               <p id="layer-no-inks" class="helper" hidden></p>
               <ol id="layer-ink-matches"></ol>
               <p id="layer-ink-reference" class="helper" hidden>Referencias digitales aproximadas. Un ΔE00 menor indica más parecido.</p>
-              <section id="layer-compare" class="compare-layer" aria-label="Mis tintas frente al catálogo" hidden></section>
+              <section id="layer-compare" class="compare-layer" aria-label="Tus tintas frente al catálogo" hidden></section>
             </div>
             <details id="layer-list-box">
               <summary>Elegir capa</summary>
-              <p id="layer-list-hint" class="helper" hidden>El original no tiene capas: vuelve a «Mapa», «Mis tintas» o «Catálogo» para elegir capa.</p>
+              <p id="layer-list-hint" class="helper" hidden>El original no tiene capas: vuelve a «Mapa», «Con mis tintas» o «Catálogo» para elegir capa.</p>
               <ol id="layer-list" aria-label="Capas en orden de aplicación"></ol>
             </details>
             <details id="layer-brands-box" class="brands-box">
@@ -366,7 +394,7 @@
         </label>
         <div id="catalog-fields">
           <label class="standalone">Tinta del inventario <select id="ink-choice"></select></label>
-          <p class="muted catalog-note">Botes de tu inventario Killer Ink y tintas añadidas en este dispositivo. Los colores son aproximados por el nombre. <a id="ink-source" target="_blank" rel="noopener noreferrer">Buscar en Killer Ink ↗</a></p>
+          <p class="muted catalog-note">Botes de tu inventario Killer Ink y tintas añadidas en este dispositivo. Los colores son aproximados (carta, foto o nombre). <a id="ink-source" target="_blank" rel="noopener noreferrer">Buscar en Killer Ink ↗</a></p>
         </div>
         <div id="color-fields" hidden>
           <div class="settings-grid">
@@ -400,10 +428,14 @@
           <label>Nombre <input id="new-ink-name" maxlength="80" required placeholder="p. ej. Salem"></label>
           <label>Tamaño <input id="new-ink-size" maxlength="20" placeholder="30ml"></label>
           <label>SKU <input id="new-ink-sku" maxlength="40" placeholder="Opcional"></label>
-          <label>Color aproximado <input id="new-ink-hex" type="color" value="#888888"></label>
+          <div class="new-ink-color">
+            <label class="check"><input id="new-ink-has-hex" type="checkbox"><span>Indicar color aproximado</span></label>
+            <label class="sr-only" for="new-ink-hex">Color aproximado</label>
+            <input id="new-ink-hex" type="color" value="#888888" aria-describedby="new-ink-color-help">
+          </div>
           <label>Notas <input id="new-ink-notes" maxlength="160" placeholder="Opcional"></label>
         </div>
-        <p class="helper">El color es una referencia visual aproximada, no una muestra medida.</p>
+        <p id="new-ink-color-help" class="helper">Sin color indicado, la tinta toma el de su equivalente del catálogo (si lo hay); los negros y blancos usan su color de referencia. El color es una referencia visual aproximada, no una muestra medida.</p>
         <p id="ink-form-error" class="form-error" role="alert" hidden></p>
         <div class="dialog-actions">
           <button id="cancel-ink" type="button" class="secondary">Cancelar</button>
@@ -417,7 +449,7 @@
           <h2 id="inks-title">Mis tintas</h2>
           <button id="close-inks" class="quiet" type="button" aria-label="Cerrar Mis tintas">✕</button>
         </div>
-        <p class="helper">Marca las tintas que tienes. Las cartas y la vista «Con tintas» usan solo las marcadas y disponibles. Las de tus pedidos siempre son tuyas.</p>
+        <p class="helper">Marca las tintas que tienes («La tengo»). Las cartas, el cuentagotas y la vista «Con tintas» usan las marcadas que estén en «Disponibles hoy». Las de tus pedidos siempre son tuyas.</p>
         <label class="standalone">Buscar
           <input id="inks-search" type="search" placeholder="Marca, nombre o línea" spellcheck="false" autocomplete="off">
         </label>

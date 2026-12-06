@@ -193,9 +193,23 @@ export function passesRotationThreshold(start: TwoFingers, a: Point, b: Point) {
   return span >= ROTATION_MIN_SPAN || span * turn * Math.PI / 180 >= ROTATION_MIN_ARC
 }
 
+/** Delta de rueda en píxeles: algunos navegadores lo envían en líneas (deltaMode 1) o en páginas (2). */
+export function wheelPixels(delta: number, deltaMode: number, pageHeight: number) {
+  return delta * (deltaMode === 1 ? 16 : deltaMode === 2 ? pageHeight : 1)
+}
+
 /** Grados para Mayús + rueda: la rueda vertical suele llegar como horizontal con Mayús. */
 export function wheelRotation(event: { deltaX: number; deltaY: number; deltaMode: number }, pageHeight: number) {
   const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX
-  const pixels = delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pageHeight : 1)
+  const pixels = wheelPixels(delta, event.deltaMode, pageHeight)
   return Math.max(-WHEEL_MAX_STEP, Math.min(WHEEL_MAX_STEP, pixels * WHEEL_DEGREES_PER_PX))
+}
+
+/**
+ * Zoom de Ctrl/⌘ + rueda (o pellizco del trackpad), con el delta normalizado a píxeles (B20). Un paso se
+ * limita a ×2 o ÷2 para que una rueda por páginas no salte del 100 % al 800 %.
+ */
+export function wheelZoomFactor(event: { deltaY: number; deltaMode: number }, pageHeight: number) {
+  const pixels = wheelPixels(event.deltaY, event.deltaMode, pageHeight)
+  return Math.max(0.5, Math.min(2, Math.exp(-pixels * 0.0015)))
 }

@@ -18,6 +18,11 @@ import { angleLabel, viewOf, type View } from './view-transform'
 
 const ROTATE_STEP = 15
 const QUARTER_TURN = 90
+/** Píxeles por pulsación de flecha con zoom (Mayús: el triple). */
+const PAN_STEP = 40
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
+}
 
 type SafariFullscreen = {
   webkitFullscreenElement?: Element
@@ -437,6 +442,11 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
       target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)
   }
 
+  /** El foco está en el inspector (listas y desplegables que se desplazan con las flechas). */
+  function inScrollableList(target: EventTarget | null) {
+    return target instanceof Element && !!target.closest('.layer-inspector')
+  }
+
   function releaseStickyOnly() {
     // Escape (or Android's back) first leaves the sticky original; the next one closes the screen.
     releaseOriginal()
@@ -469,6 +479,14 @@ export function connectLayerScreen(commit: (snapshot: Project) => void, onToggle
     // focus now (a mouse click on the map or another button moves it away from «Ver original»).
     if (holdKey !== undefined && event.key === holdKey) {
       event.preventDefault()
+      return
+    }
+    // B11 (WCAG 2.1.1): con zoom > 100 %, las flechas desplazan el mapa (Mayús: pasos más largos). Solo
+    // con el foco en el mapa, en la barra o en el propio diálogo, nunca en listas, campos o desplegables.
+    const arrow = ARROWS[event.key]
+    if (arrow && !event.metaKey && !event.ctrlKey && !event.altKey && !typing(event.target) && !inScrollableList(event.target)) {
+      const step = event.shiftKey ? PAN_STEP * 3 : PAN_STEP
+      if (canvas.pan(arrow[0] * step, arrow[1] * step)) event.preventDefault()
       return
     }
     // [ and ] rotate 15°. Alt/Ctrl are allowed because AltGr or Option type them on many layouts;

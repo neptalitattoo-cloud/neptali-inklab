@@ -18,51 +18,80 @@ function asOrigin(value: unknown, fallback: InventoryOrigin): InventoryOrigin {
   return fallback
 }
 
-function fromRow(row: Record<string, unknown>, fallbackOrigin: InventoryOrigin): InventoryItem | string {
-  const brand = String(row.brand ?? row.fabricante ?? '').trim()
-  const name = String(row.name ?? row.nombre ?? '').trim()
-  if (!brand || !name) return 'Falta marca o nombre en una fila.'
-  const sku = String(row.sku ?? row.referencia ?? '').trim() || undefined
-  const hex = String(row.approxHex ?? row.hex ?? '').trim()
+/** Texto de un campo: solo cadenas y números (un objeto o una lista no se convierten en «[object Object]»). */
+const field = (...values: unknown[]) => {
+  for (const value of values) if (typeof value === 'string' || typeof value === 'number') return String(value).trim()
+  return ''
+}
+
+/**
+ * Una fila del archivo. Las filas que no son objetos (null, números, listas) dan un error legible (B1). Sin
+ * SKU, el id usa marca y nombre: dos «Black» de marcas distintas no se fusionan. Las fechas de compra que
+ * traiga el archivo (`date`, `fecha`…) se ignoran: la app ya no las guarda.
+ */
+function fromRow(value: unknown, fallbackOrigin: InventoryOrigin, line: number): InventoryItem | string {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return `La fila ${line} no es una tinta (se esperaba un objeto con marca y nombre).`
+  const row = value as Record<string, unknown>
+  const brand = field(row.brand, row.fabricante, row.marca)
+  const name = field(row.name, row.nombre)
+  if (!brand || !name) return `Falta marca o nombre en la fila ${line}.`
+  const sku = field(row.sku, row.referencia) || undefined
+  const hex = field(row.approxHex, row.hex)
   const item: InventoryItem = {
-    id: idFromSku(sku || name, name),
+    id: idFromSku(sku || `${brand} ${name}`, name),
     brand,
     name,
-    size: String(row.size ?? row.tamano ?? row.tamaño ?? '').trim() || undefined,
+    size: field(row.size, row.tamano, row.tamaño) || undefined,
     sku,
     role: asRole(row.role ?? row.tipo, name),
     origin: asOrigin(row.origin ?? row.origen, fallbackOrigin),
-    notes: String(row.notes ?? row.notas ?? '').trim() || undefined,
+    notes: field(row.notes, row.notas) || undefined,
     approxHex: /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toUpperCase() : undefined,
   }
   return item
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+
 export function parseCatalogJson(text: string): ImportResult {
   const errors: string[] = []
   let data: unknown
   try { data = JSON.parse(text) } catch { return { items: [], errors: ['El JSON no es válido.'] } }
-  const rows: Record<string, unknown>[] = []
+  const rows: unknown[] = []
   if (Array.isArray(data)) rows.push(...data)
-  else if (data && typeof data === 'object') {
-    const root = data as Record<string, unknown>
-    if (Array.isArray(root.items)) rows.push(...root.items as Record<string, unknown>[])
-    if (Array.isArray(root.inks)) rows.push(...root.inks as Record<string, unknown>[])
+  else if (isObject(data)) {
+    const root = data
+    if (Array.isArray(root.items)) rows.push(...root.items)
+    if (Array.isArray(root.inks)) rows.push(...root.inks)
     if (Array.isArray(root.solutions)) {
-      for (const row of root.solutions as Record<string, unknown>[]) rows.push({ ...row, role: 'diluyente' })
+      for (const row of root.solutions) rows.push(isObject(row) ? { ...row, role: 'diluyente' } : row)
     }
     if (Array.isArray(root.wishlist)) {
-      for (const row of root.wishlist as Record<string, unknown>[]) rows.push({ ...row, origin: 'wishlist' })
+      for (const row of root.wishlist) rows.push(isObject(row) ? { ...row, origin: 'wishlist' } : row)
     }
     if (!rows.length) errors.push('No se encontraron tintas en el JSON. Usa items, inks o el schema de la versión 1.')
+  } else {
+    errors.push('El JSON no tiene tintas: debe ser una lista o un objeto con items o inks.')
   }
-  const items: InventoryItem[] = []
-  for (const row of rows) {
-    const result = fromRow(row, 'imported')
-    if (typeof result === 'string') errors.push(result)
-    else items.push({ ...result, origin: result.origin === 'owned' ? 'imported' : result.origin })
+  return collect(rows.map((row, i) => fromRow(row, 'imported', i + 1)), errors)
+}
+
+/**
+ * Junta filas y errores. Dos filas con el mismo id (mismo SKU, o misma marca y nombre sin SKU) cuentan una
+ * vez y se avisa, para que «Importadas N tintas» diga la verdad.
+ */
+function collect(results: (InventoryItem | string)[], errors: string[]): ImportResult {
+  const byId = new Map<string, InventoryItem>()
+  for (const result of results) {
+    if (typeof result === 'string') {
+      errors.push(result)
+      continue
+    }
+    const item = { ...result, origin: result.origin === 'owned' ? 'imported' as const : result.origin }
+    if (byId.has(item.id)) errors.push(`«${item.brand} ${item.name}» aparece dos veces: se importa una.`)
+    byId.set(item.id, item)
   }
-  return { items, errors }
+  return { items: [...byId.values()], errors }
 }
 
 export function parseCatalogCsv(text: string): ImportResult {
@@ -70,16 +99,13 @@ export function parseCatalogCsv(text: string): ImportResult {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.trim())
   if (!lines.length) return { items: [], errors: ['El CSV está vacío.'] }
   const headers = splitCsvLine(lines[0]).map((h) => h.trim().toLowerCase())
-  const items: InventoryItem[] = []
-  for (const line of lines.slice(1)) {
+  const results = lines.slice(1).map((line, i) => {
     const cells = splitCsvLine(line)
     const row: Record<string, unknown> = {}
-    headers.forEach((header, i) => { row[header] = cells[i] ?? '' })
-    const result = fromRow(row, 'imported')
-    if (typeof result === 'string') errors.push(result)
-    else items.push({ ...result, origin: result.origin === 'owned' ? 'imported' : result.origin })
-  }
-  return { items, errors }
+    headers.forEach((header, j) => { row[header] = cells[j] ?? '' })
+    return fromRow(row, 'imported', i + 1)
+  })
+  return collect(results, errors)
 }
 
 export function parseCatalogFile(name: string, text: string): ImportResult {
@@ -105,10 +131,16 @@ function splitCsvLine(line: string): string[] {
   return out
 }
 
+const sameInk = (a: InventoryItem, b: InventoryItem) =>
+  !a.sku && !b.sku && a.brand.trim().toLowerCase() === b.brand.trim().toLowerCase() && a.name.trim().toLowerCase() === b.name.trim().toLowerCase()
+
 export function mergeInventory(base: InventoryItem[], incoming: InventoryItem[]): InventoryItem[] {
   const byId = new Map(base.map((item) => [item.id, item]))
-  for (const item of incoming) {
-    if (item.origin === 'wishlist') continue
+  for (const raw of incoming) {
+    if (raw.origin === 'wishlist') continue
+    // Una tinta sin SKU guardada antes con otro id (versiones anteriores: solo el nombre) se actualiza, no se duplica.
+    const previousId = byId.has(raw.id) ? raw.id : [...byId.values()].find((item) => sameInk(item, raw))?.id
+    const item = previousId && previousId !== raw.id ? { ...raw, id: previousId } : raw
     const previous = byId.get(item.id)
     if (previous?.origin === 'owned') {
       byId.set(item.id, { ...previous, notes: item.notes ?? previous.notes, approxHex: item.approxHex ?? previous.approxHex })

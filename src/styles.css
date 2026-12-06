@@ -6,6 +6,8 @@
   --card: #fffcf6;
   --readout: #f0ece3;
   --line: #d7cfc2;
+  /* B8 (WCAG 1.4.11): bordes de campos y botones con contraste ≥ 3:1 sobre #fff, la tarjeta y el fondo. */
+  --control-line: #8f8374;
   --muted: #625850;
   --ink: #241e19;
   --accent: #963b28;
@@ -30,7 +32,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   outline-offset: 3px;
 }
 a { color: var(--accent); }
-button, input:not([type=checkbox]), select { border: 1px solid var(--line); border-radius: 8px; }
+button, input:not([type=checkbox]), select { border: 1px solid var(--control-line); border-radius: 8px; }
 input:not([type=checkbox]), select {
   display: block;
   width: 100%;
@@ -208,12 +210,25 @@ label { font-weight: 600; }
 .suggestion-list button { min-height: 48px; padding: 8px 10px; text-align: left; }
 .suggestion-list strong, .wishlist-item strong { display: block; }
 .wishlist-box, .session-log-box { margin-top: 12px; padding: 12px; border: 1px dashed #b7a48b; border-radius: 9px; background: #fbf7f1; }
+/* B9: el desplegable «Registro de esta sesión» (y los de cada entrada) mide al menos 44 px de alto en táctil. */
+.session-log-box > summary, .wishlist-box > summary, .log-item summary { min-height: 44px; padding-block: 10px; }
+.log-more { margin-top: 8px; width: 100%; }
+.notice.soft { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; border-color: #d8b878; background: #fbf3df; color: #5b4211; }
+.notice.soft .button-row { flex-shrink: 0; }
+.notice.soft .quiet { min-width: 44px; min-height: 44px; }
+.backup { display: grid; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.backup h3 { margin: 0; font-size: 1rem; }
+.pending-note, .ink-row-note, .suggestion-mix { margin: 4px 0 6px; padding: 6px 9px; border: 1px solid #d8b878; background: #fbf3df; color: #5b4211; border-radius: 7px; font-size: .9rem; }
+.ink-row-note { margin-left: 36px; }
+.new-ink-color { display: grid; gap: 6px; align-content: start; }
+.new-ink-color input[type=color] { padding: 4px; }
+.new-ink-color:has(#new-ink-has-hex:not(:checked)) input[type=color] { opacity: .6; }
 .wishlist-box { border-color: #c4a15d; background: #f8f1e0; }
 .wishlist-box h3, .session-log-box h3 { font: 650 15px/1.3 system-ui, sans-serif; margin: 0 0 6px; }
 .wishlist-box ul, .session-log-box ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .wishlist-item, .log-item { display: grid; gap: 2px; }
 .wishlist-item a { display: inline-flex; align-items: center; min-height: 44px; }
-#session-log:not(:empty) + #session-log-empty { display: none; }
+#session-log:not(:empty) ~ #session-log-empty { display: none; }
 .status-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .status-buttons button { padding-inline: 2px; }
 .status-buttons [aria-pressed=true] { background: var(--accent-soft); border-color: #d9a58f; color: #713320; }

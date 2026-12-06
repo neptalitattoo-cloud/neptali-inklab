@@ -107,6 +107,9 @@ export function isRedInk(lab: Lab, families: readonly string[] = []): boolean {
   return chroma(lab) >= 25 && (hue >= 345 || hue < 50)
 }
 
+/** Leyenda de las muestras «Recién hecha» y «Sanada» (en pantalla y en el PNG de la carta, B14). */
+export const SIMULATION_NOTE = 'Recién hecha y sanada: simulación aproximada sobre piel clara.'
+
 export const ALLERGY_NOTE = 'Algunos pigmentos rojos causan más reacciones alérgicas; considera una prueba de parche.'
 export const EU_LABEL = 'Versión UE (Killer Ink DE)'
 

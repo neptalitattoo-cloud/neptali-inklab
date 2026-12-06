@@ -2,7 +2,7 @@ import { openDB } from 'idb'
 import type { DBSchema, IDBPDatabase } from 'idb'
 import { DEFAULT_CAMERA, PROJECT_VERSION } from './core/model'
 import type { Camera, Project, Settings } from './core/model'
-import type { InventoryItem } from './core/inventory'
+import { withoutDates, type InventoryItem } from './core/inventory'
 
 type StoredImage = { name: string; type: string; bytes: ArrayBuffer }
 type StoredAvailability = { unavailableIds: string[] }
@@ -27,17 +27,71 @@ interface InkLabDB extends DBSchema {
 
 const assetId = () => crypto.getRandomValues(new Uint32Array(4)).join('-')
 
+/** Qué cambió en otra pestaña (B17): el proyecto o las tintas. */
+export type ExternalChange = 'proyecto' | 'tintas' | 'version'
+
+/**
+ * Pide al navegador que no borre el almacenamiento de esta web (A1). Safari (ITP) puede borrar los datos de
+ * una web tras 7 días sin visitarla si no es persistente. Devuelve true si ya lo era o lo concede, false si
+ * lo niega y undefined si el navegador no lo permite. Nunca lanza.
+ */
+export async function requestPersistentStorage(storage: StorageManager | undefined = globalThis.navigator?.storage): Promise<boolean | undefined> {
+  try {
+    if (!storage?.persist) return undefined
+    if (await storage.persisted?.()) return true
+    return await storage.persist()
+  } catch {
+    return undefined
+  }
+}
+
 export class ProjectStore {
   private database?: ReturnType<typeof openDB<InkLabDB>>
   private lastWrite: Promise<unknown> = Promise.resolve()
   private lastProjectWrite = this.lastWrite
   private readonly imageBytes = new WeakMap<Blob, ArrayBuffer>()
   private savedAssets?: Pick<Project, 'original' | 'map'> & { assetId: string }
+  private readonly tab = assetId()
+  private channel?: BroadcastChannel
+  private readonly listeners = new Set<(change: ExternalChange) => void>()
 
-  constructor(private readonly name = 'neptali-inklab') {}
+  constructor(private readonly name = 'neptali-inklab') {
+    // B17: con dos pestañas abiertas, cada una avisa a las demás cuando guarda (gana la última que escribe).
+    try {
+      if (typeof BroadcastChannel === 'function') {
+        this.channel = new BroadcastChannel(name)
+        this.channel.onmessage = ({ data }: MessageEvent<{ tab?: string; change?: ExternalChange }>) => {
+          if (data?.tab && data.tab !== this.tab && data.change) this.emit(data.change)
+        }
+      }
+    } catch {
+      this.channel = undefined
+    }
+  }
+
+  /** Avisos de cambios hechos en otra pestaña (o de una versión nueva de la base que pide cerrar esta). */
+  onExternalChange(listener: (change: ExternalChange) => void) {
+    this.listeners.add(listener)
+  }
+
+  private emit(change: ExternalChange) {
+    for (const listener of this.listeners) listener(change)
+  }
+
+  private announce(change: ExternalChange) {
+    try { this.channel?.postMessage({ tab: this.tab, change }) } catch { /* La pestaña se está cerrando. */ }
+  }
 
   private get db() {
     return this.database ??= openDB<InkLabDB>(this.name, 4, {
+      // Otra pestaña abre una versión más nueva de la base: se cierra esta conexión para no bloquearla y
+      // se avisa (habrá que recargar para seguir guardando).
+      blocking: () => {
+        void this.database?.then((db) => db.close()).catch(() => {})
+        this.database = undefined
+        this.emit('version')
+      },
+      terminated: () => { this.database = undefined },
       upgrade(db, oldVersion, _newVersion, tx) {
         if (oldVersion < 1) db.createObjectStore('projects')
         if (oldVersion < 2 && !db.objectStoreNames.contains('camera')) db.createObjectStore('camera')
@@ -92,11 +146,21 @@ export class ProjectStore {
       camera: camera ?? DEFAULT_CAMERA,
       settings: { ...project.settings, minAreaMm2: project.settings.minAreaMm2 ?? 0 },
       log: project.log ?? [],
+      // Proyectos anteriores: las tintas propias traían `fecha` (de compra). Ya no se usa ni se muestra.
+      customInks: (project.customInks ?? []).map(withoutDates),
     }
   }
 
   save(project: Project | null): Promise<unknown> {
     this.lastProjectWrite = this.enqueueWrite(async (db) => {
+      await this.writeProject(db, project)
+      this.announce('proyecto')
+    })
+    return this.lastProjectWrite
+  }
+
+  private async writeProject(db: IDBPDatabase<InkLabDB>, project: Project | null) {
+    { // Bloque conservado de la versión anterior (antes era el cuerpo de save()).
       if (!project) {
         const tx = db.transaction(['projects', 'projectAssets', 'camera'], 'readwrite')
         await Promise.all([
@@ -141,8 +205,7 @@ export class ProjectStore {
         tx.done,
       ])
       this.savedAssets = { original, map, assetId: id }
-    })
-    return this.lastProjectWrite
+    }
   }
 
   saveCamera(camera: Camera): Promise<unknown> {
@@ -162,11 +225,15 @@ export class ProjectStore {
   async loadInventory(): Promise<InventoryItem[]> {
     await this.lastWrite.catch(() => {})
     const stored = await (await this.db).get('inventory', 'extras')
-    return Array.isArray(stored) ? stored : []
+    // Versiones anteriores podían guardar fechas (`purchased`, `date`, `fecha`): se quitan al leer.
+    return Array.isArray(stored) ? stored.map(withoutDates) : []
   }
 
   saveInventory(items: InventoryItem[]): Promise<unknown> {
-    return this.enqueueWrite((db) => db.put('inventory', items, 'extras'))
+    return this.enqueueWrite(async (db) => {
+      await db.put('inventory', items.map(withoutDates), 'extras')
+      this.announce('tintas')
+    })
   }
 
   async loadUnavailableInks(): Promise<Set<string>> {
@@ -177,7 +244,10 @@ export class ProjectStore {
 
   saveUnavailableInks(ids: ReadonlySet<string>): Promise<unknown> {
     const unavailableIds = [...ids]
-    return this.enqueueWrite((db) => db.put('inventory', { unavailableIds }, 'availability'))
+    return this.enqueueWrite(async (db) => {
+      await db.put('inventory', { unavailableIds }, 'availability')
+      this.announce('tintas')
+    })
   }
 
   private enqueueWrite(write: (db: IDBPDatabase<InkLabDB>) => Promise<unknown>) {
