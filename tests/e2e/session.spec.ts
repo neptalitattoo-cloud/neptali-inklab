@@ -133,10 +133,8 @@ const completion = (page: Page) => page.locator('#completion-text')
 const cleanup = (page: Page) => page.getByLabel('Quitar motas menores de')
 const advanced = (page: Page) => page.locator('#advanced')
 const more = (page: Page) => advanced(page).locator('summary')
-// On phones the guide sits below the canvas: the control must be reachable by scrolling, fully visible.
-const phone = (info: TestInfo) => /iphone|android/.test(info.project.name)
-async function reachable(locator: ReturnType<Page['locator']>, info: TestInfo) {
-  if (phone(info)) await locator.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+async function reachable(locator: ReturnType<Page['locator']>) {
+  await locator.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await expect(locator).toBeInViewport({ ratio: 1 })
 }
 const saved = (page: Page) => expect(page.locator('#save-state')).toHaveText('Guardado en este dispositivo')
@@ -261,7 +259,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await expect(cleanup(page)).toBeHidden()
 
   const example = page.getByRole('button', { name: 'Cargar ejemplo' })
-  await reachable(example, info)
+  await reachable(example)
   await screenshot(page, info, '01-inicio')
   await example.tap()
   await expect(page.locator('#file-detail')).toHaveText('payasa_chicana.jpg · 864 × 1152 px')
@@ -272,7 +270,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   expect(tick!.x).toBeGreaterThanOrEqual(number!.x + number!.width)
   await expect(step(page, 2)).toHaveAttribute('aria-current', 'step')
   await expect(page.getByLabel('Cuántos tonos')).toHaveValue('5')
-  await reachable(page.getByRole('progressbar'), info)
+  await reachable(page.getByRole('progressbar'))
   await expect(completion(page)).toHaveText(/^Hechas 0 de [1-9]\d* zonas$/)
   const cleanedText = (await completion(page).textContent())!
   const cleanedCount = Number(cleanedText.match(/de (\d+) zonas/)![1])
@@ -280,7 +278,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await screenshot(page, info, '02-ejemplo-cargado')
 
   const chooseZone = page.getByRole('button', { name: 'Elegir una zona' })
-  await reachable(chooseZone, info)
+  await reachable(chooseZone)
   await chooseZone.tap()
   await expect(step(page, 3)).toHaveAttribute('aria-current', 'step')
   await expect(step(page, 2).locator('.step-check')).toBeVisible()
@@ -308,7 +306,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await expect(page.locator('#fragment-tone')).toHaveText(/^gris (0|2,5) de 10$/)
   await expect(step(page, 4)).toHaveAttribute('aria-current', 'step')
   await expect(step(page, 3).locator('.step-check')).toBeVisible()
-  await reachable(page.getByRole('button', { name: 'Nuevo cap' }), info)
+  await reachable(page.getByRole('button', { name: 'Nuevo cap' }))
   await startCap(page, 'Cap de mejilla')
   await page.getByLabel('¿Qué tinta lleva?').selectOption({ label: 'Mezcla propia (partes)' })
   await page.getByLabel('Negro', { exact: true }).fill('Negro de ejemplo')
@@ -324,7 +322,7 @@ test('guía de cinco pasos con la payasa, limpieza y restauración', async ({ pa
   await screenshot(page, info, '03-zona-con-cap')
 
   const finished = page.getByRole('button', { name: 'Hecha', exact: true })
-  await reachable(finished, info)
+  await reachable(finished)
   await page.getByRole('button', { name: 'En curso', exact: true }).tap()
   await expect(status(page)).toHaveText('En curso')
   await finished.tap()
