@@ -248,11 +248,11 @@ function ownCard(item: InventoryItem, hex: string, lab: Lab, target: Lab, match:
   const fromKillerInk = item.origin === 'owned' || addedFromCatalog(item)
   const color = hex.toUpperCase()
   const confidence = localConfidence(item, color)
-  const ownSource: CardSource = fromKillerInk || confidence ? 'estimado' : 'propia'
+  const ownSource: CardSource = localColorSource(item, fromKillerInk, confidence)
   const red = isHeavyFlow(item) || isRedInk(lab, match?.families)
   if (match) {
     const card: InkCard = { ...catalogCard(match, target, 'propia', lab, color), name: item.name, brand: item.brand, itemId: item.id, assigned, red }
-    if (color !== match.approxHex) {
+    if (item.hexSource === 'propia' || color !== match.approxHex) {
       card.source = ownSource
       card.sourceUrl = null
       card.confidence = confidence
@@ -274,6 +274,13 @@ function ownCard(item: InventoryItem, hex: string, lab: Lab, target: Lab, match:
     shopUrl: httpUrl(item.searchUrl) ?? (fromKillerInk ? KILLER_INK_SEARCH + encodeURIComponent(`${item.brand} ${item.name}`) : undefined),
     itemId: item.id, assigned, ...confidence && { confidence }, ...swatches(lab),
   }
+}
+
+function localColorSource(
+  item: InventoryItem, fromKillerInk = item.origin === 'owned' || addedFromCatalog(item),
+  confidence = item.approxHex && localConfidence(item, item.approxHex),
+): CardSource {
+  return item.hexSource !== 'propia' && (fromKillerInk || confidence) ? 'estimado' : 'propia'
 }
 
 const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -448,6 +455,7 @@ export function itemFromCatalog(ink: CatalogInk): InventoryItem {
   return {
     id: 'cat-' + ink.id, brand: ink.brand, name: ink.name, size: ink.size, role: catalogRole(ink), origin: 'manual',
     approxHex: ink.approxHex, searchUrl: httpUrl(ink.productUrl) ?? httpUrl(ink.searchUrl) ?? undefined, catalogId: ink.id,
+    fromCatalog: true, hexSource: 'catalogo',
   }
 }
 
@@ -489,16 +497,21 @@ export function inkRows(catalog: readonly CatalogInk[], items: readonly Inventor
   const mine = withCatalogReferences(items, catalog).filter(({ origin }) => origin !== 'wishlist')
   const byCatalogId = new Map(mine.filter(({ catalogId }) => catalogId).map((item) => [item.catalogId!, item]))
   const byKey = new Map<string, InventoryItem>()
-  for (const item of mine) if (!byKey.has(inkKey(item.brand, item.name))) byKey.set(inkKey(item.brand, item.name), item)
+  for (const item of mine) {
+    if (item.catalogId) continue
+    const key = inkKey(item.brand, item.name)
+    if (!byKey.has(key)) byKey.set(key, item)
+  }
   const used = new Set<string>()
   const rows: InkRow[] = catalog.map((ink) => {
     const item = byCatalogId.get(ink.id) ?? byKey.get(inkKey(ink.brand, ink.name))
     if (item) used.add(item.id)
     // Un bote propio con otro color (tabla a mano, color indicado por ti) muestra el suyo, sin la fuente del catálogo.
-    const own = item?.approxHex && item.approxHex.toUpperCase() !== ink.approxHex ? item.approxHex.toUpperCase() : undefined
+    const own = item?.approxHex && (item.hexSource === 'propia' || item.approxHex.toUpperCase() !== ink.approxHex)
+      ? item.approxHex.toUpperCase() : undefined
     return {
       key: ink.id, name: ink.name, brand: ink.brand, line: ink.line, hex: own ?? ink.approxHex,
-      source: own ? (item!.origin === 'owned' || addedFromCatalog(item!) ? 'estimado' : 'propia') : ink.source,
+      source: own ? localColorSource(item!) : ink.source,
       owned: !!item, locked: !!item && lockedIds.has(item.id), catalog: ink, item, note: own ? undefined : ink.note,
     }
   })
@@ -506,7 +519,7 @@ export function inkRows(catalog: readonly CatalogInk[], items: readonly Inventor
     if (used.has(item.id)) continue
     rows.push({
       key: item.id, name: item.name, brand: item.brand, hex: item.approxHex,
-      source: item.origin === 'owned' || addedFromCatalog(item) || (item.approxHex && localConfidence(item, item.approxHex)) ? 'estimado' : 'propia',
+      source: localColorSource(item),
       owned: true, locked: lockedIds.has(item.id), item,
     })
   }

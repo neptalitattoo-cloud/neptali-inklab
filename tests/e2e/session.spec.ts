@@ -2482,6 +2482,30 @@ test('Heavy Flow aparece como rojo propio estimado y con nota de alergia', async
   await expect(row).not.toContainText(/por confirmar/i)
 })
 
+test('las copias antiguas con un extra que comparte id conservan el bote del pedido al reabrir', async ({ page }) => {
+  await open(page)
+  page.on('dialog', (dialog) => void dialog.accept())
+  for (const { file, hex, label, allergy } of [
+    { file: 'heavy-flow-pedido', hex: '#C21F2E', label: 'Heavy Flow', allergy: true },
+    { file: 'eclipse-black-pedido', hex: '#151515', label: 'Black Tattoofarbe', allergy: false },
+  ]) {
+    await page.locator('#project-file').setInputFiles(path.resolve('tests/fixtures/a980a6c-' + file + '.json'))
+    await expect(page.locator('#file-detail')).toContainText(file + '.png')
+    await saved(page)
+    await page.reload()
+    await expect(page.locator('#file-detail')).toContainText(file + '.png')
+    await expect(status(page)).toHaveText('Hecha')
+    await expect(cap(page)).toHaveValue('cap-1')
+    const card = page.locator('#cards-list .ink-card[data-kind=propia]').filter({ hasText: 'Tu elección' })
+    await expect(card).toHaveAttribute('data-hex', hex)
+    await expect(card).toContainText(label)
+    await expect(card.locator('.ink-note.allergy')).toHaveCount(allergy ? 1 : 0)
+    await expect(page.locator('#session-log')).toContainText(label)
+    await expect(page.locator('#session-log')).not.toContainText('color por confirmar')
+    await step(page, 1).tap()
+  }
+})
+
 test('Heavy Flow conserva la elección y la receta al importar una colisión, desmarcar el bote y reabrir', async ({ page }) => {
   const image = new PNG({ width: 80, height: 80 })
   for (let i = 0; i < image.data.length; i += 4) image.data.set(i < image.data.length / 2 ? [194, 31, 46, 255] : [196, 118, 23, 255], i)

@@ -260,6 +260,7 @@ export function fromForm(): InventoryItem {
 export function manualItem(fields: { brand: string; name: string; size?: string; sku?: string; notes?: string; approxHex?: string }): InventoryItem {
   const { brand, name, size, sku, notes } = fields
   const hex = fields.approxHex?.toUpperCase() ?? ''
+  const approxHex = /^#[0-9A-F]{6}$/.test(hex) ? hex : undefined
   const role = roleFromName(name)
   // Heavy Flow (Quantum) es roja: sin color indicado toma su rojo estimado (resolveKnownInk).
   return resolveKnownInk({
@@ -270,9 +271,11 @@ export function manualItem(fields: { brand: string; name: string; size?: string;
     sku,
     role,
     origin: 'manual',
+    fromCatalog: false,
     notes,
     // Sin color indicado no se inventa ninguno: un negro o un blanco usa REFERENCE_HEX (ink-color.ts).
-    approxHex: /^#[0-9A-F]{6}$/.test(hex) ? hex : undefined,
+    approxHex,
+    ...approxHex && { hexSource: 'propia' },
   })
 }
 

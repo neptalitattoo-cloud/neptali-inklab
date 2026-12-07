@@ -219,7 +219,8 @@ export function filterCatalog(catalog: readonly CatalogInk[], excluded: Readonly
  */
 export function ownedCatalogMatch(ink: CatalogInk, items: readonly InventoryItem[]): InventoryItem | undefined {
   const key = inkKey(ink.brand, ink.name)
-  return items.find((item) => item.origin !== 'wishlist' && (item.catalogId === ink.id || inkKey(item.brand, item.name) === key))
+  return items.find((item) => item.origin !== 'wishlist' && item.catalogId === ink.id)
+    ?? items.find((item) => item.origin !== 'wishlist' && !item.catalogId && inkKey(item.brand, item.name) === key)
 }
 
 // ---------------------------------------------------------------- colores de tintas propias
@@ -238,7 +239,7 @@ export function catalogByKey(catalog: readonly CatalogInk[]): Map<string, Catalo
 export function catalogMatch(
   item: InventoryItem, byId: ReadonlyMap<string, CatalogInk>, byKey: ReadonlyMap<string, CatalogInk>,
 ): CatalogInk | undefined {
-  return (item.catalogId ? byId.get(item.catalogId) : undefined) ?? byKey.get(inkKey(item.brand, item.name))
+  return item.catalogId ? byId.get(item.catalogId) : byKey.get(inkKey(item.brand, item.name))
 }
 
 /**
@@ -251,6 +252,7 @@ export function catalogMatch(
  */
 export function catalogHexFor(item: InventoryItem, match: CatalogInk | undefined): string | undefined {
   if (!match || item.origin === 'wishlist' || item.role === 'diluyente') return
+  if (item.approxHex && item.hexSource === 'propia') return
   if (item.approxHex && item.approxHex !== HEAVY_FLOW_HEX && isHeavyFlow(item)) return
   const takes = !item.approxHex || (addedFromCatalog(item) && item.catalogId === match.id) ||
     (item.origin === 'owned' && match.source !== 'estimado')
@@ -288,7 +290,7 @@ function computeReferences(items: readonly InventoryItem[], catalog: readonly Ca
   const result = items.map((item) => {
     const match = catalogMatch(item, byId, byKey)
     const hex = catalogHexFor(item, match)
-    const reference = hex && hex !== item.approxHex ? { ...item, approxHex: hex } : item
+    const reference = hex && hex !== item.approxHex ? { ...item, approxHex: hex, hexSource: 'catalogo' as const } : item
     changed ||= reference !== item
     return reference
   })
@@ -424,7 +426,7 @@ export function catalogCandidates(
 ): CatalogCandidate[] {
   const owned = ownedBottles(withCatalogReferences(items, catalog))
   const mine = [...items, ...inventory].filter(({ origin }) => origin !== 'wishlist')
-  const keys = new Set(mine.map((item) => inkKey(item.brand, item.name)))
+  const keys = new Set(mine.filter(({ catalogId }) => !catalogId).map((item) => inkKey(item.brand, item.name)))
   const ids = new Set(mine.map(({ catalogId }) => catalogId))
   return [
     ...owned.map(({ item, hex, lab }) => ({

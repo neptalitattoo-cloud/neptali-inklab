@@ -6,19 +6,21 @@ import 'fake-indexeddb/auto'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import catalogSource from '../src/core/catalogo-killer-ink-completo.json'
-import { ALLERGY_NOTE, buildZoneCards, cardNotes, itemFromCatalog, sourceText } from '../src/core/cards'
+import { ALLERGY_NOTE, buildZoneCards, cardNotes, inkRows, itemFromCatalog, sourceText } from '../src/core/cards'
 import { hexToRgb, rgbToLab } from '../src/core/color-space'
-import { compareLayers, layerAssignments, minePick, parseCatalog, withCatalogReferences } from '../src/core/compare'
+import { catalogCandidates, compareLayers, layerAssignments, minePick, ownedCatalogMatch, parseCatalog, withCatalogReferences } from '../src/core/compare'
 import { mergeInventoryIds, parseCatalogCsv, parseCatalogJson, remapProjectInks } from '../src/core/import-catalog'
 import {
-  HEAVY_FLOW_HEX, HEAVY_FLOW_ID, idFromSku, inventoryItems, OWNED_ITEMS, restoreInkLabels, restoreInventoryItem, type InventoryItem,
+  HEAVY_FLOW_HEX, HEAVY_FLOW_ID, idFromSku, inventoryItems, itemLabel, OWNED_ITEMS, restoreInkLabels, restoreInventoryItem, type InventoryItem,
 } from '../src/core/inventory'
 import { DEFAULT_SETTINGS, PROJECT_VERSION, type FragmentMap, type PaletteEntry, type Project } from '../src/core/model'
 import { applicationOrder } from '../src/core/order'
 import { decodeProjectFile, encodeProjectFile } from '../src/core/project-file'
 import { recommendLayerInks } from '../src/core/recommend'
-import { buildMap } from '../src/core/segment'
+import { buildMap, segment } from '../src/core/segment'
 import { ProjectStore } from '../src/persistence'
+import eclipseBackup from './fixtures/a980a6c-eclipse-black-pedido.json'
+import heavyFlowBackup from './fixtures/a980a6c-heavy-flow-pedido.json'
 
 const catalog = parseCatalog(catalogSource)
 const references = withCatalogReferences(OWNED_ITEMS, catalog)
@@ -27,8 +29,8 @@ const unionBlack = OWNED_ITEMS.find(({ name }) => /union black/i.test(name))!
 const color = (hex: string): Extract<PaletteEntry, { kind: 'color' }> => ({ kind: 'color', hex, lab: rgbToLab(...hexToRgb(hex)) })
 
 function mapOf(entries: PaletteEntry[]): FragmentMap {
-  const data = Uint8ClampedArray.from(entries.flatMap(({ hex }) => [...hexToRgb(hex), 255, ...hexToRgb(hex), 255]))
-  return buildMap({ data, width: entries.length * 2, height: 1 }, 'color', { ...DEFAULT_SETTINGS, colorLimit: 40, minAreaMm2: 0 }, 7)
+  const indices = Int8Array.from(entries.flatMap((_, index) => [index, index]))
+  return segment({ indices, palette: entries }, indices.length, 1, 7)
 }
 
 /** Heavy Flow tal como la guardaba el importador de 20067eb: sin SKU, id por el nombre y rol negro. */
@@ -86,19 +88,29 @@ describe('Hallazgo 1: Heavy Flow sin SKU de inventarios y proyectos antiguos', (
     expect(own).toMatchObject({ role: 'color', approxHex: '#A01828' })
   })
 
-  it('reconoce catalogId en fichas con nombre local y respeta el approxHex CSV sin atribuirles versión UE', () => {
+  it('reconoce Heavy Flow por catalogId aunque la ficha JSON tenga un nombre local', () => {
     const [json] = parseCatalogJson('[{"brand":"Quantum","name":"Mi bote","role":"negro","catalogId":"ki-quantum-heavy-flow"}]').items
-    const [csv] = parseCatalogCsv('Marca,Nombre,role, CatalogId , ApproxHex \nQuantum,Mi bote,negro,ki-quantum-heavy-flow,#a01828').items
     expect(json).toMatchObject({ catalogId: 'ki-quantum-heavy-flow', role: 'color', approxHex: HEAVY_FLOW_HEX })
-    expect(csv).toMatchObject({ catalogId: 'ki-quantum-heavy-flow', role: 'color', approxHex: '#A01828' })
-    const map = mapOf([color('#A01828')])
-    const marked = itemFromCatalog(catalog.find(({ id }) => id === csv.catalogId)!)
-    const { items: merged } = mergeInventoryIds([marked], [csv])
-    expect(withCatalogReferences(merged, catalog)[0].approxHex).toBe('#A01828')
+  })
+
+  it.each([
+    ['ki-quantum-heavy-flow', 'negro', '#A01828'],
+    ['ki-quantum-firestarter', 'color', '#A01828'],
+    ['ki-quantum-heavy-flow', 'color', HEAVY_FLOW_HEX],
+  ])('mantiene el color propio de %s al fusionar con una ficha de Mis tintas (%s, %s)', async (catalogId, role, hex) => {
+    const [csv] = parseCatalogCsv(`Marca,Nombre,role, CatalogId , ApproxHex \nQuantum,Mi bote,${role},${catalogId},${hex.toLowerCase()}`).items
+    expect(csv).toMatchObject({ catalogId, role: 'color', approxHex: hex })
+    const marked = itemFromCatalog(catalog.find(({ id }) => id === catalogId)!)
+    const { items } = mergeInventoryIds([marked], [csv])
+    expect(items).toMatchObject([{ id: marked.id, origin: 'imported', fromCatalog: false, hexSource: 'propia' }])
+    const { extras: merged } = decodeProjectFile(await encodeProjectFile(project(), items))
+    expect(withCatalogReferences(merged, catalog)[0].approxHex).toBe(hex)
+    const map = mapOf([color(hex)])
     for (const source of [[], catalog]) {
-      const [zone] = buildZoneCards({ rows: applicationOrder(map), map, items: [csv], catalog: source })
-      expect(zone.own).toMatchObject({ name: 'Mi bote', hex: '#A01828', source: 'propia', euVersion: false, red: true })
-      expect(zone.buy?.catalogId).not.toBe(csv.catalogId)
+      const [zone] = buildZoneCards({ rows: applicationOrder(map), map, items: merged, catalog: source })
+      expect(zone.own).toMatchObject({ itemId: marked.id, name: 'Mi bote', hex, source: 'propia', euVersion: false, red: true, reach: 'añadida' })
+      expect(sourceText(zone.own!)).toBe('Color indicado por ti (aprox.)')
+      expect(zone.buy?.catalogId).not.toBe(catalogId)
     }
   })
 
@@ -239,6 +251,113 @@ describe('Hallazgo 2: importar un proyecto cuyas tintas se fusionan con otro id 
   })
 })
 
+describe('Copias históricas con ids que colisionan con botes del pedido', () => {
+  // Las dos copias fueron exportadas en a980a6c. El extra negro lo creó el importador de 20067eb.
+  it.each([
+    { file: heavyFlowBackup, brand: 'Quantum Gold Label', hex: HEAVY_FLOW_HEX, red: true },
+    { file: eclipseBackup, brand: 'Eclipse', hex: '#151515', red: false },
+  ])('mantiene la elección de $brand después de importar, guardar y reabrir', async ({ file, brand, hex, red }) => {
+    const text = JSON.stringify(file)
+    const { project: original, extras } = decodeProjectFile(text)
+    const [extra] = extras
+    const originalId = file.project.caps[0].inkId
+    const zoneId = original.selectedId!
+    const label = file.project.progress['F-0001'].assignment.label.replace(' · color por confirmar', '')
+    expect(extra).toMatchObject({ id: originalId, brand: 'Estudio' })
+
+    const merged = mergeInventoryIds([], extras)
+    expect(merged.ids.has(originalId)).toBe(false)
+    expect(merged.items).toMatchObject([{ ...extra, id: originalId + '-2' }])
+    expect(mergeInventoryIds(merged.items, extras)).toEqual(merged)
+    expect(mergeInventoryIds(extras, extras)).toEqual(merged)
+    const storeName = 'pedido-colision-' + originalId
+    await new ProjectStore(storeName).save(remapProjectInks(original, merged.ids), merged.items)
+
+    const store = new ProjectStore(storeName)
+    const back = (await store.load())!
+    const items = inventoryItems(await store.loadInventory())
+    expect(back.caps[0]).toMatchObject({ id: 'cap-1', inkId: originalId })
+    expect(back.progress[zoneId]).toMatchObject({ capId: 'cap-1', assignment: { itemId: originalId, label, origin: 'owned' } })
+    expect(back.log[0]).toMatchObject({ tinta: label, fragmentId: zoneId })
+    expect(back.log[1]).toMatchObject({ ink: { label, components: [{ id: originalId, parts: 1 }] } })
+    const rows = applicationOrder(back.map)
+    const assignments = layerAssignments(rows, back.map, back.log, back.progress)
+    for (const source of [[], catalog]) {
+      const options = { rows, map: back.map, items, catalog: source, assignments }
+      const [zone] = buildZoneCards(options)
+      const [layer] = compareLayers(options)
+      expect(zone.own).toMatchObject({ itemId: originalId, brand, hex, red, assigned: true })
+      expect(layer.mine).toMatchObject({ brand, hex, assigned: true })
+      expect(cardNotes(zone, zone.own!).includes(ALLERGY_NOTE)).toBe(red)
+    }
+  })
+
+  it('traduce el id de un extra repetido al destino de la primera ficha visible', () => {
+    const visible = { ...legacyImported, brand: 'Estudio', name: 'Negro', sku: 'NEGRO-30' }
+    const hidden = { ...legacyImported, brand: 'Estudio', name: 'Blanco', sku: 'BLANCO-30', role: 'blanco' } as const
+    const merged = mergeInventoryIds([legacyImported], [visible, hidden])
+    expect(merged.ids.get(legacyImported.id)).toBe(legacyImported.id + '-2')
+    expect(merged.items).toMatchObject([legacyImported, { ...visible, id: legacyImported.id + '-2' }, { ...hidden, id: legacyImported.id + '-3' }])
+    expect(mergeInventoryIds(merged.items, [visible, hidden])).toEqual(merged)
+  })
+})
+
+describe('Identidad del producto y presentación', () => {
+  it('conserva los SKU Q30 y Q15 y los dos caps al reabrir la fusión', async () => {
+    const { items, errors } = parseCatalogCsv('marca,nombre,catalogId,sku,size,hex\nQuantum,Mi 30 ml,ki-quantum-heavy-flow,Q30,30ml,#A01828\nQuantum,Mi 15 ml,ki-quantum-heavy-flow,Q15,15ml,#431A20')
+    expect(errors).toEqual([])
+    expect(items).toHaveLength(2)
+    const original = project()
+    original.caps = items.map(({ id, sku }, index) => ({ id: 'cap-' + (index + 1), name: sku!, fillMl: 0.8, capacityMl: 1, inkId: id }))
+    const file = decodeProjectFile(await encodeProjectFile(original, [items[1]]))
+    const merged = mergeInventoryIds([items[0]], file.extras)
+    await new ProjectStore('presentaciones-heavy-flow').save(remapProjectInks(file.project, merged.ids), merged.items)
+    const store = new ProjectStore('presentaciones-heavy-flow')
+    const back = (await store.load())!
+    const bottles = await store.loadInventory()
+    expect(bottles).toEqual(items)
+    expect(back.caps.map((cap) => 'inkId' in cap && bottles.find(({ id }) => id === cap.inkId))).toMatchObject([
+      { id: 'ink-q30', sku: 'Q30', size: '30ml', approxHex: '#A01828' },
+      { id: 'ink-q15', sku: 'Q15', size: '15ml', approxHex: '#431A20' },
+    ])
+    expect(mergeInventoryIds(bottles, items).items).toEqual(bottles)
+  })
+
+  it('distingue dos productos sin SKU con el mismo nombre local', () => {
+    const { items, errors } = parseCatalogCsv('marca,nombre,catalogId,hex\nQuantum,Mi bote,ki-quantum-heavy-flow,#A01828\nQuantum,Mi bote,ki-quantum-cherry-pie,#431A20')
+    expect(errors).toEqual([])
+    expect(items).toMatchObject([{ catalogId: 'ki-quantum-heavy-flow' }, { catalogId: 'ki-quantum-cherry-pie' }])
+    expect(new Set(items.map(({ id }) => id)).size).toBe(2)
+    expect(mergeInventoryIds([], items).items).toEqual(items)
+  })
+
+  it('la ficha Lining Black conserva su color y su carta cuando se llama Heavy Flow', () => {
+    const [item] = parseCatalogCsv('brand,name,catalogId,sku,role,hex\nQuantum,Heavy Flow,ki-quantum-lining-black,QUAGL-LININGBLACK,negro,#141414').items
+    expect(item).toMatchObject({ role: 'negro', approxHex: '#141414' })
+    for (const source of [[], catalog]) {
+      const items = withCatalogReferences([item], source)
+      const black = color('#141414')
+      expect(recommendLayerInks(black, items).matches[0]?.components).toMatchObject([{ id: item.id }])
+      expect(recommendLayerInks(color('#C21F2E'), items).matches).toHaveLength(0)
+      const map = mapOf([black])
+      const [zone] = buildZoneCards({ rows: applicationOrder(map), map, items, catalog: source })
+      expect(zone.own).toMatchObject({ name: 'Heavy Flow', hex: '#141414', red: false })
+      expect(cardNotes(zone, zone.own!)).not.toContain(ALLERGY_NOTE)
+      if (source.length) expect(zone.own?.catalogId).toBe('ki-quantum-lining-black')
+    }
+  })
+
+  it('tener Cherry Pie con el nombre local Firestarter solo marca Cherry Pie como propia', () => {
+    const cherry = itemFromCatalog(catalog.find(({ id }) => id === 'ki-quantum-cherry-pie')!)
+    const firestarter = catalog.find(({ id }) => id === 'ki-quantum-firestarter')!
+    const items = [{ ...cherry, name: 'Firestarter' }]
+    const rows = inkRows([firestarter, ...catalog.filter(({ id }) => id === cherry.catalogId)], items, [])
+    expect(rows).toMatchObject([{ key: firestarter.id, owned: false }, { key: cherry.catalogId, owned: true }])
+    expect(ownedCatalogMatch(firestarter, items)).toBeUndefined()
+    expect(catalogCandidates([firestarter], items).find(({ catalog }) => catalog?.id === firestarter.id)).toMatchObject({ owned: false })
+  })
+})
+
 describe('Hallazgo 3: un bote propio desmarcado hoy nunca sale «Por comprar»', () => {
   const firestarter: InventoryItem = { id: 'ink-quantum-gold-label-firestarter', brand: 'Quantum Gold Label', name: 'Firestarter', role: 'color', origin: 'manual', approxHex: '#8F1627' }
   const map = mapOf([color('#C21F2E')])
@@ -362,14 +481,18 @@ describe('Hallazgo 5: el recorte « · color por confirmar» solo en etiquetas h
     const legacy = 'Quantum Gold Label Heavy Flow · color por confirmar'
     const otherLabel = 'Quantum Heavy Flow Azul · color por confirmar'
     const other = { ...legacyImported, id: 'ink-heavy-flow-azul', name: 'Heavy Flow Azul', role: 'color' } as const
+    const sized = { ...legacyImported, id: 'ink-heavy-flow-30-ml', name: 'Heavy Flow 30 ml', size: '30ml' }
+    const localSku = { ...legacyImported, id: 'ink-local-30', sku: 'LOCAL-30', size: '30ml' }
+    const fullLabels = [itemLabel(sized), itemLabel(localSku)]
     snapshot.progress[id] = { status: 'hecho', assignment: { kind: 'bote', itemId: legacyImported.id, label: legacy, at } }
     snapshot.log = [
       { at, action: 'hecho', layer: 1, hex: HEAVY_FLOW_HEX, zoneIds: [id], ink: { label: 'Mi bote · color por confirmar', components: [{ id: legacyImported.id, parts: 1 }] } },
       { at, action: 'hecho', layer: 2, hex: '#143266', zoneIds: [], ink: { label: legacy, components: [{ id: other.id, parts: 1 }] } },
       { at, fragmentId: id, zona: 'Zona 1', tinta: otherLabel, kind: 'bote' },
       { at, fragmentId: id, zona: 'Zona 1', tinta: 'Heavy Flow · color por confirmar', kind: 'bote' },
+      ...fullLabels.map((label) => ({ at, fragmentId: id, zona: 'Zona 1', tinta: label + ' · color por confirmar', kind: 'bote' as const })),
     ]
-    const extras = [legacyImported, other]
+    const extras = [legacyImported, other, sized, localSku]
     await new ProjectStore('heavy-flow-etiquetas').save(snapshot, extras)
     const reopened = (await new ProjectStore('heavy-flow-etiquetas').load())!
     const { project: decoded } = decodeProjectFile(await encodeProjectFile(snapshot, extras))
@@ -377,7 +500,7 @@ describe('Hallazgo 5: el recorte « · color por confirmar» solo en etiquetas h
     expect(reopened.progress).toEqual(decoded.progress)
     expect(reopened.progress[id].assignment?.label).toBe('Quantum Gold Label Heavy Flow')
     expect(reopened.log.map((entry) => entry.action ? entry.ink?.label : entry.tinta)).toEqual([
-      'Mi bote', legacy, otherLabel, 'Heavy Flow',
+      'Mi bote', legacy, otherLabel, 'Heavy Flow', ...fullLabels,
     ])
   })
 })
@@ -406,6 +529,8 @@ describe('Hallazgo 7: «más cercana» con los mismos candidatos que el catálog
     const entry: PaletteEntry = { kind: 'gris', value: 5, hex: '#777777' }
     const map = mapOf([entry])
     const [layer] = compareLayers({ rows: applicationOrder(map), map, items: [unionBlack, heavyFlow], catalog: [] })
+    expect(layer.entry.kind).toBe('gris')
+    expect(layer.entry.hex).toBe('#777777')
     expect(layer.catalog.label).toMatch(/union black/i)
     expect(layer.nearest).toBeCloseTo(layer.catalog.score, 6)
   })
