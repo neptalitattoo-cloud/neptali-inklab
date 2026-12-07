@@ -4,6 +4,7 @@ import { expect, test as base } from '@playwright/test'
 import type { Page, TestInfo } from '@playwright/test'
 import { PNG } from 'pngjs'
 import { hexToRgb, labToHex, neutralHex, rgbToLab } from '../../src/core/color-space'
+import type { FragmentMap } from '../../src/core/model'
 
 const test = base.extend({
   context: async ({ context, browserName, playwright, headless, launchOptions, viewport, isMobile, hasTouch, deviceScaleFactor, baseURL }, use) => {
@@ -2479,6 +2480,81 @@ test('Heavy Flow aparece como rojo propio estimado y con nota de alergia', async
   await expect(row.locator('.swatch')).toHaveCSS('background-color', 'rgb(194, 31, 46)')
   await expect(row.getByText('Estimado', { exact: true })).toBeVisible()
   await expect(row).not.toContainText(/por confirmar/i)
+})
+
+test('Heavy Flow conserva la elección y la receta al importar una colisión, desmarcar el bote y reabrir', async ({ page }) => {
+  const image = new PNG({ width: 80, height: 80 })
+  for (let i = 0; i < image.data.length; i += 4) image.data.set(i < image.data.length / 2 ? [194, 31, 46, 255] : [196, 118, 23, 255], i)
+  const legacy = { id: 'ink-heavy-flow', brand: 'Quantum Gold Label', name: 'Heavy Flow', role: 'negro', origin: 'imported' } as const
+  const quantum = { ...legacy, id: 'ink-quantum-gold-label-heavy-flow' }
+  const studio = { ...legacy, brand: 'Estudio' }
+  const at = '2026-12-05T10:00:00.000Z'
+  const label = 'Quantum Gold Label Heavy Flow · color por confirmar'
+  await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }))
+  await open(page)
+  await page.locator('#image-input').setInputFiles({ name: 'Control rojo y naranja.png', mimeType: 'image/png', buffer: PNG.sync.write(image) })
+  await saved(page)
+  await step(page, 1).tap()
+  const exported = page.waitForEvent('download')
+  await page.locator('#export-project').tap()
+  const backup = await exported
+  const file = JSON.parse(await readFile((await backup.path())!, 'utf8'))
+  const { palette, fragments }: FragmentMap = file.map
+  const red = fragments.find(({ paletteIndex }) => palette[paletteIndex].hex === '#C21F2E')!
+  const orange = fragments.find(({ paletteIndex }) => palette[paletteIndex].hex === '#C47617')!
+  async function importProject(name: string, extras: (typeof legacy | typeof quantum | typeof studio)[]) {
+    const text = JSON.stringify({ ...file, image: { ...file.image, name }, inventory: { extras } })
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.locator('#project-file').setInputFiles({ name: 'copia.json', mimeType: 'application/json', buffer: Buffer.from(text) })
+    await expect(page.locator('#file-detail')).toContainText(name)
+    await saved(page)
+  }
+  await importProject('Inventario antiguo.png', [legacy])
+
+  Object.assign(file.project, {
+    selectedId: red.id,
+    caps: [{ id: 'cap-1', name: 'Cap rojo', fillMl: 0.8, capacityMl: 1, inkId: quantum.id }],
+    progress: { [red.id]: { status: 'hecho', capId: 'cap-1', assignment: { kind: 'bote', itemId: quantum.id, label, at } } },
+    log: [{
+      at, action: 'hecho', layer: orange.paletteIndex, hex: '#C47617', zoneIds: [orange.id],
+      ink: { label: '2 Gold Member + 1 Heavy Flow', components: [{ id: 'ink-quagl30-golmem', parts: 2 }, { id: quantum.id, parts: 1 }] },
+    }],
+  })
+  await importProject('Rojo y naranja.png', [quantum, studio])
+  await expect(page.locator('#cards-list .ink-card[data-kind=propia]').filter({ hasText: 'Tu elección' })).toHaveAttribute('data-hex', '#C21F2E')
+  const panel = page.locator('#inventory-panel')
+  await panel.locator('summary').first().tap()
+  await panel.getByLabel('Buscar por SKU o nombre').fill('Heavy Flow')
+  const heavy = panel.locator('input[value="ink-heavy-flow"]')
+  await expect(heavy.locator('..')).toContainText('Quantum Gold Label Heavy Flow')
+  await expect(panel.getByRole('checkbox', { name: 'Estudio Heavy Flow' })).toBeChecked()
+  await heavy.uncheck()
+  await expect(page.locator('#save-state')).toHaveText('Disponibilidad guardada en este dispositivo')
+  await page.reload()
+  await expect(page.locator('#file-detail')).toContainText('Rojo y naranja.png')
+  const redCard = page.locator(`#cards-list > li[data-index="${red.paletteIndex}"] .ink-card[data-kind=propia]`)
+  await expect(redCard).toHaveAttribute('data-hex', '#C21F2E')
+  await expect(redCard).toContainText('Tu elección')
+  await expect(redCard.locator('.ink-note.allergy')).toBeVisible()
+  const orangeCard = page.locator(`#cards-list > li[data-index="${orange.paletteIndex}"]`)
+  const mix = orangeCard.locator('.mix-card[data-assigned=true]')
+  await expect(mix.locator('.ink-note.allergy')).toBeVisible()
+  await expect(mix.getByRole('listitem').filter({ hasText: 'Heavy Flow' }).locator('.mix-dot')).toHaveCSS('background-color', 'rgb(194, 31, 46)')
+
+  await page.evaluate(() => {
+    const fillText = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (line, ...args) {
+      const { dataset } = document.documentElement
+      dataset.pngText = `${dataset.pngText ?? ''} ${line}`
+      fillText.call(this, line, ...args)
+    }
+  })
+  const downloaded = page.waitForEvent('download')
+  await orangeCard.locator('.ink-card[data-kind=propia] .ink-save').tap()
+  const download = await downloaded
+  const png = PNG.sync.read(await readFile((await download.path())!))
+  expect(png.width).toBeGreaterThan(0)
+  await expect(page.locator('html')).toHaveAttribute('data-png-text', /pigmentos rojos.*prueba de parche/)
 })
 
 test('mezcla por gotas en un caso controlado: un naranja entre dos tintas propias', async ({ page }) => {

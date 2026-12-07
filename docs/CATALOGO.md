@@ -7,7 +7,7 @@
 - **Por comprar en Killer Ink:** sugerencias aparte, nunca mezcladas con el inventario propio, con enlace de búsqueda a [killerinktattoo.de](https://www.killerinktattoo.de/). Lista versionada en `src/core/catalogo-proveedor.json`.
 - **Añadidas o importadas:** se guardan en este dispositivo (IndexedDB) y se marcan como *manual* o *importada*.
 
-Los colores de referencia de **Mis tintas** son aproximados (carta, foto o nombre: un bote con equivalente de carta o foto oficial usa ese color). Los del **catálogo completo** llevan su fuente (carta oficial, foto oficial o estimado; ver abajo). Ninguno es una lectura de laboratorio ni una muestra sobre piel.
+Los colores de referencia de **Mis tintas** son aproximados y proceden de una carta, una foto, el nombre o la familia de color. Los botes de los pedidos usan el color de su equivalente cuando hay carta o foto oficial. El **catálogo completo** indica la fuente de cada color (carta oficial, foto oficial o estimado). Las referencias son digitales.
 
 ## Schema JSON (versión 1)
 

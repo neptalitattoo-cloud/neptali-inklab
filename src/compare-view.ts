@@ -71,7 +71,7 @@ export class ComparisonStore {
   private raster?: HTMLCanvasElement
   private rows: readonly PaletteRow[] = []
   private items: readonly InventoryItem[] = []
-  /** Inventario completo (también lo desmarcado en «Disponibles hoy»): excluye las compras. */
+  /** Inventario completo para recuperar elecciones y excluir botes propios de las compras. */
   private inventory?: readonly InventoryItem[]
   private log: readonly SessionLogEntry[] = []
   private progress: Readonly<Record<string, Progress>> = {}
@@ -389,7 +389,7 @@ function pickRow(title: string, pick: InkPick, kind: 'mine' | 'catalog') {
   const tags = document.createElement('div')
   tags.className = 'compare-tags'
   if (pick.source === 'catalogo') tags.append(tag('Por comprar', 'buy'))
-  if (pick.catalog?.confidence === 'baja') tags.append(tag('confianza baja'))
+  if ((pick.confidence ?? pick.catalog?.confidence) === 'baja') tags.append(tag('confianza baja'))
   if (pick.catalog && !pick.catalog.inStock) tags.append(tag('sin stock', 'out'))
   if (pick.catalog?.searchUrl) {
     const link = document.createElement('a')
@@ -430,7 +430,7 @@ export function renderLayerCard(container: HTMLElement, layer: LayerComparison |
   if (!comparison.ready && comparison.error) gain.append(' ', ...catalogStatus().slice(1))
   const note = document.createElement('p')
   note.className = 'helper'
-  note.textContent = 'Colores aproximados (carta, foto o nombre), no muestras medidas.'
+  note.textContent = 'Colores aproximados (carta, foto, nombre o familia). No son muestras medidas.'
   container.replaceChildren(heading, list, gain, note)
 }
 

@@ -15,10 +15,10 @@ export interface InventoryItem {
   role: InventoryRole
   origin: InventoryOrigin
   notes?: string
-  /** sRGB aproximado (carta, foto o nombre). Nunca es una muestra medida en laboratorio. */
+  /** sRGB aproximado (carta, foto, nombre o familia). Nunca es una muestra medida en laboratorio. */
   approxHex?: string
   searchUrl?: string
-  /** Tinta del catálogo completo marcada como propia en la página «Mis tintas» (opcional, compatible). */
+  /** Identificador del producto en el catálogo, si se conoce. */
   catalogId?: string
 }
 
@@ -35,7 +35,7 @@ export interface MixPreset {
 
 export type { InkAssignment, SessionLogEntry }
 
-export const APPROX_DISCLAIMER = 'Tono aproximado (carta, foto o nombre del producto), no es una muestra medida en laboratorio.'
+export const APPROX_DISCLAIMER = 'Tono aproximado (carta, foto, nombre o familia). No es una muestra medida en laboratorio.'
 
 const words = (value: string) => value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(Boolean)
 const FILLER = new Set(['ink', 'inks', 'tattoo', 'tattoofarbe', 'farbe', 'tinta', 'ml'])
@@ -122,19 +122,27 @@ export const HEAVY_FLOW_ID = 'ink-quagl30-heaflov2'
 export const HEAVY_FLOW_CATALOG_ID = 'ki-quantum-heavy-flow'
 export const HEAVY_FLOW_HEX = '#C21F2E'
 const HEAVY_FLOW_KEY = 'quantum|heavy flow'
-const HEAVY_FLOW_SKU = /^quagl30-?heaflo/i
+const HEAVY_FLOW_SKU = 'quagl30-heaflov2'
 /** Sufijo que versiones anteriores añadían a las elecciones de Heavy Flow mientras su color estaba por confirmar. */
 const LEGACY_PENDING_SUFFIX = ' · color por confirmar'
 
-type InkIdentity = Pick<InventoryItem, 'brand' | 'name'> & { id?: string; sku?: string; catalogId?: string }
+type InkIdentity = Pick<InventoryItem, 'brand' | 'name' | 'sku' | 'catalogId'>
+
+function skuText(value: unknown): string | undefined {
+  return typeof value === 'string' || typeof value === 'number' ? String(value).trim() || undefined : undefined
+}
+
+export const skuKey = (value: unknown) => skuText(value)?.toLowerCase()
+
+/** Un bote añadido desde «Mis tintas» lleva el id generado en esa página. */
+export const addedFromCatalog = (item: InventoryItem) => !!item.catalogId && item.id.startsWith('cat-')
 
 /**
- * ¿Es Quantum Heavy Flow? Por SKU, por id del bote de los pedidos o del catálogo, o por marca y nombre
+ * ¿Es Quantum Heavy Flow? Por SKU, por id del catálogo o por marca y nombre
  * (así se reconocen también los inventarios antiguos sin SKU, p. ej. `ink-heavy-flow`).
  */
 export function isHeavyFlow(item: InkIdentity): boolean {
-  if (item.sku && HEAVY_FLOW_SKU.test(item.sku.trim())) return true
-  if (item.catalogId === HEAVY_FLOW_CATALOG_ID || item.id === HEAVY_FLOW_ID || item.id === 'cat-' + HEAVY_FLOW_CATALOG_ID) return true
+  if (skuKey(item.sku) === HEAVY_FLOW_SKU || item.catalogId === HEAVY_FLOW_CATALOG_ID) return true
   return typeof item.brand === 'string' && typeof item.name === 'string' && inkKey(item.brand, item.name) === HEAVY_FLOW_KEY
 }
 
@@ -151,7 +159,7 @@ function neutralHexColor(hex: string): boolean {
  */
 export function resolveKnownInk<T extends InventoryItem>(item: T): T {
   if (!isHeavyFlow(item)) return item
-  const approxHex = item.approxHex && /^#[0-9A-F]{6}$/i.test(item.approxHex) && !neutralHexColor(item.approxHex)
+  const approxHex = typeof item.approxHex === 'string' && /^#[0-9A-F]{6}$/i.test(item.approxHex) && !neutralHexColor(item.approxHex)
     ? item.approxHex.toUpperCase() : HEAVY_FLOW_HEX
   if (item.role === 'color' && item.approxHex === approxHex) return item
   return { ...item, role: 'color', approxHex }
@@ -165,15 +173,12 @@ export function localConfidence(item: InventoryItem, hex: string): 'baja' | unde
 /** Quita campos obsoletos al leer las tintas de un guardado antiguo y resuelve Heavy Flow como rojo. */
 export function restoreInventoryItem(item: InventoryItem): InventoryItem {
   const { colorPending: _legacy, ...rest } = withoutDates(item) as InventoryItem & { colorPending?: true }
+  if ('sku' in rest) rest.sku = skuText(rest.sku)
   return resolveKnownInk(rest)
 }
 
-/** Etiqueta histórica de Heavy Flow con el sufijo «color por confirmar». */
-function legacyHeavyFlowLabel(label: string): boolean {
-  if (!label.endsWith(LEGACY_PENDING_SUFFIX)) return false
-  const words = label.slice(0, -LEGACY_PENDING_SUFFIX.length).split(' · ')[0]
-  return /\bquantum\b/i.test(words) && /\bheavy flow\b/i.test(words)
-}
+/** Nombre corto o etiqueta completa que generaban el registro y las asignaciones antiguas. */
+const LEGACY_HEAVY_FLOW_LABEL = /^(?:heavy flow|quantum(?: gold label)? heavy flow)(?: · \d+\s*ml)?(?: · quagl30-heaflov2)?$/i
 
 /**
  * Quita del progreso y del registro el sufijo « · color por confirmar» que se añadía a las elecciones de
@@ -183,14 +188,21 @@ function legacyHeavyFlowLabel(label: string): boolean {
 export function restoreInkLabels(
   progress: Project['progress'], log: Project['log'], items: readonly InventoryItem[] = [],
 ): Pick<Project, 'progress' | 'log'> {
-  const heavyIds = new Set([HEAVY_FLOW_ID, 'cat-' + HEAVY_FLOW_CATALOG_ID, ...items.filter(isHeavyFlow).map(({ id }) => id)])
-  const clean = (label: string, heavy: boolean) =>
-    (heavy || legacyHeavyFlowLabel(label)) && label.endsWith(LEGACY_PENDING_SUFFIX) ? label.slice(0, -LEGACY_PENDING_SUFFIX.length) : label
+  const heavyIds = new Set([HEAVY_FLOW_ID, 'cat-' + HEAVY_FLOW_CATALOG_ID])
+  for (const item of items) {
+    if (isHeavyFlow(item)) heavyIds.add(item.id)
+    else heavyIds.delete(item.id)
+  }
+  const clean = (label: string, heavy?: boolean) => {
+    if (!label.endsWith(LEGACY_PENDING_SUFFIX)) return label
+    const name = label.slice(0, -LEGACY_PENDING_SUFFIX.length)
+    return (heavy ?? LEGACY_HEAVY_FLOW_LABEL.test(name)) ? name : label
+  }
   const restored = { ...progress }
   for (const [id, zone] of Object.entries(progress)) {
     const { assignment } = zone
     if (assignment?.kind !== 'bote' || typeof assignment.label !== 'string') continue
-    const label = clean(assignment.label, !!assignment.itemId && heavyIds.has(assignment.itemId))
+    const label = clean(assignment.label, assignment.itemId ? heavyIds.has(assignment.itemId) : undefined)
     if (label !== assignment.label) restored[id] = { ...zone, assignment: { ...assignment, label } }
   }
   return {
@@ -198,11 +210,12 @@ export function restoreInkLabels(
     log: log.map((entry) => {
       if (entry.action) {
         if (!entry.ink) return entry
-        const label = clean(entry.ink.label, entry.ink.components.some(({ id }) => heavyIds.has(id)))
+        const ids = entry.ink.components.map(({ id }) => id).filter(Boolean)
+        const label = clean(entry.ink.label, ids.length ? ids.some((id) => heavyIds.has(id)) : undefined)
         return label === entry.ink.label ? entry : { ...entry, ink: { ...entry.ink, label } }
       }
       if (entry.kind !== 'bote') return entry
-      const tinta = clean(entry.tinta, false)
+      const tinta = clean(entry.tinta)
       return tinta === entry.tinta ? entry : { ...entry, tinta }
     }),
   }

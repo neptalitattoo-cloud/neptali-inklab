@@ -162,7 +162,7 @@ function inkCard(zone: ZoneCard, card: InkCard, actions: CardActions) {
   return article
 }
 
-function mixCard(zone: ZoneCard, suggestion: MixSuggestion) {
+function mixCard(zone: ZoneCard, suggestion: MixSuggestion, actions: CardActions) {
   const { mix } = suggestion
   const section = el('section', 'mix-card')
   section.dataset.hex = mix.hex
@@ -200,6 +200,22 @@ function mixCard(zone: ZoneCard, suggestion: MixSuggestion) {
     el('p', 'ink-small', 'Mezcla en CIELAB por gotas: es una estimación digital, prueba la mezcla antes de tatuar.'))
   // Una mezcla con un componente rojo lleva el mismo aviso de alergia que la carta de una tinta roja.
   if (suggestion.red) section.append(el('p', 'ink-note allergy', ALLERGY_NOTE))
+  // La receta registrada se puede guardar aunque ya no haya ningún bote disponible para esta capa.
+  if (suggestion.assigned && !zone.own) {
+    const name = mix.name ?? 'Mezcla por gotas'
+    const save = el('button', 'ink-save', 'Guardar carta')
+    save.type = 'button'
+    save.setAttribute('aria-label', `Guardar carta: ${name} (${zoneTitle(zone)})`)
+    save.addEventListener('click', () => actions.save(zone, {
+      kind: 'propia', name, brand: '', hex: mix.hex, lab: mix.lab, score: mix.score,
+      badge: suggestion.badge, percent: suggestion.percent, source: 'estimado', sourceUrl: null,
+      pigments: null, pigmentsStatus: 'desconocido', pigmentsUrl: null, euVersion: false,
+      fresh: labToHex(freshLab(mix.lab)), healed: labToHex(healedLab(mix.lab)), red: !!suggestion.red, assigned: true,
+    }))
+    const buttons = el('div', 'ink-actions')
+    buttons.append(save)
+    section.append(buttons)
+  }
   return section
 }
 
@@ -220,8 +236,8 @@ function zoneItem(zone: ZoneCard, actions: CardActions, ready: boolean, error?: 
     item.append(note)
   }
   if (zone.own) item.append(inkCard(zone, zone.own, actions))
-  else item.append(el('p', 'helper', 'Sin tinta propia con color de referencia para esta capa.'))
-  if (zone.mix) item.append(mixCard(zone, zone.mix))
+  else if (!zone.mix?.assigned) item.append(el('p', 'helper', 'Sin tinta propia con color de referencia para esta capa.'))
+  if (zone.mix) item.append(mixCard(zone, zone.mix, actions))
   if (zone.buy) {
     const buyTitle = el('h4', 'buy-title', 'Por comprar')
     item.append(buyTitle, inkCard(zone, zone.buy, actions))

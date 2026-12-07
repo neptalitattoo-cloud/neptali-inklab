@@ -1,5 +1,5 @@
 import type { Project } from './model'
-import { idFromSku, resolveKnownInk, roleFromName, type InventoryItem, type InventoryOrigin, type InventoryRole } from './inventory'
+import { idFromSku, OWNED_ITEMS, resolveKnownInk, roleFromName, skuKey, type InventoryItem, type InventoryOrigin, type InventoryRole } from './inventory'
 
 const ROLES: InventoryRole[] = ['negro', 'blanco', 'color', 'diluyente']
 const ORIGINS: InventoryOrigin[] = ['owned', 'imported', 'manual', 'wishlist']
@@ -25,6 +25,8 @@ const field = (...values: unknown[]) => {
   return ''
 }
 
+const fieldKey = (key: string) => key.trim().toLowerCase()
+
 /**
  * Una fila del archivo. Las filas que no son objetos (null, números, listas) dan un error legible (B1). Sin
  * SKU, el id usa marca y nombre: dos «Black» de marcas distintas no se fusionan. Las fechas de compra que
@@ -32,12 +34,13 @@ const field = (...values: unknown[]) => {
  */
 function fromRow(value: unknown, fallbackOrigin: InventoryOrigin, line: number): InventoryItem | string {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return `La fila ${line} no es una tinta (se esperaba un objeto con marca y nombre).`
-  const row = value as Record<string, unknown>
+  const row = Object.fromEntries(Object.entries(value).map(([key, cell]) => [fieldKey(key), cell]))
   const brand = field(row.brand, row.fabricante, row.marca)
   const name = field(row.name, row.nombre)
   if (!brand || !name) return `Falta marca o nombre en la fila ${line}.`
   const sku = field(row.sku, row.referencia) || undefined
-  const hex = field(row.approxHex, row.hex)
+  const hex = field(row.approxhex, row.hex)
+  const catalogId = field(row.catalogid)
   // Heavy Flow es roja aunque el archivo diga role=negro (importador anterior) o no traiga color.
   return resolveKnownInk({
     id: idFromSku(sku || `${brand} ${name}`, name),
@@ -45,6 +48,7 @@ function fromRow(value: unknown, fallbackOrigin: InventoryOrigin, line: number):
     name,
     size: field(row.size, row.tamano, row.tamaño) || undefined,
     sku,
+    ...catalogId && { catalogId },
     role: asRole(row.role ?? row.tipo, name),
     origin: asOrigin(row.origin ?? row.origen, fallbackOrigin),
     notes: field(row.notes, row.notas) || undefined,
@@ -99,7 +103,7 @@ export function parseCatalogCsv(text: string): ImportResult {
   const errors: string[] = []
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.trim())
   if (!lines.length) return { items: [], errors: ['El CSV está vacío.'] }
-  const headers = splitCsvLine(lines[0]).map((h) => h.trim().toLowerCase())
+  const headers = splitCsvLine(lines[0])
   const results = lines.slice(1).map((line, i) => {
     const cells = splitCsvLine(line)
     const row: Record<string, unknown> = {}
@@ -132,27 +136,40 @@ function splitCsvLine(line: string): string[] {
   return out
 }
 
-const sameInk = (a: InventoryItem, b: InventoryItem) =>
-  !a.sku && !b.sku && a.brand.trim().toLowerCase() === b.brand.trim().toLowerCase() && a.name.trim().toLowerCase() === b.name.trim().toLowerCase()
+function sameInk(a: InventoryItem, b: InventoryItem): boolean {
+  if (a.catalogId && b.catalogId) return a.catalogId === b.catalogId
+  const skuA = skuKey(a.sku), skuB = skuKey(b.sku)
+  if (skuA && skuB) return skuA === skuB
+  if ((skuA || skuB) && a.id !== b.id) return false
+  return fieldKey(a.brand) === fieldKey(b.brand) && fieldKey(a.name) === fieldKey(b.name)
+}
 
 export function mergeInventory(base: InventoryItem[], incoming: InventoryItem[]): InventoryItem[] {
   return mergeInventoryIds(base, incoming).items
 }
 
 /**
- * Como mergeInventory, y además devuelve la correspondencia id del archivo → id local de las tintas que se
- * fusionaron con otra ya guardada con otro id (para traducir las referencias del proyecto importado).
+ * Fusiona por identidad de producto y devuelve los ids que cambian. Cada entrada del mapa va del id del
+ * archivo al id definitivo, incluso si ese destino también era el id de otro producto en el archivo.
  */
 export function mergeInventoryIds(base: InventoryItem[], incoming: InventoryItem[]): { items: InventoryItem[]; ids: Map<string, string> } {
   const byId = new Map(base.map((item) => [item.id, item]))
+  const ordered = new Map(OWNED_ITEMS.map((item) => [item.id, item]))
+  const reserved = new Set([...byId.keys(), ...ordered.keys(), ...incoming.map(({ id }) => id)])
   const ids = new Map<string, string>()
   for (const raw of incoming) {
     if (raw.origin === 'wishlist') continue
-    // Una tinta sin SKU guardada antes con otro id (versiones anteriores: solo el nombre) se actualiza, no se duplica.
-    const previousId = byId.has(raw.id) ? raw.id : [...byId.values()].find((item) => sameInk(item, raw))?.id
-    if (previousId && previousId !== raw.id) ids.set(raw.id, previousId)
-    const item = previousId && previousId !== raw.id ? { ...raw, id: previousId } : raw
-    const previous = byId.get(item.id)
+    const sameId = byId.get(raw.id) ?? ordered.get(raw.id)
+    const previous = sameId && sameInk(sameId, raw) ? sameId : [...byId.values()].find((item) => sameInk(item, raw))
+    if (previous && !byId.has(previous.id)) continue // Un bote del pedido ya está en el inventario.
+    let id = previous?.id ?? raw.id
+    if (!previous && sameId) {
+      let suffix = 2
+      do { id = `${raw.id}-${suffix++}` } while (reserved.has(id))
+      reserved.add(id)
+    }
+    if (id !== raw.id) ids.set(raw.id, id)
+    const item = id === raw.id ? raw : { ...raw, id }
     if (previous?.origin === 'owned') {
       byId.set(item.id, { ...previous, notes: item.notes ?? previous.notes, approxHex: item.approxHex ?? previous.approxHex })
     } else {

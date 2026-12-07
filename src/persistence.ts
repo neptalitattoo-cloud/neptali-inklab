@@ -120,11 +120,12 @@ export class ProjectStore {
 
   async load(): Promise<Project | undefined> {
     await this.lastWrite.catch(() => {})
-    const tx = (await this.db).transaction(['projects', 'projectAssets', 'camera'])
-    const [state, assets, camera] = await Promise.all([
+    const tx = (await this.db).transaction(['projects', 'projectAssets', 'camera', 'inventory'])
+    const [state, assets, camera, extras] = await Promise.all([
       tx.objectStore('projects').get('active'),
       tx.objectStore('projectAssets').get('active'),
       tx.objectStore('camera').get('active'),
+      tx.objectStore('inventory').get('extras'),
       tx.done,
     ])
     if (!state) return
@@ -145,7 +146,7 @@ export class ProjectStore {
       map,
       camera: camera ?? DEFAULT_CAMERA,
       settings: { ...project.settings, minAreaMm2: project.settings.minAreaMm2 ?? 0 },
-      ...restoreInkLabels(project.progress ?? {}, project.log ?? []),
+      ...restoreInkLabels(project.progress ?? {}, project.log ?? [], Array.isArray(extras) ? extras : []),
       // Proyectos anteriores: las tintas propias traían `fecha` (de compra). Ya no se usa ni se muestra.
       customInks: (project.customInks ?? []).map(withoutDates),
     }

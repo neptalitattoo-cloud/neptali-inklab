@@ -7,7 +7,7 @@ import {
   sameNeutralExtreme, withCatalogReferences, type CatalogInk, type CatalogSet, type CatalogSource, type PigmentsStatus,
 } from './compare'
 import { chroma, NEUTRAL_CHROMA } from './ink-color'
-import { KILLER_INK_SEARCH, localConfidence, OWNED_ITEMS, RESERVA_LABEL, type InventoryItem } from './inventory'
+import { addedFromCatalog, isHeavyFlow, KILLER_INK_SEARCH, localConfidence, OWNED_ITEMS, RESERVA_LABEL, type InventoryItem } from './inventory'
 import { isPaperLayer, type FragmentMap, type Lab, type LayerInk, type PaletteEntry } from './model'
 import type { PaletteRow } from './order'
 import { bestDropMix, dropRatios, grayUsesWash, mixDrops, suggestionEngine, type DropInk, type DropMix } from './suggest'
@@ -236,7 +236,7 @@ export function catalogCard(ink: CatalogInk, target: Lab, kind: InkCard['kind'],
 
 /**
  * Carta de un bote propio. Procedencia: los botes de los pedidos (origin 'owned') y las tintas marcadas
- * en «Mis tintas» (catalogId) vienen de Killer Ink DE (versión UE); las añadidas a mano o importadas no se
+ * desde «Mis tintas» vienen de Killer Ink DE (versión UE); las añadidas a mano o importadas no se
  * sabe de dónde vienen (puede ser otra versión con el mismo nombre, p. ej. la de EE. UU.): aviso REACH.
  * - Con equivalente en el catálogo: pigmentos, línea y tienda del catálogo. El dato «Carta oficial» /
  *   «Foto oficial» (y su enlace y confianza) solo si el color mostrado es el del catálogo; si no, el color
@@ -245,12 +245,13 @@ export function catalogCard(ink: CatalogInk, target: Lab, kind: InkCard['kind'],
  * - Heavy Flow con su rojo estimado (localConfidence): «Estimado» y «confianza baja» con o sin catálogo.
  */
 function ownCard(item: InventoryItem, hex: string, lab: Lab, target: Lab, match: CatalogInk | undefined, assigned?: boolean): InkCard {
-  const fromKillerInk = item.origin === 'owned' || !!item.catalogId
+  const fromKillerInk = item.origin === 'owned' || addedFromCatalog(item)
   const color = hex.toUpperCase()
   const confidence = localConfidence(item, color)
   const ownSource: CardSource = fromKillerInk || confidence ? 'estimado' : 'propia'
+  const red = isHeavyFlow(item) || isRedInk(lab, match?.families)
   if (match) {
-    const card: InkCard = { ...catalogCard(match, target, 'propia', lab, color), name: item.name, brand: item.brand, itemId: item.id, assigned }
+    const card: InkCard = { ...catalogCard(match, target, 'propia', lab, color), name: item.name, brand: item.brand, itemId: item.id, assigned, red }
     if (color !== match.approxHex) {
       card.source = ownSource
       card.sourceUrl = null
@@ -269,7 +270,7 @@ function ownCard(item: InventoryItem, hex: string, lab: Lab, target: Lab, match:
     kind: 'propia', name: item.name, brand: item.brand, hex: color, lab, score,
     badge: similarityBadge(score), percent: similarityPercent(score),
     source: ownSource, sourceUrl: null, pigments: null, pigmentsStatus: 'desconocido', pigmentsUrl: null,
-    euVersion: fromKillerInk, reach: fromKillerInk ? undefined : 'añadida', red: isRedInk(lab),
+    euVersion: fromKillerInk, reach: fromKillerInk ? undefined : 'añadida', red,
     shopUrl: httpUrl(item.searchUrl) ?? (fromKillerInk ? KILLER_INK_SEARCH + encodeURIComponent(`${item.brand} ${item.name}`) : undefined),
     itemId: item.id, assigned, ...confidence && { confidence }, ...swatches(lab),
   }
@@ -284,7 +285,7 @@ export interface ZoneCardOptions {
   items: readonly InventoryItem[]
   catalog: readonly CatalogInk[]
   excluded?: ReadonlySet<string>
-  /** Inventario completo (también lo desmarcado en «Disponibles hoy»): nunca sale como «Por comprar». */
+  /** Inventario completo para recuperar elecciones registradas y excluir botes propios de las compras. */
   inventory?: readonly InventoryItem[]
 }
 
@@ -298,7 +299,8 @@ export function zoneCardBuilder(options: ZoneCardOptions): (row: PaletteRow, pos
   const references = withCatalogReferences(items, catalog)
   // El mismo motor (y la misma caché) que el cuentagotas y la comparación: misma recomendación por capa.
   const engine = suggestionEngine(references)
-  const { bottles } = engine
+  const allReferences = inventory ? withCatalogReferences(inventory, catalog) : references
+  const recorded = suggestionEngine(allReferences)
   const byId = new Map(catalog.map((ink) => [ink.id, ink]))
   const byKey = catalogByKey(catalog)
   const forSale = catalogCandidates(catalog, references, excluded, inventory).filter(({ owned }) => !owned)
@@ -312,8 +314,8 @@ export function zoneCardBuilder(options: ZoneCardOptions): (row: PaletteRow, pos
     // Elección de Neptali: un bote, una mezcla (lavado o mezcla de color) o la reserva de piel.
     const kind: ZoneChoice['kind'] | undefined = !chosen ? undefined
       : !chosen.components.length ? 'reserva' : chosen.components.length === 1 ? 'tinta' : 'mezcla'
-    const chosenBottle = kind === 'tinta' ? bottles.find(({ item }) => item.id === chosen!.components[0].id) : undefined
-    const chosenMix = kind === 'mezcla' ? engine.componentsMix(target, chosen!.components) : undefined
+    const chosenBottle = kind === 'tinta' ? recorded.bottles.find(({ item }) => item.id === chosen!.components[0].id) : undefined
+    const chosenMix = kind === 'mezcla' ? recorded.componentsMix(target, chosen!.components) : undefined
     const ignored = (kind === 'tinta' && !chosenBottle) || (kind === 'mezcla' && !chosenMix)
     const choice: ZoneChoice | undefined = kind && { label: chosen!.label, kind, ignored }
 
@@ -334,8 +336,8 @@ export function zoneCardBuilder(options: ZoneCardOptions): (row: PaletteRow, pos
     // Alergia: una mezcla con un componente rojo (p. ej. 2 Gold Member + 1 Heavy Flow) también lleva el aviso.
     const mixHasRed = (drops: DropMix) => drops.parts.some(({ ink }) => {
       if (!ink.lab) return false
-      const item = references.find(({ id }) => id === ink.id)
-      return isRedInk(ink.lab, (item && catalogMatch(item, byId, byKey)?.families) ?? [])
+      const item = allReferences.find(({ id }) => id === ink.id) ?? OWNED_ITEMS.find(({ id }) => id === ink.id)
+      return (item && isHeavyFlow(item)) || isRedInk(ink.lab, item && catalogMatch(item, byId, byKey)?.families)
     })
 
     // Por comprar: la tinta del catálogo más parecida, si mejora lo propio en MIN_GAIN ΔE00.
@@ -496,7 +498,7 @@ export function inkRows(catalog: readonly CatalogInk[], items: readonly Inventor
     const own = item?.approxHex && item.approxHex.toUpperCase() !== ink.approxHex ? item.approxHex.toUpperCase() : undefined
     return {
       key: ink.id, name: ink.name, brand: ink.brand, line: ink.line, hex: own ?? ink.approxHex,
-      source: own ? (item!.origin === 'owned' || item!.catalogId ? 'estimado' : 'propia') : ink.source,
+      source: own ? (item!.origin === 'owned' || addedFromCatalog(item!) ? 'estimado' : 'propia') : ink.source,
       owned: !!item, locked: !!item && lockedIds.has(item.id), catalog: ink, item, note: own ? undefined : ink.note,
     }
   })
@@ -504,7 +506,7 @@ export function inkRows(catalog: readonly CatalogInk[], items: readonly Inventor
     if (used.has(item.id)) continue
     rows.push({
       key: item.id, name: item.name, brand: item.brand, hex: item.approxHex,
-      source: item.origin === 'owned' || item.catalogId || (item.approxHex && localConfidence(item, item.approxHex)) ? 'estimado' : 'propia',
+      source: item.origin === 'owned' || addedFromCatalog(item) || (item.approxHex && localConfidence(item, item.approxHex)) ? 'estimado' : 'propia',
       owned: true, locked: lockedIds.has(item.id), item,
     })
   }

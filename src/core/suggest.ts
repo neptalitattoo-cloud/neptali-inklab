@@ -7,9 +7,9 @@
 // - Capas de color: todos los botes con color de referencia y la mejor mezcla por gotas (1 a 4 gotas de
 //   2 o 3 tintas a menos de 90° de tono, o con negro, blanco o un diluyente con referencia).
 // - Una mezcla (lavado o gotas) solo sustituye a la mejor tinta sola si la mejora en MIN_GAIN ΔE00 o más.
-// Todo es aproximado: colores de carta, foto o nombre y mezclas digitales en CIELAB.
+// Todo es aproximado: colores de carta, foto, nombre o familia y mezclas digitales en CIELAB.
 import { deltaE2000, labToHex } from './color-space'
-import { chroma, hexLab, inkLab, MIN_GAIN, NEUTRAL_CHROMA, ownedBottles } from './ink-color'
+import { chroma, hexLab, inkLab, MIN_GAIN, NEUTRAL_CHROMA, ownHex, ownedBottles } from './ink-color'
 import { availableMixes, MIX_PRESETS, OWNED_ITEMS, type InventoryItem, type MixPreset } from './inventory'
 import { isPaperLayer, type Lab, type LayerInk, type PaletteEntry } from './model'
 
@@ -203,8 +203,7 @@ export function suggestionEngine(items: readonly InventoryItem[]): SuggestionEng
 
   const dropInk = (id: string): DropInk => {
     const item = items.find((entry) => entry.id === id) ?? OWNED_ITEMS.find((entry) => entry.id === id)
-    const bottle = bottles.find((entry) => entry.item.id === id)
-    const hex = bottle?.hex ?? (item?.role === 'diluyente' ? item.approxHex : undefined)
+    const hex = item && ownHex(item)
     return { id, label: item?.name ?? id, brand: item?.brand, hex, lab: hex ? hexLab(hex) : undefined }
   }
 

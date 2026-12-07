@@ -1081,7 +1081,7 @@ projectFileInput.addEventListener('change', async () => {
     const previous = { project, original, mapCanvas, surface, stageFolded, mapReviewed, guideStep, extras }
     const fusion = importedExtras.length ? mergeInventoryIds(extras, importedExtras) : undefined
     const merged = fusion?.items
-    // Tintas fusionadas con otra local de otro id: caps, zonas y registro pasan a usar el id local.
+    // Los caps, las asignaciones de zona y el registro pasan a usar los ids definitivos.
     const imported = fusion ? remapProjectInks(decoded.project, fusion.ids) : decoded.project
     const { mode, settings, widthCm, map } = imported
     try {
