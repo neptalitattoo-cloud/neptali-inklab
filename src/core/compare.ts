@@ -410,12 +410,15 @@ export interface CatalogCandidate {
  * Botes propios disponibles + tintas del catálogo de las marcas activas. Una tinta del catálogo que
  * ya está en Mis tintas (cualquier ítem no wishlist, tenga color o no, también diluyentes) se representa
  * con su bote propio, con el color aproximado del catálogo si no tenía, y nunca aparece como «Por comprar».
+ * `inventory` es el inventario completo (Mis tintas): un bote propio desmarcado en «Disponibles hoy» no se
+ * aplica (no está en `items`) pero tampoco se propone comprar.
  */
 export function catalogCandidates(
   catalog: readonly CatalogInk[], items: readonly InventoryItem[], excluded: ReadonlySet<string> = new Set(),
+  inventory: readonly InventoryItem[] = items,
 ): CatalogCandidate[] {
   const owned = ownedBottles(withCatalogReferences(items, catalog))
-  const mine = items.filter(({ origin }) => origin !== 'wishlist')
+  const mine = [...items, ...inventory].filter(({ origin }) => origin !== 'wishlist')
   const keys = new Set(mine.map((item) => inkKey(item.brand, item.name)))
   const ids = new Set(mine.map(({ catalogId }) => catalogId))
   return [
@@ -455,12 +458,18 @@ const candidatePick = (best: CatalogCandidate & { score: number }): InkPick => (
  * la cambia por otro bote propio que la mejore en MIN_GAIN ΔE00 o más; una tinta por comprar tiene que
  * mejorar en MIN_GAIN ΔE00 a lo que quede. Sin `mine`, el mejor bote propio es el punto de partida.
  */
+/** Candidatos admisibles para la capa: en las neutras, solo neutros (y sin blancos si la capa usa lavado). */
+export function eligibleCandidates(entry: PaletteEntry, candidates: readonly CatalogCandidate[], target = entryLab(entry)): readonly CatalogCandidate[] {
+  if (!isNeutralLayer(entry, target)) return candidates
+  const grayWash = grayUsesWash(entry)
+  return candidates.filter(({ white, lab, label }) =>
+    chroma(lab) < NEUTRAL_CHROMA && (!grayWash || !(white ?? isWhiteBottle(undefined, lab, label))))
+}
+
 export function catalogPick(entry: PaletteEntry, candidates: readonly CatalogCandidate[], mine?: InkPick): InkPick {
   const target = entryLab(entry)
   if (isPaperLayer(entry)) return reservePick(target)
-  const grayWash = grayUsesWash(entry)
-  const eligible = isNeutralLayer(entry, target) ? candidates.filter(({ white, lab, label }) =>
-    chroma(lab) < NEUTRAL_CHROMA && (!grayWash || !(white ?? isWhiteBottle(undefined, lab, label)))) : candidates
+  const eligible = eligibleCandidates(entry, candidates, target)
   const bestOwned = bestCandidate(target, eligible.filter(({ owned }) => owned))
   const bestBuy = bestCandidate(target, eligible.filter(({ owned }) => !owned))
   let current: InkPick | undefined = mine?.owned ? mine : undefined
@@ -484,16 +493,19 @@ export function compareLayers(options: {
   catalog: readonly CatalogInk[]
   excluded?: ReadonlySet<string>
   assignments?: ReadonlyMap<number, LayerInk>
+  /** Inventario completo (también lo desmarcado hoy): nunca se propone comprar lo que ya tienes. */
+  inventory?: readonly InventoryItem[]
 }): LayerComparison[] {
-  const { rows, map, items, catalog, excluded, assignments } = options
+  const { rows, map, items, catalog, excluded, assignments, inventory } = options
   const pixels = layerPixels(map)
   const references = withCatalogReferences(items, catalog)
-  const candidates = catalogCandidates(catalog, references, excluded)
+  const candidates = catalogCandidates(catalog, references, excluded, inventory)
   return rows.map(({ index, entry }) => {
     const target = entryLab(entry)
     const mine = minePick(entry, references, assignments?.get(index))
     const fromCatalog = catalogPick(entry, candidates, mine)
-    const nearest = isPaperLayer(entry) ? undefined : bestCandidate(target, candidates)?.score
+    // «Más cercana» con los mismos candidatos admisibles que catalogPick (sin rojos en una capa gris).
+    const nearest = isPaperLayer(entry) ? undefined : bestCandidate(target, eligibleCandidates(entry, candidates, target))?.score
     return { index, entry, pixels: pixels.get(index) ?? 0, target, mine, catalog: fromCatalog, gain: mine.score - fromCatalog.score, nearest }
   })
 }

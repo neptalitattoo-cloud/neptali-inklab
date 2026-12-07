@@ -2,7 +2,7 @@
 // propia, mezcla por gotas, «Por comprar»). El cálculo está en core/cards.ts.
 import {
   ALLERGY_NOTE, cardNotes, dropMixText, EU_LABEL, formatDelta, freshLab, healedLab, mixGainText, pigmentsText, REACH_NOTE,
-  shareText, SIMULATION_NOTE, SOURCE_LABEL, zoneChoiceNote, zoneInkText, type InkCard, type MixSuggestion, type ZoneCard,
+  shareText, SIMULATION_NOTE, SOURCE_LABEL, sourceText, zoneChoiceNote, zoneInkText, type InkCard, type MixSuggestion, type ZoneCard,
 } from './core/cards'
 import { labToHex } from './core/color-space'
 import { layerName } from './ui'
@@ -198,6 +198,8 @@ function mixCard(zone: ZoneCard, suggestion: MixSuggestion) {
   section.append(head, drops, recipe, gain, similarity,
     samples(zone.entry.hex, labToHex(freshLab(mix.lab)), labToHex(healedLab(mix.lab))),
     el('p', 'ink-small', 'Mezcla en CIELAB por gotas: es una estimación digital, prueba la mezcla antes de tatuar.'))
+  // Una mezcla con un componente rojo lleva el mismo aviso de alergia que la carta de una tinta roja.
+  if (suggestion.red) section.append(el('p', 'ink-note allergy', ALLERGY_NOTE))
   return section
 }
 
@@ -292,7 +294,7 @@ export function drawCard(zone: ZoneCard, card: InkCard): HTMLCanvasElement {
   pushWrapped(card.name, '600 22px Georgia, serif', '#241e19', 0)
   pushWrapped(brandLine(card) || ' ', '500 13px system-ui, sans-serif', '#625850', 4)
   pushWrapped(`${card.badge.label} · Parecido ${card.percent} % · ΔE00 ${formatDelta(card.score)}`, '700 14px system-ui, sans-serif', '#963b28', 12)
-  pushWrapped(`Dato: ${SOURCE_LABEL[card.source]}`, '500 14px system-ui, sans-serif', '#241e19', 10)
+  pushWrapped(`Dato: ${sourceText(card)}`, '500 14px system-ui, sans-serif', '#241e19', 10)
   pushWrapped(`Pigmentos: ${pigmentsText(card.pigments, card.pigmentsStatus)}`, '500 14px system-ui, sans-serif')
   pushWrapped(`Zona: ${shareText(zone.share)} del diseño · ${zoneTitle(zone)}`, '500 14px system-ui, sans-serif')
   // Las mismas notas que la carta en pantalla (REACH incluido); la mezcla solo en la carta de la tinta propia.

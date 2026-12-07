@@ -134,10 +134,13 @@ describe('M2: Quantum Heavy Flow, rojo propio', () => {
   it('participa en mezclas por gotas de color y se excluye de las sugerencias para grises y negros', () => {
     const black = OWNED_ITEMS.find(({ role }) => role === 'negro')!
     const items = [heavyFlow, black]
-    const components = [{ id: heavyFlow.id, parts: 1 }, { id: black.id, parts: 1 }]
-    const lab = inkLab(components, items)!
-    expect(recommendLayerInks({ kind: 'color', hex: '#651A1F', lab }, items).matches[0])
-      .toMatchObject({ kind: 'mezcla', components: expect.arrayContaining(components), score: 0 })
+    // Objetivo construido desde su hex (no desde el Lab de la mezcla): la mezcla gana con su ΔE00 real.
+    const target = color('#651A1F')
+    const [best] = recommendLayerInks(target, items).matches
+    expect(best).toMatchObject({ kind: 'mezcla' })
+    expect(best.components.map(({ id }) => id).sort()).toEqual([heavyFlow.id, black.id].sort())
+    expect(best.score).toBeCloseTo(deltaE2000(target.lab, inkLab(best.components, items)!), 6)
+    expect(best.score).toBeCloseTo(2.41, 2)
 
     for (const entry of [gray(75, 2.5), gray(50, 5), gray(25, 7.5), gray(0, 10), color('#151515')]) {
       const { matches } = recommendLayerInks(entry, references)

@@ -11,6 +11,7 @@ import {
   idFromSku,
   itemLabel,
   mixLabel,
+  resolveKnownInk,
   roleFromName,
   WISHLIST,
   type InventoryItem,
@@ -260,7 +261,8 @@ export function manualItem(fields: { brand: string; name: string; size?: string;
   const { brand, name, size, sku, notes } = fields
   const hex = fields.approxHex?.toUpperCase() ?? ''
   const role = roleFromName(name)
-  return {
+  // Heavy Flow (Quantum) es roja: sin color indicado toma su rojo estimado (resolveKnownInk).
+  return resolveKnownInk({
     id: idFromSku(sku || `${brand} ${name}`, name),
     brand,
     name,
@@ -271,7 +273,7 @@ export function manualItem(fields: { brand: string; name: string; size?: string;
     notes,
     // Sin color indicado no se inventa ninguno: un negro o un blanco usa REFERENCE_HEX (ink-color.ts).
     approxHex: /^#[0-9A-F]{6}$/.test(hex) ? hex : undefined,
-  }
+  })
 }
 
 export { inkFromItem, APPROX_DISCLAIMER, setText }

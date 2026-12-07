@@ -1,4 +1,5 @@
-import { idFromSku, roleFromName, type InventoryItem, type InventoryOrigin, type InventoryRole } from './inventory'
+import type { Project } from './model'
+import { idFromSku, resolveKnownInk, roleFromName, type InventoryItem, type InventoryOrigin, type InventoryRole } from './inventory'
 
 const ROLES: InventoryRole[] = ['negro', 'blanco', 'color', 'diluyente']
 const ORIGINS: InventoryOrigin[] = ['owned', 'imported', 'manual', 'wishlist']
@@ -37,7 +38,8 @@ function fromRow(value: unknown, fallbackOrigin: InventoryOrigin, line: number):
   if (!brand || !name) return `Falta marca o nombre en la fila ${line}.`
   const sku = field(row.sku, row.referencia) || undefined
   const hex = field(row.approxHex, row.hex)
-  return {
+  // Heavy Flow es roja aunque el archivo diga role=negro (importador anterior) o no traiga color.
+  return resolveKnownInk({
     id: idFromSku(sku || `${brand} ${name}`, name),
     brand,
     name,
@@ -47,7 +49,7 @@ function fromRow(value: unknown, fallbackOrigin: InventoryOrigin, line: number):
     origin: asOrigin(row.origin ?? row.origen, fallbackOrigin),
     notes: field(row.notes, row.notas) || undefined,
     approxHex: /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toUpperCase() : undefined,
-  }
+  })
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
@@ -134,11 +136,21 @@ const sameInk = (a: InventoryItem, b: InventoryItem) =>
   !a.sku && !b.sku && a.brand.trim().toLowerCase() === b.brand.trim().toLowerCase() && a.name.trim().toLowerCase() === b.name.trim().toLowerCase()
 
 export function mergeInventory(base: InventoryItem[], incoming: InventoryItem[]): InventoryItem[] {
+  return mergeInventoryIds(base, incoming).items
+}
+
+/**
+ * Como mergeInventory, y además devuelve la correspondencia id del archivo → id local de las tintas que se
+ * fusionaron con otra ya guardada con otro id (para traducir las referencias del proyecto importado).
+ */
+export function mergeInventoryIds(base: InventoryItem[], incoming: InventoryItem[]): { items: InventoryItem[]; ids: Map<string, string> } {
   const byId = new Map(base.map((item) => [item.id, item]))
+  const ids = new Map<string, string>()
   for (const raw of incoming) {
     if (raw.origin === 'wishlist') continue
     // Una tinta sin SKU guardada antes con otro id (versiones anteriores: solo el nombre) se actualiza, no se duplica.
     const previousId = byId.has(raw.id) ? raw.id : [...byId.values()].find((item) => sameInk(item, raw))?.id
+    if (previousId && previousId !== raw.id) ids.set(raw.id, previousId)
     const item = previousId && previousId !== raw.id ? { ...raw, id: previousId } : raw
     const previous = byId.get(item.id)
     if (previous?.origin === 'owned') {
@@ -147,5 +159,23 @@ export function mergeInventory(base: InventoryItem[], incoming: InventoryItem[])
       byId.set(item.id, item)
     }
   }
-  return [...byId.values()]
+  return { items: [...byId.values()], ids }
+}
+
+/**
+ * Traduce los ids de tinta de un proyecto importado (caps, asignaciones de zona y registro de capas) a los
+ * ids locales con los que se fusionaron sus tintas: así la elección se conserva tras guardar.
+ */
+export function remapProjectInks<T extends Pick<Project, 'caps' | 'progress' | 'log'>>(project: T, ids: ReadonlyMap<string, string>): T {
+  if (!ids.size) return project
+  const to = (id: string) => ids.get(id) ?? id
+  const caps = project.caps.map((cap) => 'inkId' in cap && ids.has(cap.inkId) ? { ...cap, inkId: to(cap.inkId) } : cap)
+  const progress = Object.fromEntries(Object.entries(project.progress).map(([id, zone]) => {
+    const itemId = zone.assignment?.itemId
+    return [id, itemId && ids.has(itemId) ? { ...zone, assignment: { ...zone.assignment!, itemId: to(itemId) } } : zone]
+  }))
+  const log = project.log.map((entry) => entry.action && entry.ink?.components.some(({ id }) => ids.has(id))
+    ? { ...entry, ink: { ...entry.ink, components: entry.ink.components.map((part) => ({ ...part, id: to(part.id) })) } }
+    : entry)
+  return { ...project, caps, progress, log }
 }

@@ -281,6 +281,8 @@ export function decodeProjectFile(text: string): ProjectFile {
   const customInks = (Array.isArray(state.customInks) ? state.customInks : [])
     .filter((ink): ink is Ink => isObject(ink) && isText(ink.id) && isText(ink.nombre) && isText(ink.tipo))
     .map((ink) => withoutDates(ink))
+  const inventory = isObject(data.inventory) && Array.isArray(data.inventory.extras) ? data.inventory.extras : []
+  const extras = inventory.flatMap(extraOf)
   const project: Project = {
     version: PROJECT_VERSION,
     mode: state.mode as Project['mode'],
@@ -292,11 +294,10 @@ export function decodeProjectFile(text: string): ProjectFile {
     map,
     customInks,
     caps: capsOf(state.caps),
-    ...restoreInkLabels(progressOf(state.progress, ids), logOf(state.log)),
+    ...restoreInkLabels(progressOf(state.progress, ids), logOf(state.log), extras),
     selectedId,
     view: state.view === 'original' ? 'original' : 'mapa',
     camera: cameraOf(state.camera),
   }
-  const inventory = isObject(data.inventory) && Array.isArray(data.inventory.extras) ? data.inventory.extras : []
-  return { project, extras: inventory.flatMap(extraOf) }
+  return { project, extras }
 }

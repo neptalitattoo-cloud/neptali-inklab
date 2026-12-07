@@ -71,6 +71,8 @@ export class ComparisonStore {
   private raster?: HTMLCanvasElement
   private rows: readonly PaletteRow[] = []
   private items: readonly InventoryItem[] = []
+  /** Inventario completo (también lo desmarcado en «Disponibles hoy»): excluye las compras. */
+  private inventory?: readonly InventoryItem[]
   private log: readonly SessionLogEntry[] = []
   private progress: Readonly<Record<string, Progress>> = {}
   private cached?: LayerComparison[]
@@ -82,16 +84,20 @@ export class ComparisonStore {
   private slot?: { signature: string; canvas: HTMLCanvasElement }
   private readonly listeners = new Set<() => void>()
 
-  update(project: Project | undefined, raster: HTMLCanvasElement | undefined, rows: readonly PaletteRow[], items: readonly InventoryItem[]) {
+  update(
+    project: Project | undefined, raster: HTMLCanvasElement | undefined, rows: readonly PaletteRow[], items: readonly InventoryItem[],
+    inventory: readonly InventoryItem[] = items,
+  ) {
     const map = project?.map
     if (map !== this.map || raster !== this.raster) this.release()
     const log = project?.log ?? [], progress = project?.progress ?? {}
-    if (map !== this.map || rows !== this.rows || items !== this.items) this.invalidate()
+    if (map !== this.map || rows !== this.rows || items !== this.items || inventory !== this.inventory) this.invalidate()
     else if (log !== this.log || progress !== this.progress) this.invalidateChoices()
     this.map = map
     this.raster = raster
     this.rows = rows
     this.items = items
+    this.inventory = inventory
     this.log = log
     this.progress = progress
   }
@@ -177,7 +183,7 @@ export class ComparisonStore {
     if (!map) return []
     if (this.cachedCards) return this.cachedCards
     this.cardCache ??= {
-      build: zoneCardBuilder({ rows: this.rows, map, items: this.items, catalog: this.catalog ?? [], excluded: this.excluded }),
+      build: zoneCardBuilder({ rows: this.rows, map, items: this.items, catalog: this.catalog ?? [], excluded: this.excluded, inventory: this.inventory }),
       byLayer: new Map(),
     }
     const { build, byLayer } = this.cardCache
@@ -205,7 +211,7 @@ export class ComparisonStore {
   layers(): LayerComparison[] {
     if (!this.map) return []
     this.cached ??= compareLayers({
-      rows: this.rows, map: this.map, items: this.items, catalog: this.catalog ?? [], excluded: this.excluded,
+      rows: this.rows, map: this.map, items: this.items, catalog: this.catalog ?? [], excluded: this.excluded, inventory: this.inventory,
       assignments: layerAssignments(this.rows, this.map, this.log, this.progress),
     })
     return this.cached

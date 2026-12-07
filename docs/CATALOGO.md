@@ -98,7 +98,7 @@ El repositorio es público: se quitaron las fechas de compra de `src/core/tintas
 
 ### Fuentes oficiales (2026-12-05)
 
-Prioridad por tinta: **carta oficial** del fabricante > **foto oficial (aprox.)** > **estimado** por el nombre. Solo páginas y documentos públicos, a ritmo lento, respetando robots.txt y sin saltar ninguna comprobación anti-bots.
+Prioridad por tinta: **carta oficial** del fabricante > **foto oficial (aprox.)** > **estimado** por el nombre o la familia de color de la tienda. Solo páginas y documentos públicos, a ritmo lento, respetando robots.txt y sin saltar ninguna comprobación anti-bots.
 
 | Fuente | Marca | Qué se tomó | Confianza |
 |---|---|---|---|
@@ -140,7 +140,7 @@ Prioridad por tinta: **carta oficial** del fabricante > **foto oficial (aprox.)*
 ### Limitaciones conocidas
 
 - killerinktattoo.de responde con un reto de Cloudflare a clientes sin navegador, también para sus imágenes: no se usan fotos de la tienda ni se saltó la protección. Las fotos medidas son las de los fabricantes (ver «Fuentes oficiales»).
-- 293 tintas siguen con el color estimado por el nombre (sobre todo Radiant, Quantum, Inked Army y los negros, blancos y grises).
+- 293 tintas siguen con el color estimado por el nombre o la familia de color (p. ej. Quantum Heavy Flow toma el rojo de la familia `rot`; sobre todo Radiant, Quantum, Inked Army y los negros, blancos y grises).
 - El texto del listado no incluye SKU, URL de producto ni imagen: cada tinta lleva un enlace de búsqueda en la tienda.
 - Precios: solo en el archivo completo fuera del repositorio; el archivo versionado no lleva precios.
 - Puede faltar alguna tinta si un listado tiene varias páginas (ver arriba).
