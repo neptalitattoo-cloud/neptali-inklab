@@ -94,7 +94,8 @@ export function connectInksPage(options: InksPageOptions) {
     const name = document.createElement('strong')
     name.textContent = row.name
     const detail = document.createElement('small')
-    detail.textContent = [row.brand, row.line].filter(Boolean).join(' · ')
+    // Tu nombre del bote y, con varias presentaciones del mismo producto, su tamaño y SKU.
+    detail.textContent = [row.brand, row.line, row.localName && `Tu bote: ${row.localName}`, row.presentation].filter(Boolean).join(' · ')
     text.append(name, detail)
     const tags = document.createElement('span')
     tags.className = 'ink-row-tags'

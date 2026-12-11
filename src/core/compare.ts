@@ -12,7 +12,7 @@
 // - Fidelidad: ΔE00 medio ponderado por píxeles de cada capa frente al color de la capa en el mapa.
 import { deltaE2000, hexToRgb, labToHex, neutralHex } from './color-space'
 import { chroma, hexLab, inkLab, MIN_GAIN, NEUTRAL_CHROMA, ownedBottles } from './ink-color'
-import { addedFromCatalog, HEAVY_FLOW_HEX, inkKey, isHeavyFlow, localConfidence, MIX_PRESETS, OWNED_ITEMS, REFERENCE_HEX, RESERVA_LABEL, type InventoryItem } from './inventory'
+import { addedFromCatalog, HEAVY_FLOW_HEX, inkKey, isHeavyFlow, knownCatalogId, localConfidence, MIX_PRESETS, OWNED_ITEMS, REFERENCE_HEX, RESERVA_LABEL, type InventoryItem } from './inventory'
 import { isPaperLayer } from './model'
 import type { FragmentMap, InkAssignment, Lab, LayerInk, PaletteEntry, Progress, SessionLogEntry } from './model'
 import type { PaletteRow } from './order'
@@ -239,7 +239,8 @@ export function catalogByKey(catalog: readonly CatalogInk[]): Map<string, Catalo
 export function catalogMatch(
   item: InventoryItem, byId: ReadonlyMap<string, CatalogInk>, byKey: ReadonlyMap<string, CatalogInk>,
 ): CatalogInk | undefined {
-  return item.catalogId ? byId.get(item.catalogId) : byKey.get(inkKey(item.brand, item.name))
+  const catalogId = knownCatalogId(item.catalogId)
+  return catalogId ? byId.get(catalogId) : byKey.get(inkKey(item.brand, item.name))
 }
 
 /**

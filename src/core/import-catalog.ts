@@ -1,5 +1,8 @@
 import type { Project } from './model'
-import { addedFromCatalog, idFromSku, OWNED_ITEMS, resolveKnownInk, roleFromName, skuKey, type InventoryItem, type InventoryOrigin, type InventoryRole } from './inventory'
+import {
+  addedFromCatalog, HEAVY_FLOW_CATALOG_ID, idFromSku, isHeavyFlow, knownCatalogId, OWNED_ITEMS, resolveKnownInk, roleFromName, skuKey,
+  type InventoryItem, type InventoryOrigin, type InventoryRole,
+} from './inventory'
 
 const ROLES: InventoryRole[] = ['negro', 'blanco', 'color', 'diluyente']
 const ORIGINS: InventoryOrigin[] = ['owned', 'imported', 'manual', 'wishlist']
@@ -41,7 +44,7 @@ function fromRow(value: unknown, fallbackOrigin: InventoryOrigin, line: number):
   const sku = field(row.sku, row.referencia) || undefined
   const hex = field(row.approxhex, row.hex)
   const approxHex = /^#[0-9a-f]{6}$/i.test(hex) ? hex.toUpperCase() : undefined
-  const catalogId = field(row.catalogid) || undefined
+  const catalogId = knownCatalogId(field(row.catalogid)) ?? (field(row.catalogid) || undefined)
   // Heavy Flow es roja aunque el archivo diga role=negro (importador anterior) o no traiga color.
   return resolveKnownInk({
     id: idFromSku(sku || catalogId || `${brand} ${name}`, name),
@@ -96,8 +99,8 @@ function collect(results: (InventoryItem | string)[], errors: string[]): ImportR
       continue
     }
     const item = { ...result, origin: result.origin === 'owned' ? 'imported' as const : result.origin }
-    const { sku, catalog, name } = inkIdentity(item)
-    const key = sku ? 'sku:' + sku : catalog ? 'cat:' + catalog : 'name:' + name
+    const { sku, catalog, name, size } = inkIdentity(item)
+    const key = sku ? 'sku:' + sku : (catalog ? 'cat:' + catalog : 'name:' + name) + (size ? '|' + size : '')
     if (byIdentity.has(key)) errors.push(`«${item.brand} ${item.name}» aparece dos veces: se importa una.`)
     byIdentity.set(key, item)
   }
@@ -152,8 +155,19 @@ function splitCsvLine(line: string): string[] {
   return out
 }
 
+/** Tamaño normalizado («30 ml», «30ml», «30 ML» → «30ml»). */
+const sizeKey = (value: unknown) => typeof value === 'string' || typeof value === 'number'
+  ? String(value).toLowerCase().replace(/\s+/g, '').replace(',', '.') || undefined
+  : undefined
+
+/**
+ * Identidad para fusionar: SKU, producto del catálogo y presentación. Una ficha sin `catalogId` que la app
+ * reconoce (Heavy Flow por SKU o por marca y nombre) cuenta como ese producto: así una ficha de otro producto
+ * con el mismo nombre local (p. ej. Lining Black llamada «Heavy Flow») no se fusiona con ella.
+ */
 function inkIdentity(item: InventoryItem) {
-  return { sku: skuKey(item.sku), catalog: item.catalogId || undefined, name: JSON.stringify([fieldKey(item.brand), fieldKey(item.name)]) }
+  const catalog = knownCatalogId(item.catalogId) ?? (item.catalogId || undefined) ?? (isHeavyFlow(item) ? HEAVY_FLOW_CATALOG_ID : undefined)
+  return { sku: skuKey(item.sku), catalog, name: JSON.stringify([fieldKey(item.brand), fieldKey(item.name)]), size: sizeKey(item.size) }
 }
 
 type InkIdentity = ReturnType<typeof inkIdentity>
@@ -161,8 +175,24 @@ type InkIdentity = ReturnType<typeof inkIdentity>
 /** Dos filas que comparten id generado pueden tener SKU o productos distintos. */
 function sameInk(a: InkIdentity, b: InkIdentity): boolean {
   if (a.sku && b.sku && a.sku !== b.sku) return false
+  if (!(a.sku && b.sku) && !sameSize(a, b)) return false
   if (a.catalog && b.catalog) return a.catalog === b.catalog
   return !!(a.sku && b.sku) || a.name === b.name
+}
+
+/** Sin SKU, dos presentaciones con tamaños distintos (15 ml y 30 ml) son fichas distintas. */
+const sameSize = (a: Pick<InkIdentity, 'size'>, b: Pick<InkIdentity, 'size'>) => !a.size || !b.size || a.size === b.size
+
+/**
+ * Color propio frente al que trae el archivo: un hex indicado por ti (`propia`) no se sustituye por una
+ * estimación ni por el valor de reserva de la migración (Heavy Flow con `colorPending` → rojo estimado), y una
+ * ficha sin color conserva el que ya tenía.
+ */
+function keepOwnColor<T extends InventoryItem>(previous: InventoryItem, item: T): T {
+  if (!previous.approxHex) return item
+  if (previous.hexSource === 'propia' && item.hexSource !== 'propia') return { ...item, approxHex: previous.approxHex, hexSource: 'propia' }
+  if (!item.approxHex) return { ...item, approxHex: previous.approxHex, hexSource: previous.hexSource }
+  return item
 }
 
 const skuCatalogKey = (sku: string, catalog: string) => 'pair:' + JSON.stringify([sku, catalog])
@@ -240,11 +270,11 @@ export function mergeInventoryIds(base: InventoryItem[], incoming: InventoryItem
     if (!previous && orderItem && sameInk(orderItem, identity)) continue
     if (!previous) {
       for (const key of lookupKeys(identity)) {
-        const id = index.get(key)?.values().next().value
-        if (id !== undefined) {
-          previous = byId.get(id)!.item
-          break
-        }
+        const candidates = [...index.get(key) ?? []].filter((id) => identity.sku || sameSize(byId.get(id)!.identity, identity))
+        if (!candidates.length) continue
+        // Sin SKU y con varias presentaciones compatibles no se adivina: la ficha queda independiente.
+        if (identity.sku || candidates.length === 1) previous = byId.get(candidates[0])!.item
+        break
       }
     }
     const id = previous?.id ?? (local || orderItem ? unusedId(raw.id, reserved, suffixes) : raw.id)
@@ -255,15 +285,18 @@ export function mergeInventoryIds(base: InventoryItem[], incoming: InventoryItem
       continue // Una segunda ficha oculta del mismo bote no pisa la que se veía en la copia.
     }
     if (previous?.origin === 'owned') {
-      set({
+      set(keepOwnColor(previous, {
         ...previous, notes: raw.notes ?? previous.notes, approxHex: raw.approxHex ?? previous.approxHex,
         hexSource: raw.approxHex ? raw.hexSource : previous.hexSource,
-      }, byId.get(id)!.identity)
+      }), byId.get(id)!.identity)
     } else if (previous && ((!raw.sku && previous.sku) || (!raw.catalogId && previous.catalogId))) {
       const item = { ...raw, id, sku: raw.sku || previous.sku, catalogId: raw.catalogId || previous.catalogId, fromCatalog: addedFromCatalog(raw) }
-      set(item, { ...identity, sku: identity.sku ?? skuKey(previous.sku), catalog: identity.catalog ?? previous.catalogId })
+      set(keepOwnColor(previous, item), {
+        ...identity, sku: identity.sku ?? skuKey(previous.sku), catalog: identity.catalog ?? previous.catalogId, size: identity.size ?? sizeKey(previous.size),
+      })
     } else {
-      set(id === raw.id ? raw : { ...raw, id, fromCatalog: addedFromCatalog(raw) }, identity)
+      const item = id === raw.id ? raw : { ...raw, id, fromCatalog: addedFromCatalog(raw) }
+      set(previous ? keepOwnColor(previous, item) : item, identity)
     }
   }
   return { items: Array.from(byId.values(), ({ item }) => item), ids }

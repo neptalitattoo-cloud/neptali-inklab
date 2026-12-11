@@ -252,7 +252,9 @@ function ownCard(item: InventoryItem, hex: string, lab: Lab, target: Lab, match:
   const red = isHeavyFlow(item) || isRedInk(lab, match?.families)
   if (match) {
     const card: InkCard = { ...catalogCard(match, target, 'propia', lab, color), name: item.name, brand: item.brand, itemId: item.id, assigned, red }
-    if (item.hexSource === 'propia' || color !== match.approxHex) {
+    // El hex de una tinta añadida a mano o importada lo indicaste tú aunque coincida con la carta (Azalea #E87694 de
+    // una copia anterior, sin `hexSource`): solo es dato del catálogo si se tomó de él (`hexSource: 'catalogo'`).
+    if (item.hexSource === 'propia' || color !== match.approxHex || (!fromKillerInk && item.hexSource !== 'catalogo')) {
       card.source = ownSource
       card.sourceUrl = null
       card.confidence = confidence
@@ -485,6 +487,10 @@ export interface InkRow {
   item?: InventoryItem
   /** Nota sobre la fuente del color del catálogo. */
   note?: string
+  /** Nombre que le diste a tu bote, si no es el del catálogo (también se busca por él). */
+  localName?: string
+  /** Tamaño y SKU, cuando tienes varias presentaciones del mismo producto. */
+  presentation?: string
 }
 
 /**
@@ -502,6 +508,12 @@ export function inkRows(catalog: readonly CatalogInk[], items: readonly Inventor
     const key = inkKey(item.brand, item.name)
     if (!byKey.has(key)) byKey.set(key, item)
   }
+  // Varias presentaciones del mismo producto (15 ml y 30 ml): cada fila muestra su tamaño y su SKU.
+  const productKey = (item: InventoryItem) => item.catalogId ? 'cat:' + item.catalogId : 'key:' + inkKey(item.brand, item.name)
+  const perProduct = new Map<string, number>()
+  for (const item of mine) perProduct.set(productKey(item), (perProduct.get(productKey(item)) ?? 0) + 1)
+  const presentation = (item: InventoryItem) =>
+    (perProduct.get(productKey(item)) ?? 0) > 1 ? [item.size, item.sku].filter(Boolean).join(' · ') || undefined : undefined
   const used = new Set<string>()
   const rows: InkRow[] = catalog.map((ink) => {
     const item = byCatalogId.get(ink.id) ?? byKey.get(inkKey(ink.brand, ink.name))
@@ -513,6 +525,8 @@ export function inkRows(catalog: readonly CatalogInk[], items: readonly Inventor
       key: ink.id, name: ink.name, brand: ink.brand, line: ink.line, hex: own ?? ink.approxHex,
       source: own ? localColorSource(item!) : ink.source,
       owned: !!item, locked: !!item && lockedIds.has(item.id), catalog: ink, item, note: own ? undefined : ink.note,
+      ...item && item.name !== ink.name && { localName: item.name },
+      ...item && presentation(item) && { presentation: presentation(item) },
     }
   })
   for (const item of mine) {
@@ -521,16 +535,19 @@ export function inkRows(catalog: readonly CatalogInk[], items: readonly Inventor
       key: item.id, name: item.name, brand: item.brand, hex: item.approxHex,
       source: localColorSource(item),
       owned: true, locked: lockedIds.has(item.id), item,
+      ...presentation(item) && { presentation: presentation(item) },
     })
   }
   return rows
 }
 
-/** Filtro de la página «Mis tintas»: texto (marca, nombre, línea), marca exacta y «solo las mías». */
+/** Filtro de la página «Mis tintas»: texto (marca, nombre, tu nombre, línea, tamaño y SKU), marca exacta y «solo las mías». */
 export function filterInkRows(rows: readonly InkRow[], query: string, brand = '', onlyMine = false): InkRow[] {
   const terms = words(query)
   return rows.filter((row) => (!onlyMine || row.owned) && (!brand || row.brand === brand) &&
-    terms.every((term) => normalize(`${row.brand} ${row.name} ${row.line ?? ''}`).includes(term)))
+    terms.every((term) => normalize(
+      `${row.brand} ${row.name} ${row.localName ?? ''} ${row.line ?? ''} ${row.presentation ?? ''} ${row.item?.sku ?? ''}`,
+    ).includes(term)))
 }
 
 /** «Dato» de la carta (pantalla y PNG): la fuente y, si es baja, la confianza. */

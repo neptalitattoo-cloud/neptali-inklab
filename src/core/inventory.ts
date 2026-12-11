@@ -49,7 +49,20 @@ export const brandKey = (brand: string) => words(brand)[0] ?? ''
 /** Clave del nombre sin la marca, tamaños ni palabras de relleno. */
 export function nameKey(brand: string, name: string): string {
   const brandWords = new Set(words(brand))
+  // «Quantum Tattoo Ink (Gold Label) - Heavy Flow 30 ml» (título del listado) = «Heavy Flow» de Quantum Gold Label.
+  if (brandKey(brand) === 'quantum') brandWords.add('gold').add('label')
   return words(name.replace(/\d+\s*ml\b/gi, ' ')).filter((word) => !FILLER.has(word) && !brandWords.has(word)).join(' ')
+}
+
+/**
+ * Identificador del catálogo normalizado («KI-Quantum-Heavy-Flow » → «ki-quantum-heavy-flow»), o undefined si
+ * no tiene la forma de los ids del catálogo (`ki-…`): un valor así no identifica ningún producto y no debe
+ * impedir el reconocimiento por SKU o por marca y nombre.
+ */
+export function knownCatalogId(value: unknown): string | undefined {
+  if (typeof value !== 'string') return
+  const id = value.trim().toLowerCase()
+  return /^ki-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ? id : undefined
 }
 
 export const inkKey = (brand: string, name: string) => brandKey(brand) + '|' + nameKey(brand, name)
@@ -138,15 +151,24 @@ function skuText(value: unknown): string | undefined {
 export const skuKey = (value: unknown) => skuText(value)?.toLowerCase()
 
 /** Las copias anteriores solo identificaban las altas de «Mis tintas» por su id y origen manual. */
-export const addedFromCatalog = (item: InventoryItem) =>
-  item.fromCatalog ?? (item.origin === 'manual' && !!item.catalogId && item.id === 'cat-' + item.catalogId)
+export const addedFromCatalog = (item: InventoryItem) => item.fromCatalog ?? legacyFromCatalog(item)
+
+/**
+ * Alta antigua de «Mis tintas» (sin `fromCatalog`): id `cat-…`, origen manual y el enlace de la tienda que
+ * copiaba `itemFromCatalog`. Una ficha importada o fusionada con ese id nunca traía el enlace: su procedencia
+ * comercial queda desconocida (sin «Versión UE») y su color, si lo tiene, es el indicado por ti.
+ */
+function legacyFromCatalog(item: InventoryItem): boolean {
+  return item.origin === 'manual' && !!item.catalogId && item.id === 'cat-' + item.catalogId && !!item.searchUrl
+}
 
 /**
  * ¿Es Quantum Heavy Flow? Por id del catálogo, por SKU o por marca y nombre
  * (así se reconocen también los inventarios antiguos sin SKU, p. ej. `ink-heavy-flow`).
  */
 export function isHeavyFlow(item: InkIdentity): boolean {
-  if (item.catalogId) return item.catalogId === HEAVY_FLOW_CATALOG_ID
+  const catalogId = knownCatalogId(item.catalogId)
+  if (catalogId) return catalogId === HEAVY_FLOW_CATALOG_ID
   if (skuKey(item.sku) === HEAVY_FLOW_SKU) return true
   return typeof item.brand === 'string' && typeof item.name === 'string' && inkKey(item.brand, item.name) === HEAVY_FLOW_KEY
 }
@@ -181,11 +203,13 @@ export function localConfidence(item: InventoryItem, hex: string): 'baja' | unde
 export function restoreInventoryItem(item: InventoryItem): InventoryItem {
   const { colorPending: _legacy, ...rest } = withoutDates(item) as InventoryItem & { colorPending?: true }
   if ('sku' in rest) rest.sku = skuText(rest.sku)
+  const catalogId = knownCatalogId(rest.catalogId)
+  if (catalogId) rest.catalogId = catalogId
+  if (rest.hexSource !== 'propia' && rest.hexSource !== 'estimado' && rest.hexSource !== 'catalogo') delete rest.hexSource
   if (typeof rest.fromCatalog !== 'boolean') {
     delete rest.fromCatalog
-    if (rest.catalogId && rest.id === 'cat-' + rest.catalogId) rest.fromCatalog = addedFromCatalog(rest)
+    if (rest.catalogId && rest.id === 'cat-' + rest.catalogId) rest.fromCatalog = legacyFromCatalog(rest)
   }
-  if (rest.hexSource !== 'propia' && rest.hexSource !== 'estimado' && rest.hexSource !== 'catalogo') delete rest.hexSource
   return resolveKnownInk(rest)
 }
 
@@ -211,6 +235,8 @@ export function restoreInkLabels(
   }
   const clean = (label: string, heavy?: boolean) => {
     if (!label.endsWith(LEGACY_PENDING_SUFFIX)) return label
+    // La etiqueta íntegra es la de otra tinta (p. ej. una manual llamada «Heavy Flow · color por confirmar»): se conserva.
+    if (labels.get(label.toLowerCase()) === false) return label
     const name = label.slice(0, -LEGACY_PENDING_SUFFIX.length)
     return (heavy ?? labels.get(name.toLowerCase()) ?? LEGACY_HEAVY_FLOW_LABEL.test(name)) ? name : label
   }
