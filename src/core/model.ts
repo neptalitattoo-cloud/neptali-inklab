@@ -53,7 +53,7 @@ interface InkReference {
 
 export type Ink = InkReference & (
   | { tipo: Exclude<InkType, 'color'> }
-  /** Sin hex: color sin referencia (por confirmar o importado sin color). */
+  /** Un color sin referencia puede carecer de hex. */
   | { tipo: 'color'; hex?: string }
 )
 

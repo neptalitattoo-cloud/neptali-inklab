@@ -18,16 +18,12 @@ export const NEUTRAL_CHROMA = 8
 export const hexLab = (hex: string): Lab => rgbToLab(...hexToRgb(hex))
 export const chroma = ({ a, b }: Lab) => Math.hypot(a, b)
 
-/**
- * Hex de referencia de un ítem propio: el suyo, o la constante de negro/blanco. Ninguno si su color está
- * por confirmar (Heavy Flow, ver COLOR_CHECKS en inventory.ts).
- */
+/** Hex de referencia de un ítem propio: el suyo, o la constante de negro/blanco. */
 export function ownHex(item: InventoryItem): string | undefined {
-  if (item.colorPending) return
   return item.approxHex ?? (item.role === 'negro' ? REFERENCE_HEX.negro : item.role === 'blanco' ? REFERENCE_HEX.blanco : undefined)
 }
 
-/** Botes propios con referencia de color (negro y blanco sin hex: REFERENCE_HEX). Sin diluyentes ni colores por confirmar. */
+/** Botes propios con referencia de color (negro y blanco sin hex: REFERENCE_HEX). Excluye los diluyentes. */
 export function ownedBottles(items: readonly InventoryItem[]): { item: InventoryItem; hex: string; lab: Lab }[] {
   return items.flatMap((item) => {
     if (item.origin === 'wishlist' || item.role === 'diluyente') return []
@@ -42,7 +38,7 @@ export function ownedBottles(items: readonly InventoryItem[]): { item: Inventory
  * pigmento, L = 100 − (100 − L_mezcla) · √f y a, b se escalan por √f. Con Union Black (#151515, L* 6,8):
  * lavado claro 1:3 ≈ L* 53,4, muy claro 1:15 ≈ L* 76,7 y extraclaro 1:31 ≈ L* 83,5.
  * Es un modelo digital sin calibrar con muestras en piel. Devuelve undefined si algún componente no
- * tiene color (p. ej. por confirmar).
+ * tiene color.
  */
 export function inkLab(components: LayerInk['components'], items: readonly InventoryItem[]): Lab | undefined {
   let pigment = 0, clear = 0
@@ -50,7 +46,7 @@ export function inkLab(components: LayerInk['components'], items: readonly Inven
   for (const { id, parts } of components) {
     if (!(parts > 0)) continue
     const item = items.find((ink) => ink.id === id) ?? OWNED_ITEMS.find((ink) => ink.id === id)
-    if (!item || item.colorPending) return
+    if (!item) return
     const hex = item.role === 'diluyente' ? item.approxHex : ownHex(item)
     const lab = hex ? hexLab(hex) : undefined
     if (!lab) {

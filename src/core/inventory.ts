@@ -1,6 +1,7 @@
 import ownedSource from './tintas-killer-ink.json'
 import providerSource from './catalogo-proveedor.json'
-import type { InkAssignment, SessionLogEntry, ZoneLogEntry } from './model'
+import { hexToRgb, rgbToLab } from './color-space'
+import type { InkAssignment, Project, SessionLogEntry, ZoneLogEntry } from './model'
 
 export type InventoryOrigin = 'owned' | 'imported' | 'manual' | 'wishlist'
 export type InventoryRole = 'negro' | 'blanco' | 'color' | 'diluyente'
@@ -14,16 +15,14 @@ export interface InventoryItem {
   role: InventoryRole
   origin: InventoryOrigin
   notes?: string
-  /** sRGB aproximado (carta, foto o nombre). Nunca es una muestra medida en laboratorio. */
+  /** sRGB aproximado (carta, foto, nombre o familia). Nunca es una muestra medida en laboratorio. */
   approxHex?: string
+  hexSource?: 'propia' | 'estimado' | 'catalogo'
   searchUrl?: string
-  /** Tinta del catálogo completo marcada como propia en la página «Mis tintas» (opcional, compatible). */
+  /** Identificador del producto en el catálogo, si se conoce. */
   catalogId?: string
-  /**
-   * Bote propio cuyo color está por confirmar (ver COLOR_CHECKS): no se usa en ninguna recomendación ni
-   * mezcla, no muestra color y lleva PENDING_COLOR_NOTE.
-   */
-  colorPending?: true
+  /** El bote se añadió desde «Mis tintas» como versión del catálogo de Killer Ink. */
+  fromCatalog?: boolean
 }
 
 export interface MixPreset {
@@ -39,7 +38,7 @@ export interface MixPreset {
 
 export type { InkAssignment, SessionLogEntry }
 
-export const APPROX_DISCLAIMER = 'Tono aproximado (carta, foto o nombre del producto), no es una muestra medida en laboratorio.'
+export const APPROX_DISCLAIMER = 'Tono aproximado (carta, foto, nombre o familia). No es una muestra medida en laboratorio.'
 
 const words = (value: string) => value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(Boolean)
 const FILLER = new Set(['ink', 'inks', 'tattoo', 'tattoofarbe', 'farbe', 'tinta', 'ml'])
@@ -50,55 +49,23 @@ export const brandKey = (brand: string) => words(brand)[0] ?? ''
 /** Clave del nombre sin la marca, tamaños ni palabras de relleno. */
 export function nameKey(brand: string, name: string): string {
   const brandWords = new Set(words(brand))
+  // «Quantum Tattoo Ink (Gold Label) - Heavy Flow 30 ml» (título del listado) = «Heavy Flow» de Quantum Gold Label.
+  if (brandKey(brand) === 'quantum') brandWords.add('gold').add('label')
   return words(name.replace(/\d+\s*ml\b/gi, ' ')).filter((word) => !FILLER.has(word) && !brandWords.has(word)).join(' ')
 }
 
-export const inkKey = (brand: string, name: string) => brandKey(brand) + '|' + nameKey(brand, name)
-
-// ---------------------------------------------------------------- colores por confirmar
-
-export type ColorCheck = 'por-confirmar' | 'negro' | 'rojo'
-
 /**
- * Botes propios cuyo color hay que confirmar mirando el bote. ES EL ÚNICO LUGAR QUE HAY QUE CAMBIAR cuando
- * se sepa (docs/CATALOGO.md, «Quantum Heavy Flow: color por confirmar»):
- * - 'por-confirmar': fuera de todas las sugerencias (grises, negros y colores) y de las mezclas, sin color
- *   en la interfaz y con PENDING_COLOR_NOTE en su ficha, su carta y «Mis tintas».
- * - 'negro': se trata como negro (REFERENCE_HEX.negro o el negro de su equivalente del catálogo).
- * - 'rojo': se trata como color y toma el rojo de su equivalente del catálogo (estimado, confianza baja).
+ * Identificador del catálogo normalizado («KI-Quantum-Heavy-Flow » → «ki-quantum-heavy-flow»), o undefined si
+ * no tiene la forma de los ids del catálogo (`ki-…`): un valor así no identifica ningún producto y no debe
+ * impedir el reconocimiento por SKU o por marca y nombre.
  */
-export const COLOR_CHECKS: Readonly<Record<string, ColorCheck>> = {
-  // Quantum Gold Label Heavy Flow (QUAGL30-HEAFLOV2): la tienda lo lista en rojos; el nombre no lo aclara.
-  'ink-quagl30-heaflov2': 'por-confirmar',
+export function knownCatalogId(value: unknown): string | undefined {
+  if (typeof value !== 'string') return
+  const id = value.trim().toLowerCase()
+  return /^ki-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ? id : undefined
 }
 
-export const PENDING_COLOR_NOTE = 'Color por confirmar: revisa el bote (¿negro o rojo?)'
-
-const COLOR_CHECK_IDS: Readonly<Record<string, string>> = {
-  'quantum|heavy flow': 'ink-quagl30-heaflov2',
-  'ki-quantum-heavy-flow': 'ink-quagl30-heaflov2',
-}
-
-export function colorCheckFor(item: Pick<InventoryItem, 'brand' | 'name'> & { id?: string; catalogId?: string }): ColorCheck | undefined {
-  const id = item.id ?? ''
-  const key = COLOR_CHECK_IDS[item.catalogId ?? id] ?? COLOR_CHECK_IDS[inkKey(item.brand, item.name)]
-  return COLOR_CHECKS[id] ?? COLOR_CHECKS[key]
-}
-
-/** Aplica la decisión de COLOR_CHECKS a un bote (exportada para las pruebas de los tres casos). */
-export function applyColorCheck(item: InventoryItem, check: ColorCheck | undefined = colorCheckFor(item)): InventoryItem {
-  if (!check) return item
-  if (check === 'por-confirmar' && item.role === 'color' && item.colorPending && !item.approxHex) return item
-  const { colorPending: _pending, approxHex: _hex, ...rest } = item
-  if (check === 'negro') return { ...rest, role: 'negro' }
-  if (check === 'rojo') return { ...rest, role: 'color' }
-  return { ...rest, role: 'color', colorPending: true }
-}
-
-/** Nombre con el aviso de color por confirmar, para listas y selectores. */
-export function pendingLabel(item: Pick<InventoryItem, 'colorPending'>, label: string): string {
-  return item.colorPending ? `${label} · color por confirmar` : label
-}
+export const inkKey = (brand: string, name: string) => brandKey(brand) + '|' + nameKey(brand, name)
 
 /**
  * Color de referencia de un negro o blanco propio sin hex. Son los mismos valores que usa
@@ -111,7 +78,6 @@ export const KILLER_INK_SEARCH = 'https://www.killerinktattoo.de/search?sSearch=
 
 const ROLE_BY_NAME: Array<[RegExp, InventoryRole]> = [
   [/shading solution|mixing solution|so liquid|diluy/i, 'diluyente'],
-  // Heavy Flow no está aquí: su color se decide en COLOR_CHECKS (está por confirmar).
   [/union black|eclipse black/i, 'negro'],
   [/bitchin white|mixing white/i, 'blanco'],
 ]
@@ -141,7 +107,7 @@ function cleanName(brand: string, name: string): string {
 }
 
 function ownedItem(row: RawRow): InventoryItem {
-  return applyColorCheck({
+  return {
     id: idFromSku(row.sku || row.name, row.name),
     brand: row.brand,
     name: cleanName(row.brand, row.name),
@@ -149,7 +115,7 @@ function ownedItem(row: RawRow): InventoryItem {
     sku: row.sku,
     role: roleFromName(row.name),
     origin: 'owned',
-  })
+  }
 }
 
 /**
@@ -165,6 +131,138 @@ export function withoutDates<T extends object>(value: T): T {
   return copy as T
 }
 
+// ---------------------------------------------------------------- Quantum Heavy Flow (rojo)
+
+/** Bote de los pedidos (SKU QUAGL30-HEAFLOV2), su tinta del catálogo y su rojo estimado (familia «rot», confianza baja). */
+export const HEAVY_FLOW_ID = 'ink-quagl30-heaflov2'
+export const HEAVY_FLOW_CATALOG_ID = 'ki-quantum-heavy-flow'
+export const HEAVY_FLOW_HEX = '#C21F2E'
+const HEAVY_FLOW_KEY = 'quantum|heavy flow'
+const HEAVY_FLOW_SKU = 'quagl30-heaflov2'
+/** Sufijo que versiones anteriores añadían a las elecciones de Heavy Flow mientras su color estaba por confirmar. */
+const LEGACY_PENDING_SUFFIX = ' · color por confirmar'
+
+type InkIdentity = Pick<InventoryItem, 'brand' | 'name' | 'sku' | 'catalogId'>
+
+function skuText(value: unknown): string | undefined {
+  return typeof value === 'string' || typeof value === 'number' ? String(value).trim() || undefined : undefined
+}
+
+export const skuKey = (value: unknown) => skuText(value)?.toLowerCase()
+
+/** Las copias anteriores solo identificaban las altas de «Mis tintas» por su id y origen manual. */
+export const addedFromCatalog = (item: InventoryItem) => item.fromCatalog ?? legacyFromCatalog(item)
+
+/**
+ * Alta antigua de «Mis tintas» (sin `fromCatalog`): id `cat-…`, origen manual y el enlace de la tienda que
+ * copiaba `itemFromCatalog`. Una ficha importada o fusionada con ese id nunca traía el enlace: su procedencia
+ * comercial queda desconocida (sin «Versión UE») y su color, si lo tiene, es el indicado por ti.
+ */
+function legacyFromCatalog(item: InventoryItem): boolean {
+  return item.origin === 'manual' && !!item.catalogId && item.id === 'cat-' + item.catalogId && !!item.searchUrl
+}
+
+/**
+ * ¿Es Quantum Heavy Flow? Por id del catálogo, por SKU o por marca y nombre
+ * (así se reconocen también los inventarios antiguos sin SKU, p. ej. `ink-heavy-flow`).
+ */
+export function isHeavyFlow(item: InkIdentity): boolean {
+  const catalogId = knownCatalogId(item.catalogId)
+  if (catalogId) return catalogId === HEAVY_FLOW_CATALOG_ID
+  if (skuKey(item.sku) === HEAVY_FLOW_SKU) return true
+  return typeof item.brand === 'string' && typeof item.name === 'string' && inkKey(item.brand, item.name) === HEAVY_FLOW_KEY
+}
+
+/** ¿El hex es neutro (gris, negro o blanco)? Croma CIELAB < 8, el mismo umbral que NEUTRAL_CHROMA (ink-color.ts). */
+function neutralHexColor(hex: string): boolean {
+  const { a, b } = rgbToLab(...hexToRgb(hex))
+  return Math.hypot(a, b) < 8
+}
+
+/**
+ * Heavy Flow es roja: rol color y, si no trae un color propio no neutro, la referencia roja estimada.
+ * Conserva su id (las elecciones y el registro de proyectos antiguos lo usan). Nunca queda como negro ni
+ * con un hex gris que la metería en las sugerencias de grises.
+ */
+export function resolveKnownInk<T extends InventoryItem>(item: T): T {
+  if (!isHeavyFlow(item)) return item
+  const hex = item.approxHex
+  const valid = typeof hex === 'string' && /^#[0-9A-F]{6}$/i.test(hex) && !neutralHexColor(hex)
+  const approxHex = valid ? hex.toUpperCase() : HEAVY_FLOW_HEX
+  const hexSource = valid ? item.hexSource : 'estimado'
+  if (item.role === 'color' && item.approxHex === approxHex && item.hexSource === hexSource) return item
+  return { ...item, role: 'color', approxHex, hexSource }
+}
+
+/** Confianza del color local de un bote sin su tinta del catálogo: Heavy Flow con su rojo estimado es «baja». */
+export function localConfidence(item: InventoryItem, hex: string): 'baja' | undefined {
+  return item.hexSource !== 'propia' && isHeavyFlow(item) && hex.toUpperCase() === HEAVY_FLOW_HEX ? 'baja' : undefined
+}
+
+/** Quita campos obsoletos al leer las tintas de un guardado antiguo y resuelve Heavy Flow como rojo. */
+export function restoreInventoryItem(item: InventoryItem): InventoryItem {
+  const { colorPending: _legacy, ...rest } = withoutDates(item) as InventoryItem & { colorPending?: true }
+  if ('sku' in rest) rest.sku = skuText(rest.sku)
+  const catalogId = knownCatalogId(rest.catalogId)
+  if (catalogId) rest.catalogId = catalogId
+  if (rest.hexSource !== 'propia' && rest.hexSource !== 'estimado' && rest.hexSource !== 'catalogo') delete rest.hexSource
+  if (typeof rest.fromCatalog !== 'boolean') {
+    delete rest.fromCatalog
+    if (rest.catalogId && rest.id === 'cat-' + rest.catalogId) rest.fromCatalog = legacyFromCatalog(rest)
+  }
+  return resolveKnownInk(rest)
+}
+
+/** Nombre corto o etiqueta completa que generaban el registro y las asignaciones antiguas. */
+const LEGACY_HEAVY_FLOW_LABEL = /^(?:heavy flow|quantum(?: gold label)? heavy flow)(?: \d+\s*ml)?(?: · \d+\s*ml)?(?: · quagl30-heaflov2)?$/i
+
+/**
+ * Quita del progreso y del registro el sufijo « · color por confirmar» que se añadía a las elecciones de
+ * Heavy Flow. Solo en sus etiquetas: por id (asignación o componente de Heavy Flow) o, en las entradas de
+ * registro sin id, si la etiqueta es la histórica de Heavy Flow. Otra tinta con ese texto en el nombre lo conserva.
+ */
+export function restoreInkLabels(
+  progress: Project['progress'], log: Project['log'], items: readonly InventoryItem[] = [],
+): Pick<Project, 'progress' | 'log'> {
+  const heavyIds = new Set([HEAVY_FLOW_ID, 'cat-' + HEAVY_FLOW_CATALOG_ID])
+  const labels = new Map<string, boolean>()
+  for (const item of inventoryItems(items)) {
+    const heavy = isHeavyFlow(item)
+    if (heavy) heavyIds.add(item.id)
+    else heavyIds.delete(item.id)
+    const label = itemLabel(item).toLowerCase()
+    labels.set(label, heavy && labels.get(label) !== false)
+  }
+  const clean = (label: string, heavy?: boolean) => {
+    if (!label.endsWith(LEGACY_PENDING_SUFFIX)) return label
+    // La etiqueta íntegra es la de otra tinta (p. ej. una manual llamada «Heavy Flow · color por confirmar»): se conserva.
+    if (labels.get(label.toLowerCase()) === false) return label
+    const name = label.slice(0, -LEGACY_PENDING_SUFFIX.length)
+    return (heavy ?? labels.get(name.toLowerCase()) ?? LEGACY_HEAVY_FLOW_LABEL.test(name)) ? name : label
+  }
+  const restored = { ...progress }
+  for (const [id, zone] of Object.entries(progress)) {
+    const { assignment } = zone
+    if (assignment?.kind !== 'bote' || typeof assignment.label !== 'string') continue
+    const label = clean(assignment.label, assignment.itemId ? heavyIds.has(assignment.itemId) : undefined)
+    if (label !== assignment.label) restored[id] = { ...zone, assignment: { ...assignment, label } }
+  }
+  return {
+    progress: restored,
+    log: log.map((entry) => {
+      if (entry.action) {
+        if (!entry.ink) return entry
+        const ids = entry.ink.components.map(({ id }) => id).filter(Boolean)
+        const label = clean(entry.ink.label, ids.length ? ids.some((id) => heavyIds.has(id)) : undefined)
+        return label === entry.ink.label ? entry : { ...entry, ink: { ...entry.ink, label } }
+      }
+      if (entry.kind !== 'bote') return entry
+      const tinta = clean(entry.tinta)
+      return tinta === entry.tinta ? entry : { ...entry, tinta }
+    }),
+  }
+}
+
 /** sRGB conservador puesto a mano por el nombre (si hay carta o foto oficial, manda la del catálogo). Nunca es una muestra medida. */
 export const APPROX_HEX_BY_ID: Record<string, string> = {
   'ink-radevo30-faryel': '#E8C84A',
@@ -178,6 +276,7 @@ export const APPROX_HEX_BY_ID: Record<string, string> = {
   'ink-ltlgn1v21-s': '#7CB86C',
   'ink-quagl30-blusha': '#3A6BA5',
   'ink-quagl30-golmem': '#C9A227',
+  [HEAVY_FLOW_ID]: HEAVY_FLOW_HEX, // Rojo estimado de la familia rot del catálogo (confianza baja).
 }
 
 export const OWNED_ITEMS: InventoryItem[] = [
@@ -195,7 +294,7 @@ export const OWNED_SOLUTIONS = OWNED_ITEMS.filter((item) => item.role === 'diluy
 export function inventoryItems(extras: readonly InventoryItem[]): InventoryItem[] {
   const items = new Map(OWNED_ITEMS.map((item) => [item.id, item]))
   for (const item of extras) {
-    if (item.origin !== 'wishlist' && !items.has(item.id)) items.set(item.id, applyColorCheck(item))
+    if (item.origin !== 'wishlist' && !items.has(item.id)) items.set(item.id, resolveKnownInk(item))
   }
   return [...items.values()]
 }

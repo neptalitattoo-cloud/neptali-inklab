@@ -3,10 +3,11 @@
 // Módulo puro, sin DOM. Todos los colores son aproximados (ver README, «Cartas por zona»).
 import { deltaE2000, hexToRgb, labToHex, rgbToLab } from './color-space'
 import {
-  catalogByKey, catalogCandidates, catalogMatch, choiceIsPending, httpUrl, ignoredChoiceText, inkKey, MIN_GAIN,
+  catalogByKey, catalogCandidates, catalogMatch, httpUrl, ignoredChoiceText, inkKey, MIN_GAIN,
   sameNeutralExtreme, withCatalogReferences, type CatalogInk, type CatalogSet, type CatalogSource, type PigmentsStatus,
 } from './compare'
-import { applyColorCheck, colorCheckFor, KILLER_INK_SEARCH, OWNED_ITEMS, PENDING_COLOR_NOTE, RESERVA_LABEL, type InventoryItem } from './inventory'
+import { chroma, NEUTRAL_CHROMA } from './ink-color'
+import { addedFromCatalog, isHeavyFlow, KILLER_INK_SEARCH, localConfidence, OWNED_ITEMS, RESERVA_LABEL, type InventoryItem } from './inventory'
 import { isPaperLayer, type FragmentMap, type Lab, type LayerInk, type PaletteEntry } from './model'
 import type { PaletteRow } from './order'
 import { bestDropMix, dropRatios, grayUsesWash, mixDrops, suggestionEngine, type DropInk, type DropMix } from './suggest'
@@ -16,7 +17,6 @@ const oneDecimal = new Intl.NumberFormat('es-AT', { minimumFractionDigits: 1, ma
 export const formatDelta = (value: number) => oneDecimal.format(value)
 
 const hexLab = (hex: string) => rgbToLab(...hexToRgb(hex))
-const chroma = ({ a, b }: Lab) => Math.hypot(a, b)
 const hueDegrees = ({ a, b }: Lab) => (Math.atan2(b, a) * 180 / Math.PI + 360) % 360
 
 // ---------------------------------------------------------------- parecido
@@ -189,6 +189,8 @@ export interface MixSuggestion {
   percent: number
   /** Mezcla que Neptali anotó para la capa (p. ej. «Lavado medio»): se muestra siempre, con «Tu elección». */
   assigned?: boolean
+  /** Algún componente es rojo (isRedInk): la mezcla lleva la nota de alergia. */
+  red?: boolean
 }
 
 /** Elección de Neptali para la capa (capa hecha con «Tinta o mezcla usada» o tinta asignada a sus zonas). */
@@ -197,8 +199,6 @@ export interface ZoneChoice {
   kind: 'tinta' | 'mezcla' | 'reserva'
   /** Sin color de referencia (bote sin hex ni equivalente): se muestra la sugerencia y se avisa. */
   ignored: boolean
-  /** La elección ignorada es un bote con el color por confirmar (Heavy Flow): el aviso lo dice. */
-  pending?: true
 }
 
 export interface ZoneCard {
@@ -236,23 +236,28 @@ export function catalogCard(ink: CatalogInk, target: Lab, kind: InkCard['kind'],
 
 /**
  * Carta de un bote propio. Procedencia: los botes de los pedidos (origin 'owned') y las tintas marcadas
- * en «Mis tintas» (catalogId) vienen de Killer Ink DE (versión UE); las añadidas a mano o importadas no se
+ * desde «Mis tintas» vienen de Killer Ink DE (versión UE); las añadidas a mano o importadas no se
  * sabe de dónde vienen (puede ser otra versión con el mismo nombre, p. ej. la de EE. UU.): aviso REACH.
  * - Con equivalente en el catálogo: pigmentos, línea y tienda del catálogo. El dato «Carta oficial» /
  *   «Foto oficial» (y su enlace y confianza) solo si el color mostrado es el del catálogo; si no, el color
  *   es propio: «Estimado» (botes de Killer Ink) o «Color indicado por ti».
  * - Sin equivalente: «Estimado» si viene de Killer Ink (versión UE), «Color indicado por ti» si no.
+ * - Heavy Flow con su rojo estimado (localConfidence): «Estimado» y «confianza baja» con o sin catálogo.
  */
 function ownCard(item: InventoryItem, hex: string, lab: Lab, target: Lab, match: CatalogInk | undefined, assigned?: boolean): InkCard {
-  const fromKillerInk = item.origin === 'owned' || !!item.catalogId
+  const fromKillerInk = item.origin === 'owned' || addedFromCatalog(item)
   const color = hex.toUpperCase()
-  const ownSource: CardSource = fromKillerInk ? 'estimado' : 'propia'
+  const confidence = localConfidence(item, color)
+  const ownSource: CardSource = localColorSource(item, fromKillerInk, confidence)
+  const red = isHeavyFlow(item) || isRedInk(lab, match?.families)
   if (match) {
-    const card: InkCard = { ...catalogCard(match, target, 'propia', lab, color), name: item.name, brand: item.brand, itemId: item.id, assigned }
-    if (color !== match.approxHex) {
+    const card: InkCard = { ...catalogCard(match, target, 'propia', lab, color), name: item.name, brand: item.brand, itemId: item.id, assigned, red }
+    // El hex de una tinta añadida a mano o importada lo indicaste tú aunque coincida con la carta (Azalea #E87694 de
+    // una copia anterior, sin `hexSource`): solo es dato del catálogo si se tomó de él (`hexSource: 'catalogo'`).
+    if (item.hexSource === 'propia' || color !== match.approxHex || (!fromKillerInk && item.hexSource !== 'catalogo')) {
       card.source = ownSource
       card.sourceUrl = null
-      card.confidence = undefined
+      card.confidence = confidence
       card.note = undefined
     }
     if (!fromKillerInk) {
@@ -267,10 +272,17 @@ function ownCard(item: InventoryItem, hex: string, lab: Lab, target: Lab, match:
     kind: 'propia', name: item.name, brand: item.brand, hex: color, lab, score,
     badge: similarityBadge(score), percent: similarityPercent(score),
     source: ownSource, sourceUrl: null, pigments: null, pigmentsStatus: 'desconocido', pigmentsUrl: null,
-    euVersion: fromKillerInk, reach: fromKillerInk ? undefined : 'añadida', red: isRedInk(lab),
+    euVersion: fromKillerInk, reach: fromKillerInk ? undefined : 'añadida', red,
     shopUrl: httpUrl(item.searchUrl) ?? (fromKillerInk ? KILLER_INK_SEARCH + encodeURIComponent(`${item.brand} ${item.name}`) : undefined),
-    itemId: item.id, assigned, ...swatches(lab),
+    itemId: item.id, assigned, ...confidence && { confidence }, ...swatches(lab),
   }
+}
+
+function localColorSource(
+  item: InventoryItem, fromKillerInk = item.origin === 'owned' || addedFromCatalog(item),
+  confidence = item.approxHex && localConfidence(item, item.approxHex),
+): CardSource {
+  return item.hexSource !== 'propia' && (fromKillerInk || confidence) ? 'estimado' : 'propia'
 }
 
 const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -282,6 +294,8 @@ export interface ZoneCardOptions {
   items: readonly InventoryItem[]
   catalog: readonly CatalogInk[]
   excluded?: ReadonlySet<string>
+  /** Inventario completo para recuperar elecciones registradas y excluir botes propios de las compras. */
+  inventory?: readonly InventoryItem[]
 }
 
 /**
@@ -290,14 +304,15 @@ export interface ZoneCardOptions {
  * store puede rehacer solo las capas cuya elección cambió (ver ComparisonStore.cards).
  */
 export function zoneCardBuilder(options: ZoneCardOptions): (row: PaletteRow, position: number, chosen?: LayerInk) => ZoneCard | undefined {
-  const { rows, map, items, catalog, excluded } = options
+  const { rows, map, items, catalog, excluded, inventory } = options
   const references = withCatalogReferences(items, catalog)
   // El mismo motor (y la misma caché) que el cuentagotas y la comparación: misma recomendación por capa.
   const engine = suggestionEngine(references)
-  const { bottles } = engine
+  const allReferences = inventory ? withCatalogReferences(inventory, catalog) : references
+  const recorded = suggestionEngine(allReferences)
   const byId = new Map(catalog.map((ink) => [ink.id, ink]))
   const byKey = catalogByKey(catalog)
-  const forSale = catalogCandidates(catalog, references, excluded).filter(({ owned }) => !owned)
+  const forSale = catalogCandidates(catalog, references, excluded, inventory).filter(({ owned }) => !owned)
   const shares = zoneShares(rows, map)
 
   return (row, position, chosen) => {
@@ -308,12 +323,10 @@ export function zoneCardBuilder(options: ZoneCardOptions): (row: PaletteRow, pos
     // Elección de Neptali: un bote, una mezcla (lavado o mezcla de color) o la reserva de piel.
     const kind: ZoneChoice['kind'] | undefined = !chosen ? undefined
       : !chosen.components.length ? 'reserva' : chosen.components.length === 1 ? 'tinta' : 'mezcla'
-    const chosenBottle = kind === 'tinta' ? bottles.find(({ item }) => item.id === chosen!.components[0].id) : undefined
-    const chosenMix = kind === 'mezcla' ? engine.componentsMix(target, chosen!.components) : undefined
+    const chosenBottle = kind === 'tinta' ? recorded.bottles.find(({ item }) => item.id === chosen!.components[0].id) : undefined
+    const chosenMix = kind === 'mezcla' ? recorded.componentsMix(target, chosen!.components) : undefined
     const ignored = (kind === 'tinta' && !chosenBottle) || (kind === 'mezcla' && !chosenMix)
-    const choice: ZoneChoice | undefined = kind && {
-      label: chosen!.label, kind, ignored, ...ignored && choiceIsPending(chosen!, references) && { pending: true as const },
-    }
+    const choice: ZoneChoice | undefined = kind && { label: chosen!.label, kind, ignored }
 
     // Si gana el lavado, el bote más parecido (incluido el blanco) se muestra como alternativa.
     const best = chosenBottle ?? (suggestion.mixWins ? suggestion.bottles[0] : suggestion.bestBottle) ?? suggestion.bottles[0]
@@ -329,11 +342,18 @@ export function zoneCardBuilder(options: ZoneCardOptions): (row: PaletteRow, pos
     const single = chosenBottle ? own!.score : suggestion.bestBottle?.score ?? Infinity
     const showMix = !!mix && (!!chosenMix || (chosenBottle ? single - mix.score >= MIN_GAIN : suggestion.mixWins))
     const ownBest = Math.min(single, showMix && mix ? mix.score : Infinity)
+    // Alergia: una mezcla con un componente rojo (p. ej. 2 Gold Member + 1 Heavy Flow) también lleva el aviso.
+    const mixHasRed = (drops: DropMix) => drops.parts.some(({ ink }) => {
+      if (!ink.lab) return false
+      const item = allReferences.find(({ id }) => id === ink.id) ?? OWNED_ITEMS.find(({ id }) => id === ink.id)
+      return (item && isHeavyFlow(item)) || isRedInk(ink.lab, item && catalogMatch(item, byId, byKey)?.families)
+    })
 
     // Por comprar: la tinta del catálogo más parecida, si mejora lo propio en MIN_GAIN ΔE00.
     let buy: CatalogInk | undefined
     let buyScore = Infinity
     for (const candidate of forSale) {
+      if (neutral && chroma(candidate.lab) >= NEUTRAL_CHROMA) continue
       if (grayWash && candidate.white) continue
       const score = deltaE2000(target, candidate.lab)
       if (score < buyScore - 1e-9 || (score <= buyScore + 1e-9 && candidate.catalog?.inStock && !buy?.inStock)) {
@@ -346,7 +366,7 @@ export function zoneCardBuilder(options: ZoneCardOptions): (row: PaletteRow, pos
       own, choice,
       mix: showMix && mix ? {
         mix, from: single, to: mix.score, badge: similarityBadge(mix.score), percent: similarityPercent(mix.score),
-        ...chosenMix && { assigned: true },
+        ...chosenMix && { assigned: true }, ...mixHasRed(mix) && { red: true },
       } : undefined,
       // Otro negro u otro blanco del catálogo nunca es «Por comprar» frente al propio (ver sameNeutralExtreme).
       buy: buy && ownBest - buyScore >= MIN_GAIN && !(own && !own.alternative && sameNeutralExtreme(own.lab, buy.approxLab))
@@ -388,7 +408,7 @@ export function zoneChoiceNote(zone: Pick<ZoneCard, 'choice'>): string | undefin
   if (!choice) return
   if (choice.kind === 'reserva') return `Tu elección: ${RESERVA_LABEL}. Esta capa se deja sin tinta; abajo, la tinta más parecida por si cambias de idea.`
   if (choice.ignored) {
-    const text = ignoredChoiceText(choice.label, choice.pending)
+    const text = ignoredChoiceText(choice.label)
     return text[0].toUpperCase() + text.slice(1) + '.'
   }
 }
@@ -415,7 +435,7 @@ export function cardNotes(zone: Pick<ZoneCard, 'mix' | 'choice'>, card: Pick<Ink
     if (choice) notes.push(choice)
     if (zone.mix) notes.push(`${dropMixText(zone.mix.mix)} · ${mixGainText(zone.mix)}`)
   }
-  if (card.red) notes.push(ALLERGY_NOTE)
+  if (card.red || (card.kind === 'propia' && zone.mix?.red)) notes.push(ALLERGY_NOTE)
   if (card.euVersion) notes.push(EU_LABEL)
   if (card.reach) notes.push('REACH: ' + REACH_NOTE[card.reach])
   if (card.kind === 'comprar') notes.push('Por comprar')
@@ -434,10 +454,11 @@ export function catalogRole(ink: Pick<CatalogInk, 'approxLab' | 'families'>): In
 
 /** Ítem propio ('manual') para una tinta del catálogo marcada en «Mis tintas». */
 export function itemFromCatalog(ink: CatalogInk): InventoryItem {
-  return applyColorCheck({
+  return {
     id: 'cat-' + ink.id, brand: ink.brand, name: ink.name, size: ink.size, role: catalogRole(ink), origin: 'manual',
     approxHex: ink.approxHex, searchUrl: httpUrl(ink.productUrl) ?? httpUrl(ink.searchUrl) ?? undefined, catalogId: ink.id,
-  })
+    fromCatalog: true, hexSource: 'catalogo',
+  }
 }
 
 /** ¿El set trae más botes (según su nombre, «6x») de los que se encontraron en el catálogo? */
@@ -464,8 +485,12 @@ export interface InkRow {
   locked: boolean
   catalog?: CatalogInk
   item?: InventoryItem
-  /** Aviso visible (p. ej. PENDING_COLOR_NOTE de un bote con el color por confirmar). */
+  /** Nota sobre la fuente del color del catálogo. */
   note?: string
+  /** Nombre que le diste a tu bote, si no es el del catálogo (también se busca por él). */
+  localName?: string
+  /** Tamaño y SKU, cuando tienes varias presentaciones del mismo producto. */
+  presentation?: string
 }
 
 /**
@@ -478,47 +503,61 @@ export function inkRows(catalog: readonly CatalogInk[], items: readonly Inventor
   const mine = withCatalogReferences(items, catalog).filter(({ origin }) => origin !== 'wishlist')
   const byCatalogId = new Map(mine.filter(({ catalogId }) => catalogId).map((item) => [item.catalogId!, item]))
   const byKey = new Map<string, InventoryItem>()
-  for (const item of mine) if (!byKey.has(inkKey(item.brand, item.name))) byKey.set(inkKey(item.brand, item.name), item)
+  for (const item of mine) {
+    if (item.catalogId) continue
+    const key = inkKey(item.brand, item.name)
+    if (!byKey.has(key)) byKey.set(key, item)
+  }
+  // Varias presentaciones del mismo producto (15 ml y 30 ml): cada fila muestra su tamaño y su SKU.
+  const productKey = (item: InventoryItem) => item.catalogId ? 'cat:' + item.catalogId : 'key:' + inkKey(item.brand, item.name)
+  const perProduct = new Map<string, number>()
+  for (const item of mine) perProduct.set(productKey(item), (perProduct.get(productKey(item)) ?? 0) + 1)
+  const presentation = (item: InventoryItem) =>
+    (perProduct.get(productKey(item)) ?? 0) > 1 ? [item.size, item.sku].filter(Boolean).join(' · ') || undefined : undefined
   const used = new Set<string>()
   const rows: InkRow[] = catalog.map((ink) => {
     const item = byCatalogId.get(ink.id) ?? byKey.get(inkKey(ink.brand, ink.name))
     if (item) used.add(item.id)
-    // Color por confirmar (Heavy Flow): sin muestra (ni la del catálogo) y con el aviso.
-    if (item?.colorPending || colorCheckFor(ink) === 'por-confirmar') {
-      return {
-        key: ink.id, name: ink.name, brand: ink.brand, line: ink.line, source: 'estimado', owned: !!item,
-        locked: !!item && lockedIds.has(item.id), catalog: ink, item, note: PENDING_COLOR_NOTE,
-      }
-    }
     // Un bote propio con otro color (tabla a mano, color indicado por ti) muestra el suyo, sin la fuente del catálogo.
-    const own = item?.approxHex && item.approxHex.toUpperCase() !== ink.approxHex ? item.approxHex.toUpperCase() : undefined
+    const own = item?.approxHex && (item.hexSource === 'propia' || item.approxHex.toUpperCase() !== ink.approxHex)
+      ? item.approxHex.toUpperCase() : undefined
     return {
       key: ink.id, name: ink.name, brand: ink.brand, line: ink.line, hex: own ?? ink.approxHex,
-      source: own ? (item!.origin === 'owned' || item!.catalogId ? 'estimado' : 'propia') : ink.source,
+      source: own ? localColorSource(item!) : ink.source,
       owned: !!item, locked: !!item && lockedIds.has(item.id), catalog: ink, item, note: own ? undefined : ink.note,
+      ...item && item.name !== ink.name && { localName: item.name },
+      ...item && presentation(item) && { presentation: presentation(item) },
     }
   })
   for (const item of mine) {
     if (used.has(item.id)) continue
     rows.push({
-      key: item.id, name: item.name, brand: item.brand, hex: item.approxHex, source: item.origin === 'owned' || item.catalogId ? 'estimado' : 'propia',
-      owned: true, locked: lockedIds.has(item.id), item, ...item.colorPending && { note: PENDING_COLOR_NOTE },
+      key: item.id, name: item.name, brand: item.brand, hex: item.approxHex,
+      source: localColorSource(item),
+      owned: true, locked: lockedIds.has(item.id), item,
+      ...presentation(item) && { presentation: presentation(item) },
     })
   }
   return rows
 }
 
-/** Filtro de la página «Mis tintas»: texto (marca, nombre, línea), marca exacta y «solo las mías». */
+/** Filtro de la página «Mis tintas»: texto (marca, nombre, tu nombre, línea, tamaño y SKU), marca exacta y «solo las mías». */
 export function filterInkRows(rows: readonly InkRow[], query: string, brand = '', onlyMine = false): InkRow[] {
   const terms = words(query)
   return rows.filter((row) => (!onlyMine || row.owned) && (!brand || row.brand === brand) &&
-    terms.every((term) => normalize(`${row.brand} ${row.name} ${row.line ?? ''}`).includes(term)))
+    terms.every((term) => normalize(
+      `${row.brand} ${row.name} ${row.localName ?? ''} ${row.line ?? ''} ${row.presentation ?? ''} ${row.item?.sku ?? ''}`,
+    ).includes(term)))
 }
+
+/** «Dato» de la carta (pantalla y PNG): la fuente y, si es baja, la confianza. */
+export const sourceText = (card: Pick<InkCard, 'source' | 'confidence'>) =>
+  SOURCE_LABEL[card.source] + (card.confidence === 'baja' ? ' · confianza baja' : '')
 
 export const SOURCE_LABEL: Record<CardSource, string> = {
   'carta-oficial': 'Carta oficial',
   'foto-oficial': 'Foto oficial (aprox.)',
-  estimado: 'Estimado por el nombre',
+  estimado: 'Estimado',
   propia: 'Color indicado por ti (aprox.)',
 }
 

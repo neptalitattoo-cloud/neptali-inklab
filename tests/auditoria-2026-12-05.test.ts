@@ -1,16 +1,14 @@
 // Pruebas de la auditoría completa del 2026-12-05: motor único de grises y mezclas (A2, M3), Heavy Flow
-// por confirmar (M2), pigmentos con código no estándar (M1, B4, B5), importación inválida (B1), tinta
+// (M2), pigmentos con código no estándar (M1, B4, B5), importación inválida (B1), tinta
 // añadida sin color (B2), exportar/importar proyecto (A1), rueda por líneas (B20) y avisos REACH (B21).
 import { describe, expect, it, vi } from 'vitest'
 import catalogSource from '../src/core/catalogo-killer-ink-completo.json'
-import { buildZoneCards, cardNotes, catalogCard, inkRows, itemFromCatalog, pigmentsText, REACH_NOTE, zoneInkText } from '../src/core/cards'
+import { ALLERGY_NOTE, buildZoneCards, cardNotes, catalogCard, inkRows, itemFromCatalog, pigmentsText, REACH_NOTE, zoneInkText } from '../src/core/cards'
 import { deltaE2000, hexToRgb, neutralHex, rgbToLab } from '../src/core/color-space'
-import { catalogCandidates, catalogHexFor, catalogPick, minePick, parseCatalog, withCatalogReferences } from '../src/core/compare'
+import { catalogCandidates, catalogPick, minePick, parseCatalog, withCatalogReferences } from '../src/core/compare'
 import { mergeInventory, parseCatalogJson } from '../src/core/import-catalog'
 import { inkLab, MIN_GAIN, ownedBottles, ownHex } from '../src/core/ink-color'
-import {
-  applyColorCheck, COLOR_CHECKS, OWNED_ITEMS, PENDING_COLOR_NOTE, REFERENCE_HEX, type InventoryItem,
-} from '../src/core/inventory'
+import { OWNED_ITEMS, REFERENCE_HEX, type InventoryItem } from '../src/core/inventory'
 import { DEFAULT_SETTINGS, PROJECT_VERSION, type FragmentMap, type PaletteEntry, type Project } from '../src/core/model'
 import { applicationOrder } from '../src/core/order'
 import { decodeProjectFile, encodeProjectFile, projectFilename } from '../src/core/project-file'
@@ -21,9 +19,9 @@ import { wheelZoomFactor } from '../src/view-transform'
 
 const catalog = parseCatalog(catalogSource)
 const references = withCatalogReferences(OWNED_ITEMS, catalog)
-const heavyFlow = OWNED_ITEMS.find(({ name }) => /heavy flow/i.test(name))!
+const heavyFlow = OWNED_ITEMS.find(({ id }) => id === 'ink-quagl30-heaflov2')!
 const gray = (l: number, value: number): PaletteEntry => ({ kind: 'gris', value, hex: neutralHex(l) })
-const color = (hex: string): PaletteEntry => ({ kind: 'color', hex, lab: rgbToLab(...hexToRgb(hex)) })
+const color = (hex: string): Extract<PaletteEntry, { kind: 'color' }> => ({ kind: 'color', hex, lab: rgbToLab(...hexToRgb(hex)) })
 
 function mapOf(entries: PaletteEntry[]): FragmentMap {
   const data = Uint8ClampedArray.from(entries.flatMap(({ hex }) => [...hexToRgb(hex), 255, ...hexToRgb(hex), 255]))
@@ -109,53 +107,63 @@ describe('A2 / M3: un solo motor para el cuentagotas, las cartas y la comparaci�
   })
 })
 
-describe('M2: Quantum Heavy Flow, color por confirmar', () => {
-  it('se configura en un único lugar y queda fuera de grises, negros, colores y mezclas', () => {
-    expect(COLOR_CHECKS[heavyFlow.id]).toBe('por-confirmar')
-    expect(heavyFlow).toMatchObject({ role: 'color', colorPending: true })
-    expect(heavyFlow.approxHex).toBeUndefined()
-    expect(ownHex(heavyFlow)).toBeUndefined()
-    expect(ownedBottles(references).some(({ item }) => item.id === heavyFlow.id)).toBe(false)
-    expect(ownedColors(references).some(({ id }) => id === heavyFlow.id)).toBe(false)
-    expect(inkLab([{ id: heavyFlow.id, parts: 1 }], references)).toBeUndefined()
-    const uses = (entry: PaletteEntry) => recommendLayerInks(entry, references).matches
-      .some(({ components }) => components.some(({ id }) => id === heavyFlow.id))
-    for (const value of [2.5, 5, 7.5, 10]) expect(uses(gray(100 - value * 9.5, value))).toBe(false)
-    for (const hex of ['#7A0A12', '#C41E3A', '#151515', '#E0702F']) expect(uses(color(hex))).toBe(false)
+describe('M2: Quantum Heavy Flow, rojo propio', () => {
+  const match = catalog.find(({ id }) => id === 'ki-quantum-heavy-flow')!
+
+  it('está disponible como rojo propio y se recomienda para una capa roja cercana aun sin cargar el catálogo', () => {
+    expect(heavyFlow).toMatchObject({ sku: 'QUAGL30-HEAFLOV2', role: 'color', origin: 'owned', approxHex: '#C21F2E' })
+    expect(ownedColors()).toContain(heavyFlow)
+    const entry = color('#C21F2E')
+    const components = [{ id: heavyFlow.id, parts: 1 }]
+    expect(inkLab(components, OWNED_ITEMS)).toEqual(entry.lab)
+    expect(recommendLayerInks(color('#C42030'), OWNED_ITEMS).matches[0]).toMatchObject({ kind: 'bote', components, hex: '#C21F2E' })
+    expect(recommendOwned(entry)[0]).toMatchObject({ id: heavyFlow.id, kind: 'bote' })
   })
 
-  it('muestra la nota en «Mis tintas» sin muestra de color, y la carta no mezcla negro con aviso de rojos', () => {
+  it('muestra el rojo estimado en «Mis tintas» y la nota de alergia en su carta', () => {
+    expect(match).toMatchObject({ families: ['rot'], approxHex: '#C21F2E', source: 'estimado', sourceUrl: null, confidence: 'baja' })
     const row = inkRows(catalog, references).find(({ item }) => item?.id === heavyFlow.id)!
-    expect(row.note).toBe(PENDING_COLOR_NOTE)
-    expect(PENDING_COLOR_NOTE).toBe('Color por confirmar: revisa el bote (¿negro o rojo?)')
-    expect(row.hex).toBeUndefined()
-    const map = mapOf([color('#151515'), color('#7A0A12')])
-    const cards = buildZoneCards({ rows: applicationOrder(map), map, items: references, catalog })
-    expect(cards.some(({ own }) => own?.itemId === heavyFlow.id)).toBe(false)
+    expect(row).toMatchObject({ hex: '#C21F2E', source: 'estimado', owned: true, locked: true })
+    expect(row.note).toBeUndefined()
+    const map = mapOf([color('#C21F2E')])
+    const [zone] = buildZoneCards({ rows: applicationOrder(map), map, items: references, catalog })
+    expect(zone.own).toMatchObject({ itemId: heavyFlow.id, hex: '#C21F2E', source: 'estimado', confidence: 'baja', red: true })
+    expect(cardNotes(zone, zone.own!)).toContain(ALLERGY_NOTE)
   })
 
-  it('cambiarlo cuando se sepa es trivial: negro o rojo en COLOR_CHECKS', () => {
-    const raw = { ...heavyFlow, colorPending: undefined }
-    expect(applyColorCheck(raw, 'negro')).toMatchObject({ role: 'negro' })
-    expect(ownHex(applyColorCheck(raw, 'negro'))).toBe(REFERENCE_HEX.negro)
-    const red = applyColorCheck(raw, 'rojo')
-    expect(red).toMatchObject({ role: 'color' })
-    expect(red.colorPending).toBeUndefined()
+  it('participa en mezclas por gotas de color y se excluye de las sugerencias para grises y negros', () => {
+    const black = OWNED_ITEMS.find(({ role }) => role === 'negro')!
+    const items = [heavyFlow, black]
+    // Objetivo construido desde su hex (no desde el Lab de la mezcla): la mezcla gana con su ΔE00 real.
+    const target = color('#651A1F')
+    const [best] = recommendLayerInks(target, items).matches
+    expect(best).toMatchObject({ kind: 'mezcla' })
+    expect(best.components.map(({ id }) => id).sort()).toEqual([heavyFlow.id, black.id].sort())
+    expect(best.score).toBeCloseTo(deltaE2000(target.lab, inkLab(best.components, items)!), 6)
+    expect(best.score).toBeCloseTo(2.41, 2)
+
+    for (const entry of [gray(75, 2.5), gray(50, 5), gray(25, 7.5), gray(0, 10), color('#151515')]) {
+      const { matches } = recommendLayerInks(entry, references)
+      expect(matches.flatMap(({ components }) => components.map(({ id }) => id))).not.toContain(heavyFlow.id)
+    }
+    const map = mapOf([color('#151515')])
+    for (const items of [[heavyFlow], []]) {
+      const [zone] = buildZoneCards({ rows: applicationOrder(map), map, items, catalog: [match] })
+      expect(zone).toMatchObject({ neutral: true, own: undefined, mix: undefined, buy: undefined })
+    }
   })
 
   it('reconoce Heavy Flow por marca y nombre o por id de catálogo, incluso sin SKU', () => {
-    const match = catalog.find(({ id }) => id === 'ki-quantum-heavy-flow')!
     const manual = manualItem({ brand: 'Quantum', name: 'Heavy Flow', approxHex: '#C21F2E' })
     const [imported] = parseCatalogJson('[{"brand":"Quantum Gold Label","name":"Heavy Flow"}]').items
-    const old = { ...manual, name: 'Heavy', catalogId: match.id, colorPending: undefined, approxHex: '#C21F2E' } as const
-    expect(catalogHexFor(old, match)).toBeUndefined()
-    for (const item of [manual, imported, itemFromCatalog(match), withCatalogReferences([old], catalog)[0]]) {
-      expect(item.colorPending).toBe(true)
-      expect(item.approxHex).toBeUndefined()
-      expect(ownedBottles([item])).toEqual([])
-      expect(inkRows(catalog, [item]).find(({ key }) => key === match.id)?.note).toBe(PENDING_COLOR_NOTE)
+    const renamed = { ...itemFromCatalog(match), name: 'Heavy', approxHex: undefined }
+    for (const item of [manual, imported, itemFromCatalog(match), renamed]) {
+      expect(item.role).toBe('color')
+      expect(ownedBottles(withCatalogReferences([item], catalog))[0].hex).toBe('#C21F2E')
+      expect(inkRows(catalog, [item]).find(({ key }) => key === match.id)).toMatchObject({ hex: '#C21F2E', owned: true })
+      expect(catalogCandidates(catalog, [item]).some(({ catalog }) => catalog?.id === match.id)).toBe(false)
     }
-    expect(catalogCandidates(catalog, []).some(({ catalog }) => catalog?.id === match.id)).toBe(false)
+    expect(catalogCandidates(catalog, []).some(({ catalog }) => catalog?.id === match.id)).toBe(true)
   })
 })
 
@@ -335,6 +343,26 @@ describe('A1: exportar e importar el proyecto', () => {
     const good = JSON.parse(await encodeProjectFile(project()))
     good.project.customInks[0].fecha = '2026-12-02'
     expect(decodeProjectFile(JSON.stringify(good)).project.customInks[0]).not.toHaveProperty('fecha')
+  })
+
+  it('recupera las elecciones de Heavy Flow de un proyecto antiguo sin su aviso anterior', async () => {
+    const original = project()
+    const id = original.selectedId!
+    const oldLabel = 'Quantum Gold Label Heavy Flow · color por confirmar'
+    const at = original.log[0].at
+    const components = [{ id: heavyFlow.id, parts: 1 }]
+    original.progress[id].assignment = { kind: 'bote', itemId: heavyFlow.id, label: oldLabel, at }
+    original.log[0] = { at, zona: 'Zona 1', fragmentId: id, tinta: oldLabel, kind: 'bote' }
+    original.log[1] = { at, action: 'hecho', layer: 1, hex: '#D84C41', zoneIds: [id], ink: { label: oldLabel, components } }
+    const oldItem = { ...itemFromCatalog(catalog.find(({ id }) => id === 'ki-quantum-heavy-flow')!), approxHex: undefined, colorPending: true }
+    const { project: back, extras } = decodeProjectFile(await encodeProjectFile(original, [oldItem]))
+    const label = 'Quantum Gold Label Heavy Flow'
+    expect(back.progress[id].assignment).toMatchObject({ itemId: heavyFlow.id, label })
+    expect(back.log[0]).toMatchObject({ tinta: label })
+    expect(back.log[1]).toMatchObject({ ink: { label, components } })
+    expect(extras[0]).not.toHaveProperty('colorPending')
+    expect(withCatalogReferences(extras, catalog)[0].approxHex).toBe('#C21F2E')
+    expect(minePick(color('#D84C41'), references, { label, components })).toMatchObject({ assigned: true, hex: '#C21F2E' })
   })
 })
 

@@ -3,7 +3,7 @@
 // (el mismo almacén de tintas añadidas que ya existía). El cálculo de la lista está en core/cards.ts.
 import { catalogStatus, comparison } from './compare-view'
 import { filterInkRows, inkRows, itemFromCatalog, setCompleteness, SOURCE_LABEL, type InkRow } from './core/cards'
-import type { InventoryItem } from './core/inventory'
+import { addedFromCatalog, type InventoryItem } from './core/inventory'
 import { element } from './ui'
 
 const PAGE = 100
@@ -94,7 +94,8 @@ export function connectInksPage(options: InksPageOptions) {
     const name = document.createElement('strong')
     name.textContent = row.name
     const detail = document.createElement('small')
-    detail.textContent = [row.brand, row.line].filter(Boolean).join(' · ')
+    // Tu nombre del bote y, con varias presentaciones del mismo producto, su tamaño y SKU.
+    detail.textContent = [row.brand, row.line, row.localName && `Tu bote: ${row.localName}`, row.presentation].filter(Boolean).join(' · ')
     text.append(name, detail)
     const tags = document.createElement('span')
     tags.className = 'ink-row-tags'
@@ -104,7 +105,6 @@ export function connectInksPage(options: InksPageOptions) {
       span.textContent = value
       tags.append(span)
     }
-    // Color por confirmar (Heavy Flow): sin etiqueta de fuente (no hay color) y con el aviso visible.
     if (row.hex) tag(SOURCE_LABEL[row.source])
     if (row.locked) tag('De tus pedidos', 'mine')
     else if (row.owned) tag('La tengo', 'mine')
@@ -181,7 +181,7 @@ export function connectInksPage(options: InksPageOptions) {
       say(`${row.name} se añadió a Mis tintas.`)
     } else if (!input.checked && row.item) {
       // Una tinta añadida a mano o importada (sin venir de esta lista) se pierde al quitarla: se confirma.
-      if (!row.item.catalogId && !confirm(`¿Quitar «${row.item.name}» de Mis tintas? Es una tinta añadida a mano o importada.`)) {
+      if (!addedFromCatalog(row.item) && !confirm(`¿Quitar «${row.item.name}» de Mis tintas? Es una tinta añadida a mano o importada.`)) {
         input.checked = true
         return
       }

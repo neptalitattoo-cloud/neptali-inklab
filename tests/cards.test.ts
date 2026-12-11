@@ -189,7 +189,7 @@ describe('Zona, avisos y textos', () => {
     expect(pigmentsText(null)).toBe('Pigmentos no disponibles')
     expect(SOURCE_LABEL['carta-oficial']).toBe('Carta oficial')
     expect(SOURCE_LABEL['foto-oficial']).toBe('Foto oficial (aprox.)')
-    expect(SOURCE_LABEL.estimado).toBe('Estimado por el nombre')
+    expect(SOURCE_LABEL.estimado).toBe('Estimado')
   })
 })
 

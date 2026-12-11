@@ -12,7 +12,7 @@ import { stencilCanvas } from './layer-masks'
 import { CATALOG, inkFromItem } from './core/catalog'
 import { calculateCap } from './core/caps'
 import { COLOR_SHARE_THRESHOLD } from './core/detect'
-import { mergeInventory, parseCatalogFile } from './core/import-catalog'
+import { mergeInventory, mergeInventoryIds, parseCatalogFile, remapProjectInks } from './core/import-catalog'
 import { findInventoryItems, inventoryItems, RESERVA_ID, type InventoryItem } from './core/inventory'
 import { decodeProjectFile, encodeProjectFile, MAX_PROJECT_FILE_BYTES, projectFilename } from './core/project-file'
 import {
@@ -502,7 +502,7 @@ function cardsOrigin(): (string | Node)[] {
   if (!catalog) return catalogStatus('Cargando el catálogo de Killer Ink…')
   const count = (source: string) => catalog.filter((ink) => ink.source === source).length
   const parts = [
-    [count('carta-oficial'), 'de cartas oficiales'], [count('foto-oficial'), 'de fotos oficiales'], [count('estimado'), 'estimadas por el nombre'],
+    [count('carta-oficial'), 'de cartas oficiales'], [count('foto-oficial'), 'de fotos oficiales'], [count('estimado'), 'estimadas por el nombre o la familia'],
   ].filter(([n]) => n).map(([n, text]) => `${n} ${text}`)
   return [`Catálogo de Killer Ink: ${catalog.length} tintas (${parts.join(', ')}). Tus botes toman el color de su equivalente en el catálogo cuando viene de una carta o foto oficial, o cuando no tienen color propio. No son muestras medidas en piel: haz una prueba antes de tatuar.`]
 }
@@ -582,7 +582,7 @@ function render() {
     setText('file-detail', '')
     element('fragment-card').hidden = true
   }
-  comparison.update(project, mapCanvas, layers, availableInks)
+  comparison.update(project, mapCanvas, layers, availableInks, inventory)
   // The catalog (lazy chunk) is requested when a project is opened or created and when entering an ink
   // view, never from here: a failed load notifies the listeners, which call render() again.
   renderTabs()
@@ -1077,10 +1077,13 @@ projectFileInput.addEventListener('change', async () => {
   }
   if (!confirmReplacement()) return
   await runProcessing(async () => {
-    const { project: imported, extras: importedExtras } = decoded
-    const { mode, settings, widthCm, map } = imported
+    const { extras: importedExtras } = decoded
     const previous = { project, original, mapCanvas, surface, stageFolded, mapReviewed, guideStep, extras }
-    const merged = importedExtras.length ? mergeInventory(extras, importedExtras) : undefined
+    const fusion = importedExtras.length ? mergeInventoryIds(extras, importedExtras) : undefined
+    const merged = fusion?.items
+    // Los caps, las asignaciones de zona y el registro pasan a usar los ids definitivos.
+    const imported = fusion ? remapProjectInks(decoded.project, fusion.ids) : decoded.project
+    const { mode, settings, widthCm, map } = imported
     try {
       const result = await openImage(imported.original.blob, { mode, settings, widthCm, savedMap: map })
       project = imported

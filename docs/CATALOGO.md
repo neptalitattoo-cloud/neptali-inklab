@@ -7,7 +7,7 @@
 - **Por comprar en Killer Ink:** sugerencias aparte, nunca mezcladas con el inventario propio, con enlace de búsqueda a [killerinktattoo.de](https://www.killerinktattoo.de/). Lista versionada en `src/core/catalogo-proveedor.json`.
 - **Añadidas o importadas:** se guardan en este dispositivo (IndexedDB) y se marcan como *manual* o *importada*.
 
-Los colores de referencia de **Mis tintas** son aproximados (carta, foto o nombre: un bote con equivalente de carta o foto oficial usa ese color). Los del **catálogo completo** llevan su fuente (carta oficial, foto oficial o estimado; ver abajo). Ninguno es una lectura de laboratorio ni una muestra sobre piel.
+Los colores de referencia de **Mis tintas** son aproximados y proceden de una carta, una foto, el nombre o la familia de color. Los botes de los pedidos usan el color de su equivalente cuando hay carta o foto oficial. El **catálogo completo** indica la fuente de cada color (carta oficial, foto oficial o estimado). Las referencias son digitales.
 
 ## Schema JSON (versión 1)
 
@@ -57,7 +57,7 @@ Archivo versionado: `src/core/catalogo-killer-ink-completo.json`. Contiene las t
 
 - Se carga de forma diferida (`src/core/catalog-full.ts`, import dinámico): Vite lo separa en su propio archivo y no pesa en el arranque. Se pide una vez al abrir o crear un proyecto (lo necesitan las cartas), al abrir el cuentagotas, al entrar en **Con tintas** o al abrir la página **Mis tintas**. Si la descarga falla (sin conexión, o un fragmento caducado tras publicar), las cartas, la línea de puntuación, la tarjeta de la capa, el filtro de marcas y la página Mis tintas muestran el error con un botón **Reintentar**; la app no lo vuelve a pedir sola (`ComparisonStore.load` / `retry`, `src/compare-view.ts`).
 - El cálculo está en `src/core/compare.ts` (sin DOM, con pruebas en `tests/compare.test.ts` y `tests/compare-store.test.ts`): mejor tinta por ΔE00 sobre `approxLab`, filtro de marcas, puntuación ponderada por píxeles y recoloreado con una tabla capa → color.
-- **Tintas propias:** una tinta del catálogo es «tuya» si su marca (primera palabra: «Quantum» = «Quantum Gold Label», «Dynamic» = «Dynamic Color») y su nombre sin marca, tamaño ni palabras como «Ink» o «Tattoofarbe» coinciden con cualquier ítem de Mis tintas que no esté en la lista de deseos: botes con o sin color de referencia, tintas importadas o añadidas a mano y diluyentes («Dynamic Union Black Ink» = «Dynamic Union Black»). Entonces nunca aparece como **Por comprar**. Un bote desmarcado en Mis tintas vuelve a ser **Por comprar**.
+- **Tintas propias:** una tinta del catálogo es «tuya» si su marca (primera palabra: «Quantum» = «Quantum Gold Label», «Dynamic» = «Dynamic Color») y su nombre sin marca, tamaño ni palabras como «Ink» o «Tattoofarbe» coinciden con cualquier ítem de Mis tintas que no esté en la lista de deseos: botes con o sin color de referencia, tintas importadas o añadidas a mano y diluyentes («Dynamic Union Black Ink» = «Dynamic Union Black»). Entonces nunca aparece como **Por comprar**. Si el ítem lleva el identificador del catálogo (`catalogId`, p. ej. las tintas marcadas en Mis tintas o una ficha importada con esa columna), manda ese identificador y el nombre local no cuenta: una ficha de *Cherry Pie* que llamaste «Firestarter» solo marca Cherry Pie como tuya, y *Lining Black* llamada «Heavy Flow» sigue siendo negra. Marca y nombre solo se usan cuando falta `catalogId`. Un bote desmarcado en Mis tintas vuelve a ser **Por comprar**.
 - **Una sola referencia de color por tinta, en toda la app** (cartas, cuentagotas, comparación, sugerencias y página Mis tintas; `catalogHexFor` y `withCatalogReferences` en `src/core/compare.ts`):
   - un bote **de tus pedidos** (`origin: 'owned'`) cuyo equivalente tiene color de **carta o foto oficial** (`source` distinto de `estimado`) usa el color del catálogo en lugar de la tabla puesta a mano de `inventory.ts` (p. ej. Light Pink 2 `#DC5C7F`, Pastel Green 2 `#009E64`, JF Purple `#32164B`);
   - una tinta marcada en la página Mis tintas (`catalogId`) usa siempre el color de su tinta del catálogo;
@@ -75,15 +75,11 @@ Archivo versionado: `src/core/catalogo-killer-ink-completo.json`. Contiene las t
 - `confidence: "baja"` se muestra como **confianza baja** e `inStock: false` como **sin stock**. El enlace **Ver en la tienda** usa `searchUrl`.
 - `families`: todas las familias de color en las que la tienda lista la tinta; la primera es la principal (aquella en la que cabe el color estimado).
 
-### Quantum Heavy Flow: color por confirmar
+### Quantum Heavy Flow, rojo confirmado por el dueño
 
-El dueño aún no sabe si el bote Quantum Gold Label **Heavy Flow** (`QUAGL30-HEAFLOV2`) es negro o rojo. La tienda lo lista solo en la familia **roja** (`rot`) y el nombre encaja con los rojos «sangre» de Quantum, pero no hay confirmación del fabricante. Mientras tanto la app **no asume ninguno de los dos**:
+El dueño confirmó que su bote Quantum Gold Label **Heavy Flow** (`QUAGL30-HEAFLOV2`, `ink-quagl30-heaflov2`) es rojo. Su equivalente `ki-quantum-heavy-flow` pertenece a la familia `rot` de Killer Ink. Las fuentes recopiladas carecen de carta y foto oficial para esta tinta, así que la app usa el tono estimado de esa familia (`#C21F2E`, fuente **Estimado**, confianza **baja**).
 
-- no entra en la regla de negros por nombre ni en ninguna sugerencia (grises, negros ni colores), ni en las mezclas, ni en la vista **Con mis tintas**;
-- no tiene color (ni hex inventado ni el rojo del catálogo), así que tampoco lleva el aviso de alergia de rojos;
-- su fila en **Mis tintas**, la lista **Disponibles hoy**, los selectores y el registro muestran: **«Color por confirmar: revisa el bote (¿negro o rojo?)»**. Si alguien lo eligió para una capa, la carta y la comparación lo avisan y muestran la sugerencia.
-
-**Cómo cambiarlo cuando se sepa** (un único lugar): en `src/core/inventory.ts`, `COLOR_CHECKS`, cambia `'ink-quagl30-heaflov2': 'por-confirmar'` por `'negro'` (se trata como negro, con el negro de referencia) o por `'rojo'` (se trata como color y toma el rojo de su equivalente del catálogo, confianza baja). Ejecuta `npm test`: `tests/auditoria-2026-12-05.test.ts` prueba los tres casos. Si es rojo y quieres un color mejor que el típico de la familia, añádelo a `APPROX_HEX_BY_ID` en el mismo archivo.
+Heavy Flow figura como bote propio con rol `color`. Entra en sugerencias y mezclas de color, aparece en las cartas y en la comparación, y lleva la nota de alergia de los rojos. Las sugerencias de capas grises y negras se reservan para tintas neutras y lavados.
 
 ### Sin fechas de compra
 
@@ -102,7 +98,7 @@ El repositorio es público: se quitaron las fechas de compra de `src/core/tintas
 
 ### Fuentes oficiales (2026-12-05)
 
-Prioridad por tinta: **carta oficial** del fabricante > **foto oficial (aprox.)** > **estimado** por el nombre. Solo páginas y documentos públicos, a ritmo lento, respetando robots.txt y sin saltar ninguna comprobación anti-bots.
+Prioridad por tinta: **carta oficial** del fabricante > **foto oficial (aprox.)** > **estimado** por el nombre o la familia de color de la tienda. Solo páginas y documentos públicos, a ritmo lento, respetando robots.txt y sin saltar ninguna comprobación anti-bots.
 
 | Fuente | Marca | Qué se tomó | Confianza |
 |---|---|---|---|
@@ -144,7 +140,7 @@ Prioridad por tinta: **carta oficial** del fabricante > **foto oficial (aprox.)*
 ### Limitaciones conocidas
 
 - killerinktattoo.de responde con un reto de Cloudflare a clientes sin navegador, también para sus imágenes: no se usan fotos de la tienda ni se saltó la protección. Las fotos medidas son las de los fabricantes (ver «Fuentes oficiales»).
-- 293 tintas siguen con el color estimado por el nombre (sobre todo Radiant, Quantum, Inked Army y los negros, blancos y grises).
+- 293 tintas siguen con el color estimado por el nombre o la familia de color (p. ej. Quantum Heavy Flow toma el rojo de la familia `rot`; sobre todo Radiant, Quantum, Inked Army y los negros, blancos y grises).
 - El texto del listado no incluye SKU, URL de producto ni imagen: cada tinta lleva un enlace de búsqueda en la tienda.
 - Precios: solo en el archivo completo fuera del repositorio; el archivo versionado no lleva precios.
 - Puede faltar alguna tinta si un listado tiene varias páginas (ver arriba).

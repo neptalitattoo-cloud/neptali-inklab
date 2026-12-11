@@ -11,12 +11,12 @@
 // - La capa de papel (Gris 0) queda como reserva de piel en las dos vistas y no cuenta en la fidelidad.
 // - Fidelidad: ΔE00 medio ponderado por píxeles de cada capa frente al color de la capa en el mapa.
 import { deltaE2000, hexToRgb, labToHex, neutralHex } from './color-space'
-import { chroma, hexLab, inkLab, MIN_GAIN, ownedBottles } from './ink-color'
-import { applyColorCheck, colorCheckFor, inkKey, MIX_PRESETS, OWNED_ITEMS, REFERENCE_HEX, RESERVA_LABEL, type InventoryItem } from './inventory'
+import { chroma, hexLab, inkLab, MIN_GAIN, NEUTRAL_CHROMA, ownedBottles } from './ink-color'
+import { addedFromCatalog, HEAVY_FLOW_HEX, inkKey, isHeavyFlow, knownCatalogId, localConfidence, MIX_PRESETS, OWNED_ITEMS, REFERENCE_HEX, RESERVA_LABEL, type InventoryItem } from './inventory'
 import { isPaperLayer } from './model'
 import type { FragmentMap, InkAssignment, Lab, LayerInk, PaletteEntry, Progress, SessionLogEntry } from './model'
 import type { PaletteRow } from './order'
-import { entryLab, grayUsesWash, isWhiteBottle, mixComponents, suggestFor } from './suggest'
+import { entryLab, grayUsesWash, isNeutralLayer, isWhiteBottle, mixComponents, suggestFor } from './suggest'
 
 // Piezas que viven en ink-color.ts y suggest.ts (motor único); se reexportan por compatibilidad.
 export { entryLab, inkLab, MIN_GAIN, ownedBottles }
@@ -36,7 +36,7 @@ export interface CatalogInk {
   size?: string
   inStock: boolean
   searchUrl: string
-  /** Aproximado (carta oficial, foto oficial o nombre del producto, ver `source`), no es una muestra medida. */
+  /** Aproximado (carta oficial, foto oficial, nombre o familia de color; ver `source`). */
   approxHex: string
   approxLab: Lab
   confidence: CatalogConfidence
@@ -90,8 +90,7 @@ export interface InkPick {
   assigned?: boolean
   /** Neptali eligió una tinta sin color de referencia: se muestra la sugerencia en su lugar. */
   ignoredChoice?: string
-  /** La elección ignorada es un bote con el color por confirmar (Heavy Flow). */
-  ignoredPending?: true
+  confidence?: CatalogConfidence
   catalog?: CatalogInk
 }
 
@@ -220,7 +219,8 @@ export function filterCatalog(catalog: readonly CatalogInk[], excluded: Readonly
  */
 export function ownedCatalogMatch(ink: CatalogInk, items: readonly InventoryItem[]): InventoryItem | undefined {
   const key = inkKey(ink.brand, ink.name)
-  return items.find((item) => item.origin !== 'wishlist' && inkKey(item.brand, item.name) === key)
+  return items.find((item) => item.origin !== 'wishlist' && item.catalogId === ink.id)
+    ?? items.find((item) => item.origin !== 'wishlist' && !item.catalogId && inkKey(item.brand, item.name) === key)
 }
 
 // ---------------------------------------------------------------- colores de tintas propias
@@ -235,26 +235,27 @@ export function catalogByKey(catalog: readonly CatalogInk[]): Map<string, Catalo
   return byKey
 }
 
-/** Tinta del catálogo de un ítem propio: por catalogId (marcada en «Mis tintas») o por marca y nombre. */
+/** Tinta del catálogo de un ítem propio: por catalogId o por marca y nombre. */
 export function catalogMatch(
   item: InventoryItem, byId: ReadonlyMap<string, CatalogInk>, byKey: ReadonlyMap<string, CatalogInk>,
 ): CatalogInk | undefined {
-  return (item.catalogId ? byId.get(item.catalogId) : undefined) ?? byKey.get(inkKey(item.brand, item.name))
+  const catalogId = knownCatalogId(item.catalogId)
+  return catalogId ? byId.get(catalogId) : byKey.get(inkKey(item.brand, item.name))
 }
 
 /**
  * Color que un ítem propio toma del catálogo, o undefined si se queda con el suyo:
  * - botes de los pedidos (origin 'owned') cuyo equivalente tiene color de carta o foto oficial
  *   (source ≠ 'estimado'): el del catálogo sustituye a la tabla puesta a mano de inventory.ts;
- * - tintas marcadas en «Mis tintas» (catalogId): siempre el de su tinta del catálogo (es el que copiaron);
+ * - tintas añadidas desde «Mis tintas»: el de su tinta del catálogo (es el que copiaron);
  * - cualquier ítem sin approxHex (negros, blancos, importadas sin hex): el de su equivalente.
- * Un negro o un blanco solo lo toma si el del catálogo es un negro o un blanco. Nunca para diluyentes ni
- * para un bote con el color por confirmar (Quantum «Heavy Flow»: no hereda el rojo de la tienda).
+ * Un negro o un blanco solo lo toma si el del catálogo es un negro o un blanco. Excluye los diluyentes.
  */
 export function catalogHexFor(item: InventoryItem, match: CatalogInk | undefined): string | undefined {
-  if (!match || item.origin === 'wishlist' || item.role === 'diluyente' || item.colorPending) return
-  if (colorCheckFor(item) === 'por-confirmar' || colorCheckFor(match) === 'por-confirmar') return
-  const takes = !item.approxHex || (item.catalogId !== undefined && item.catalogId === match.id) ||
+  if (!match || item.origin === 'wishlist' || item.role === 'diluyente') return
+  if (item.approxHex && item.hexSource === 'propia') return
+  if (item.approxHex && item.approxHex !== HEAVY_FLOW_HEX && isHeavyFlow(item)) return
+  const takes = !item.approxHex || (addedFromCatalog(item) && item.catalogId === match.id) ||
     (item.origin === 'owned' && match.source !== 'estimado')
   if (!takes) return
   const { l } = match.approxLab, c = chroma(match.approxLab)
@@ -287,12 +288,11 @@ function computeReferences(items: readonly InventoryItem[], catalog: readonly Ca
   const byKey = catalogByKey(catalog)
   const byId = new Map(catalog.map((ink) => [ink.id, ink]))
   let changed = false
-  const result = items.map((original) => {
-    const match = catalogMatch(original, byId, byKey)
-    const item = applyColorCheck(original, colorCheckFor(original) ?? (match && colorCheckFor(match)))
+  const result = items.map((item) => {
+    const match = catalogMatch(item, byId, byKey)
     const hex = catalogHexFor(item, match)
-    const reference = hex && hex !== item.approxHex ? { ...item, approxHex: hex } : item
-    changed ||= reference !== original
+    const reference = hex && hex !== item.approxHex ? { ...item, approxHex: hex, hexSource: 'catalogo' as const } : item
+    changed ||= reference !== item
     return reference
   })
   return changed ? result : items
@@ -353,18 +353,9 @@ export function layerAssignments(
 
 // ---------------------------------------------------------------- elección por capa
 
-/**
- * Aviso de una elección de Neptali sin color de referencia (tarjeta de comparación y cartas). Si es un bote
- * con el color por confirmar (Heavy Flow), lo dice.
- */
-export const ignoredChoiceText = (label: string, pending = false) => pending
-  ? `tu elección (${label}) tiene el color por confirmar (revisa el bote: ¿negro o rojo?): se muestra la sugerencia`
-  : `tu elección (${label}) no tiene color de referencia: se muestra la sugerencia`
-
-/** ¿La elección usa un bote con el color por confirmar? */
-export function choiceIsPending(ink: LayerInk, items: readonly InventoryItem[]): boolean {
-  return ink.components.some(({ id }) => (items.find((item) => item.id === id) ?? OWNED_ITEMS.find((item) => item.id === id))?.colorPending)
-}
+/** Aviso de una elección de Neptali sin color de referencia (tarjeta de comparación y cartas). */
+export const ignoredChoiceText = (label: string) =>
+  `tu elección (${label}) no tiene color de referencia: se muestra la sugerencia`
 
 function reservePick(target: Lab, assigned?: boolean): InkPick {
   return { label: RESERVA_LABEL, hex: '#FFFFFF', lab: WHITE, score: deltaE2000(target, WHITE), source: 'reserva', owned: true, assigned }
@@ -380,8 +371,10 @@ function inkPick(ink: LayerInk, target: Lab, items: readonly InventoryItem[], as
   if (!lab) return
   const single = ink.components.length === 1
   const item = single ? items.find(({ id }) => id === ink.components[0].id) ?? OWNED_ITEMS.find(({ id }) => id === ink.components[0].id) : undefined
+  const hex = labToHex(lab)
   return {
-    label: ink.label, brand: item?.brand, hex: labToHex(lab), lab, score: deltaE2000(target, lab),
+    label: ink.label, brand: item?.brand, hex, lab, score: deltaE2000(target, lab),
+    confidence: item && localConfidence(item, hex),
     source: single ? 'propia' : 'mezcla', owned: true, assigned,
   }
 }
@@ -391,10 +384,10 @@ function inkPick(ink: LayerInk, target: Lab, items: readonly InventoryItem[], as
  * (suggest.ts): la misma tinta sola, lavado o mezcla por gotas que el cuentagotas y la carta de la capa.
  * Pasa los ítems ya completados con withCatalogReferences si el catálogo está cargado.
  */
-export function minePick(entry: PaletteEntry, items: readonly InventoryItem[], assigned?: LayerInk): InkPick {
+export function minePick(entry: PaletteEntry, items: readonly InventoryItem[], assigned?: LayerInk, inventory = items): InkPick {
   const target = entryLab(entry)
   if (isPaperLayer(entry)) return reservePick(target)
-  const chosen = assigned && inkPick(assigned, target, items, true)
+  const chosen = assigned && inkPick(assigned, target, inventory, true)
   if (chosen) return chosen
   const suggestion = suggestFor(entry, items)
   let pick: InkPick | undefined
@@ -403,11 +396,11 @@ export function minePick(entry: PaletteEntry, items: readonly InventoryItem[], a
     pick = inkPick({ label: mix.name ? mix.name : 'Mezcla ' + mix.parts.map(({ ink }) => ink.label).join(' + '), components: mixComponents(mix) }, target, items)
   } else if (suggestion.bestBottle) {
     const { item, hex, lab, score } = suggestion.bestBottle
-    pick = { label: item.name, brand: item.brand, hex: hex.toUpperCase(), lab, score, source: 'propia', owned: true }
+    pick = { label: item.name, brand: item.brand, hex: hex.toUpperCase(), lab, score, source: 'propia', owned: true, confidence: localConfidence(item, hex) }
   }
   pick ??= nonePick(target)
   // La elección de Neptali no tiene color de referencia (p. ej. una tinta importada sin hex): se avisa.
-  return assigned ? { ...pick, ignoredChoice: assigned.label, ...choiceIsPending(assigned, items) && { ignoredPending: true } } : pick
+  return assigned ? { ...pick, ignoredChoice: assigned.label } : pick
 }
 
 export interface CatalogCandidate {
@@ -417,6 +410,7 @@ export interface CatalogCandidate {
   lab: Lab
   owned: boolean
   white?: boolean
+  confidence?: CatalogConfidence
   catalog?: CatalogInk
 }
 
@@ -424,18 +418,24 @@ export interface CatalogCandidate {
  * Botes propios disponibles + tintas del catálogo de las marcas activas. Una tinta del catálogo que
  * ya está en Mis tintas (cualquier ítem no wishlist, tenga color o no, también diluyentes) se representa
  * con su bote propio, con el color aproximado del catálogo si no tenía, y nunca aparece como «Por comprar».
+ * `inventory` es el inventario completo (Mis tintas): un bote propio desmarcado en «Disponibles hoy» no se
+ * aplica (no está en `items`) pero tampoco se propone comprar.
  */
 export function catalogCandidates(
   catalog: readonly CatalogInk[], items: readonly InventoryItem[], excluded: ReadonlySet<string> = new Set(),
+  inventory: readonly InventoryItem[] = items,
 ): CatalogCandidate[] {
   const owned = ownedBottles(withCatalogReferences(items, catalog))
-  const keys = new Set(items.filter(({ origin }) => origin !== 'wishlist').map((item) => inkKey(item.brand, item.name)))
+  const mine = [...items, ...inventory].filter(({ origin }) => origin !== 'wishlist')
+  const keys = new Set(mine.filter(({ catalogId }) => !catalogId).map((item) => inkKey(item.brand, item.name)))
+  const ids = new Set(mine.map(({ catalogId }) => catalogId))
   return [
     ...owned.map(({ item, hex, lab }) => ({
       label: item.name, brand: item.brand, hex: hex.toUpperCase(), lab, owned: true, white: isWhiteBottle(item.role, lab, item.name),
+      confidence: localConfidence(item, hex),
     })),
     ...filterCatalog(catalog, excluded)
-      .filter((ink) => colorCheckFor(ink) !== 'por-confirmar' && !keys.has(inkKey(ink.brand, ink.name)))
+      .filter((ink) => !ids.has(ink.id) && !keys.has(inkKey(ink.brand, ink.name)))
       .map((ink) => ({
         label: ink.name, brand: ink.brand, hex: ink.approxHex, lab: ink.approxLab, owned: false, catalog: ink,
         white: isWhiteBottle(undefined, ink.approxLab, ink.name) ||
@@ -459,7 +459,7 @@ export function bestCandidate(target: Lab, candidates: readonly CatalogCandidate
 
 const candidatePick = (best: CatalogCandidate & { score: number }): InkPick => ({
   label: best.label, brand: best.brand, hex: best.hex, lab: best.lab, score: best.score,
-  source: best.owned ? 'propia' : 'catalogo', owned: best.owned, catalog: best.catalog,
+  source: best.owned ? 'propia' : 'catalogo', owned: best.owned, confidence: best.confidence, catalog: best.catalog,
 })
 
 /**
@@ -467,10 +467,18 @@ const candidatePick = (best: CatalogCandidate & { score: number }): InkPick => (
  * la cambia por otro bote propio que la mejore en MIN_GAIN ΔE00 o más; una tinta por comprar tiene que
  * mejorar en MIN_GAIN ΔE00 a lo que quede. Sin `mine`, el mejor bote propio es el punto de partida.
  */
+/** Candidatos admisibles para la capa: en las neutras, solo neutros (y sin blancos si la capa usa lavado). */
+export function eligibleCandidates(entry: PaletteEntry, candidates: readonly CatalogCandidate[], target = entryLab(entry)): readonly CatalogCandidate[] {
+  if (!isNeutralLayer(entry, target)) return candidates
+  const grayWash = grayUsesWash(entry)
+  return candidates.filter(({ white, lab, label }) =>
+    chroma(lab) < NEUTRAL_CHROMA && (!grayWash || !(white ?? isWhiteBottle(undefined, lab, label))))
+}
+
 export function catalogPick(entry: PaletteEntry, candidates: readonly CatalogCandidate[], mine?: InkPick): InkPick {
   const target = entryLab(entry)
   if (isPaperLayer(entry)) return reservePick(target)
-  const eligible = grayUsesWash(entry) ? candidates.filter(({ white, lab, label }) => !(white ?? isWhiteBottle(undefined, lab, label))) : candidates
+  const eligible = eligibleCandidates(entry, candidates, target)
   const bestOwned = bestCandidate(target, eligible.filter(({ owned }) => owned))
   const bestBuy = bestCandidate(target, eligible.filter(({ owned }) => !owned))
   let current: InkPick | undefined = mine?.owned ? mine : undefined
@@ -494,16 +502,20 @@ export function compareLayers(options: {
   catalog: readonly CatalogInk[]
   excluded?: ReadonlySet<string>
   assignments?: ReadonlyMap<number, LayerInk>
+  /** Inventario completo para recuperar elecciones registradas y excluir botes propios de las compras. */
+  inventory?: readonly InventoryItem[]
 }): LayerComparison[] {
-  const { rows, map, items, catalog, excluded, assignments } = options
+  const { rows, map, items, catalog, excluded, assignments, inventory } = options
   const pixels = layerPixels(map)
   const references = withCatalogReferences(items, catalog)
-  const candidates = catalogCandidates(catalog, references, excluded)
+  const allReferences = inventory ? withCatalogReferences(inventory, catalog) : references
+  const candidates = catalogCandidates(catalog, references, excluded, inventory)
   return rows.map(({ index, entry }) => {
     const target = entryLab(entry)
-    const mine = minePick(entry, references, assignments?.get(index))
+    const mine = minePick(entry, references, assignments?.get(index), allReferences)
     const fromCatalog = catalogPick(entry, candidates, mine)
-    const nearest = isPaperLayer(entry) ? undefined : bestCandidate(target, candidates)?.score
+    // «Más cercana» con los mismos candidatos admisibles que catalogPick (sin rojos en una capa gris).
+    const nearest = isPaperLayer(entry) ? undefined : bestCandidate(target, eligibleCandidates(entry, candidates, target))?.score
     return { index, entry, pixels: pixels.get(index) ?? 0, target, mine, catalog: fromCatalog, gain: mine.score - fromCatalog.score, nearest }
   })
 }

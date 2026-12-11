@@ -2,7 +2,7 @@ import { openDB } from 'idb'
 import type { DBSchema, IDBPDatabase } from 'idb'
 import { DEFAULT_CAMERA, PROJECT_VERSION } from './core/model'
 import type { Camera, Project, Settings } from './core/model'
-import { withoutDates, type InventoryItem } from './core/inventory'
+import { restoreInkLabels, restoreInventoryItem, withoutDates, type InventoryItem } from './core/inventory'
 
 type StoredImage = { name: string; type: string; bytes: ArrayBuffer }
 type StoredAvailability = { unavailableIds: string[] }
@@ -120,11 +120,12 @@ export class ProjectStore {
 
   async load(): Promise<Project | undefined> {
     await this.lastWrite.catch(() => {})
-    const tx = (await this.db).transaction(['projects', 'projectAssets', 'camera'])
-    const [state, assets, camera] = await Promise.all([
+    const tx = (await this.db).transaction(['projects', 'projectAssets', 'camera', 'inventory'])
+    const [state, assets, camera, extras] = await Promise.all([
       tx.objectStore('projects').get('active'),
       tx.objectStore('projectAssets').get('active'),
       tx.objectStore('camera').get('active'),
+      tx.objectStore('inventory').get('extras'),
       tx.done,
     ])
     if (!state) return
@@ -145,7 +146,7 @@ export class ProjectStore {
       map,
       camera: camera ?? DEFAULT_CAMERA,
       settings: { ...project.settings, minAreaMm2: project.settings.minAreaMm2 ?? 0 },
-      log: project.log ?? [],
+      ...restoreInkLabels(project.progress ?? {}, project.log ?? [], Array.isArray(extras) ? extras : []),
       // Proyectos anteriores: las tintas propias traían `fecha` (de compra). Ya no se usa ni se muestra.
       customInks: (project.customInks ?? []).map(withoutDates),
     }
@@ -229,8 +230,7 @@ export class ProjectStore {
   async loadInventory(): Promise<InventoryItem[]> {
     await this.lastWrite.catch(() => {})
     const stored = await (await this.db).get('inventory', 'extras')
-    // Versiones anteriores podían guardar fechas (`purchased`, `date`, `fecha`): se quitan al leer.
-    return Array.isArray(stored) ? stored.map(withoutDates) : []
+    return Array.isArray(stored) ? stored.map(restoreInventoryItem) : []
   }
 
   saveInventory(items: InventoryItem[]): Promise<unknown> {

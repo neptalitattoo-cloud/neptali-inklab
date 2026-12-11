@@ -103,14 +103,27 @@ describe('Mejor tinta por capa', () => {
     expect(ref(/^eclipse black/i).approxHex).toBe(find('Eclipse', 'Eclipse Black').approxHex)
     expect(ref(/bitchin white/i).approxHex).toBe(find('Quantum', 'Bitchin White').approxHex)
     expect(ref(/^world famous limitless mixing white/i).approxHex).toBe(find('World Famous Limitless', 'Mixing White').approxHex)
-    // Heavy Flow: color por confirmar (¿negro o rojo?). Ni hereda el rojo del catálogo ni vale como negro.
-    expect(ref(/heavy flow/i).approxHex).toBeUndefined()
-    expect(ref(/heavy flow/i).colorPending).toBe(true)
-    expect(ownedBottles(references).some(({ item }) => /heavy flow/i.test(item.name))).toBe(false)
     // Sin catálogo (aún no cargado) se usa la misma constante que el script para «black».
     expect(REFERENCE_HEX.negro).toBe(find('Dynamic Color', 'Dynamic Union Black').approxHex)
     expect(ownedBottles(OWNED_ITEMS).find(({ item }) => /union black/i.test(item.name))!.hex).toBe(REFERENCE_HEX.negro)
     expect(withCatalogReferences(OWNED_ITEMS, [])).toBe(OWNED_ITEMS)
+  })
+
+  it('compara Heavy Flow como rojo propio y lo excluye de capas neutras, incluso si es el único bote', () => {
+    const id = 'ki-quantum-heavy-flow'
+    const match = catalog.find((ink) => ink.id === id)!
+    const owned = ownedCatalogMatch(match, OWNED_ITEMS)!
+    const candidates = catalogCandidates([match], [owned])
+    const expected = { label: 'Heavy Flow', source: 'propia', owned: true, hex: '#C21F2E' }
+    const red = color('#C42030')
+    expect(minePick(red, OWNED_ITEMS)).toMatchObject(expected)
+    expect(catalogPick(red, candidates)).toMatchObject(expected)
+    expect(candidates).toHaveLength(1)
+    for (const entry of [gray(2.5), gray(5), gray(10), color('#151515')]) {
+      expect(minePick(entry, [owned]).source).toBe('ninguna')
+      expect(catalogPick(entry, candidates).source).toBe('ninguna')
+      expect(catalogPick(entry, catalogCandidates([match], [])).source).toBe('ninguna')
+    }
   })
 
   it('en capas negras (L* 5–8) no inventa mejoras ni «Por comprar» frente a los negros propios', () => {
